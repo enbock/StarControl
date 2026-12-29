@@ -247,7 +247,7 @@ Verdict: **feasible with caveats**.
 - [x] [Task 2 — Core deck state, store and state message codec](./Tasks/Task-02-DeckStateAndCodec.md) — depends on: Task 1 — size: M
 - [x] [Task 3 — HTTP server and deck page serving](./Tasks/Task-03-HttpServing.md) — depends on: Task 1 — size: M
 - [x] [Task 4 — WebSocket state stream on the server](./Tasks/Task-04-StateStreamServer.md) — depends on: Task 2, Task 3 — size: M
-- [ ] [Task 5 — Site bundle, deck page shell and landscape layout](./Tasks/Task-05-DeckPageShell.md) — depends on: Task 3 — size: L
+- [x] [Task 5 — Site bundle, deck page shell and landscape layout](./Tasks/Task-05-DeckPageShell.md) — depends on: Task 3 — size: L
 - [ ] [Task 6 — Button plugin seam and slot placeholder](./Tasks/Task-06-PluginSeamAndPlaceholder.md) — depends on: Task 5 — size: S
 - [ ] [Task 7 — Browser state stream client and mirror](./Tasks/Task-07-BrowserStateClient.md) — depends on: Task 4, Task 5 — size: M
 - [ ] [Task 8 — Story 1 acceptance tests](./Tasks/Task-08-AcceptanceTests.md) — depends on: Task 6, Task 7 — size: M
