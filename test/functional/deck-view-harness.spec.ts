@@ -2,7 +2,11 @@ import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { STUB_PLUGIN_FAILURE_MESSAGES } from './fixtures/stubProbePlugin.js';
 import { SLOT_COUNT } from './support/deckPage.js';
-import { openDeckViewHarness, readProbeCounts } from './support/deckViewPage.js';
+import {
+  EMPTY_SLOT_STATE,
+  openDeckViewHarness,
+  readProbeCounts,
+} from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import { emptySlots, onlineStateSnapshot } from './support/stateSnapshots.js';
 
@@ -15,7 +19,6 @@ const STUB_FAIL_CREATE_TYPE = 'stub-fail-create';
 const STUB_FAIL_UPDATE_TYPE = 'stub-fail-update';
 const STUB_FAIL_DESTROY_TYPE = 'stub-fail-destroy';
 const UNREGISTERED_TYPE = 'not-registered';
-const EMPTY_SLOT_STATE = 'empty';
 const BUTTON_SLOT_STATE = 'button';
 const STUB_VALUE_SELECTOR = '[data-stub-value]';
 const FIRST_SLOT_INDEX = 0;

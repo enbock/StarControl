@@ -19,6 +19,7 @@ import {
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
   DATA_STATE_ATTRIBUTE,
+  EMPTY_SLOT_STATE,
   FIRST_SLOT_INDEX,
   NEGATIVE_SETTLE_MS,
   OFFLINE_BANNER_TAG,
@@ -27,8 +28,10 @@ import {
   QUANTUM_TRAVEL_TYPE,
   activeElementInSlot,
   anyActiveElementInSlot,
+  expectTabNeverFocusesSlots,
   mockActionEndpoint,
   openDeckViewHarness,
+  recordActionRequests,
   slotAt,
   slotsWith,
 } from './support/deckViewPage.js';
@@ -84,13 +87,10 @@ interface OfflineBannerReport {
   readonly pageBackground: string;
 }
 
-const EMPTY_SLOT_STATE = 'empty';
 const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
 const OFFLINE_BANNER_WORD = 'OFFLINE';
 const OFFLINE_BANNER_TEXT = `${QDRIVE_CAPTION} ${OFFLINE_BANNER_WORD}`;
 const NO_DATA_TEXT = '—';
-const ACTION_PATH = '/action';
-const SETTINGS_BUTTON_NAME = 'Settings';
 const DECK_BUTTON_TAG = 'deck-button';
 const TAB_PRESSES = 15;
 const VALUE_BUDGET_MS = 1000;
@@ -259,15 +259,7 @@ for (const viewport of VIEWPORTS) {
       expect(await slot.locator('button').count()).toBe(0);
       expect(await activeElementInSlot(page, FIRST_SLOT_INDEX)).toBe(false);
 
-      const settingsButton = page.getByRole('button', { name: SETTINGS_BUTTON_NAME });
-      await settingsButton.focus();
-      await expect(settingsButton).toBeFocused();
-      const slotFocusHits: boolean[] = [];
-      for (let press = 0; press < TAB_PRESSES; press += 1) {
-        await page.keyboard.press('Tab');
-        slotFocusHits.push(await activeElementInSlot(page, FIRST_SLOT_INDEX));
-      }
-      expect(slotFocusHits).toEqual(Array.from({ length: TAB_PRESSES }, () => false));
+      await expectTabNeverFocusesSlots(page, TAB_PRESSES);
     });
 
     test('AC 5: the caption QDRIVE is present while traveling, in a state, unavailable and offline', async ({
@@ -418,12 +410,7 @@ for (const viewport of VIEWPORTS) {
     test('AC 4: tapping the real QDRIVE tile sends no action and leaves the focus order on the Settings button', async ({
       page,
     }) => {
-      const actionRequests: string[] = [];
-      page.on('request', (request) => {
-        if (new URL(request.url()).pathname === ACTION_PATH) {
-          actionRequests.push(`${request.method()} ${request.url()}`);
-        }
-      });
+      const actionEndpoint = recordActionRequests(page);
       const { firstSnapshot } = watchStateSocket(page);
       await openDeckAt(page, LAYOUT_DECK_URL);
       await firstSnapshot;
@@ -437,30 +424,17 @@ for (const viewport of VIEWPORTS) {
       await face.click();
       await page.waitForTimeout(NEGATIVE_SETTLE_MS);
 
-      expect(actionRequests).toEqual([]);
+      expect(actionEndpoint.requests).toEqual([]);
       expect(await page.locator(ACTION_WARNING_TAG).count()).toBe(0);
       expect(await anyActiveElementInSlot(page)).toBe(false);
 
-      const settingsButton = page.getByRole('button', { name: SETTINGS_BUTTON_NAME });
-      await settingsButton.focus();
-      await expect(settingsButton).toBeFocused();
-      const slotFocusHits: boolean[] = [];
-      for (let press = 0; press < TAB_PRESSES; press += 1) {
-        await page.keyboard.press('Tab');
-        slotFocusHits.push(await anyActiveElementInSlot(page));
-      }
-      expect(slotFocusHits).toEqual(Array.from({ length: TAB_PRESSES }, () => false));
+      await expectTabNeverFocusesSlots(page, TAB_PRESSES);
     });
 
     test('Story 3 AC 1: the real QDRIVE tile shows QDRIVE OFFLINE offline, readable at contrast and inert on a tap', async ({
       page,
     }) => {
-      const actionRequests: string[] = [];
-      page.on('request', (request) => {
-        if (new URL(request.url()).pathname === ACTION_PATH) {
-          actionRequests.push(`${request.method()} ${request.url()}`);
-        }
-      });
+      const actionEndpoint = recordActionRequests(page);
       const { firstSnapshot } = watchStateSocket(page);
       await openDeckAt(page, OFFLINE_LAYOUT_DECK_URL);
       const snapshot = await firstSnapshot;
@@ -497,7 +471,7 @@ for (const viewport of VIEWPORTS) {
 
       await slot.tap();
       await page.waitForTimeout(NEGATIVE_SETTLE_MS);
-      expect(actionRequests).toEqual([]);
+      expect(actionEndpoint.requests).toEqual([]);
       expect(await page.locator(ACTION_WARNING_TAG).count()).toBe(0);
       expect(await activeElementInSlot(page, FIRST_SLOT_INDEX)).toBe(false);
     });
@@ -538,19 +512,28 @@ function shapeText(shape: QdriveShape): string {
 }
 
 function readQdriveShape(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const slot = document.querySelectorAll('deck-slot')[0];
-    const face = slot?.querySelector('button-face');
-    if (slot === undefined || !(face instanceof HTMLElement)) {
-      return '';
-    }
-    const state = face.getAttribute('data-state') ?? '';
-    const caption = face.querySelector('button-face-caption')?.textContent ?? '';
-    const values = Array.from(face.querySelectorAll('button-face-value')).map(
-      (value) => value.textContent ?? '',
-    );
-    return [state, caption, ...values].join(' ');
-  });
+  return page.evaluate(
+    ({ slotIndex, faceTag, stateAttribute, captionTag, valueTag }) => {
+      const slot = document.querySelectorAll('deck-slot')[slotIndex];
+      const face = slot?.querySelector(faceTag);
+      if (slot === undefined || !(face instanceof HTMLElement)) {
+        return '';
+      }
+      const state = face.getAttribute(stateAttribute) ?? '';
+      const caption = face.querySelector(captionTag)?.textContent ?? '';
+      const values = Array.from(face.querySelectorAll(valueTag)).map(
+        (value) => value.textContent ?? '',
+      );
+      return [state, caption, ...values].join(' ');
+    },
+    {
+      slotIndex: FIRST_SLOT_INDEX,
+      faceTag: BUTTON_FACE_TAG,
+      stateAttribute: DATA_STATE_ATTRIBUTE,
+      captionTag: BUTTON_FACE_CAPTION_TAG,
+      valueTag: BUTTON_FACE_VALUE_TAG,
+    },
+  );
 }
 
 function readFaceText(face: Locator): Promise<string> {

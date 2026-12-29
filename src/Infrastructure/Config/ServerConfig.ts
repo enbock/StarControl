@@ -61,7 +61,7 @@ function parseSlotAssignment(entry: string, slotIndex: number): SlotAssignment {
   }
   if (!BUTTON_TYPE_ID_PATTERN.test(entry)) {
     throw new Error(
-      `Slot ${slotIndex} in STARCONTROL_LAYOUT must be a kebab-case button type id, got "${entry}".`,
+      `Slot ${slotIndex + 1} in STARCONTROL_LAYOUT must be a kebab-case button type id, got "${entry}".`,
     );
   }
   return entry;

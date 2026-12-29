@@ -9,11 +9,11 @@ import {
   test,
   watchStateSocket,
 } from './support/deckPage.js';
+import { EMPTY_SLOT_STATE } from './support/deckViewPage.js';
 import type { Page } from '@playwright/test';
 
 const OFFLINE_BANNER_TAG = 'deck-offline-banner';
 const DECK_BUTTON_TAG = 'deck-button';
-const EMPTY_SLOT_STATE = 'empty';
 
 test('shows the offline game state of the server without telemetry', async ({ page }) => {
   const { socket, firstSnapshot } = watchStateSocket(page);

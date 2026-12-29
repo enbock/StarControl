@@ -234,11 +234,19 @@ test('rejects a STARCONTROL_LAYOUT entry that is not a kebab-case button type id
       () => loadDeckLayout({ STARCONTROL_LAYOUT: layoutOf(entries) }),
       (error: Error) =>
         error.message.includes('STARCONTROL_LAYOUT') &&
-        error.message.includes('Slot 1') &&
+        error.message.includes('Slot 2') &&
         error.message.includes(`"${invalidId}"`),
       `expected "${invalidId}" to throw`,
     );
   }
+  const firstEntry = ['quantum travel', ...new Array<string>(14).fill('')];
+  assert.throws(
+    () => loadDeckLayout({ STARCONTROL_LAYOUT: layoutOf(firstEntry) }),
+    (error: Error) =>
+      error.message ===
+      'Slot 1 in STARCONTROL_LAYOUT must be a kebab-case button type id, got "quantum travel".',
+    'expected the first entry to report Slot 1',
+  );
 });
 
 test('parses an unknown kebab-case id without an allowlist', () => {

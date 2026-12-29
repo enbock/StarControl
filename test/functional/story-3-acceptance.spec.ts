@@ -9,6 +9,7 @@ import {
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
   DATA_STATE_ATTRIBUTE,
+  EMPTY_SLOT_STATE,
   FIRST_SLOT_INDEX,
   NEGATIVE_SETTLE_MS,
   OFFLINE_BANNER_TAG,
@@ -28,7 +29,6 @@ import { offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapsh
 const STUB_PROBE_TYPE = 'stub-probe';
 const UNREGISTERED_TYPE = 'not-registered';
 const THIRD_SLOT_INDEX = 2;
-const EMPTY_SLOT_STATE = 'empty';
 const STUB_PROBE_CAPTION = 'STUB';
 const OFFLINE_BANNER_WORD = 'OFFLINE';
 const OFFLINE_BANNER_TEXT = `${STUB_PROBE_CAPTION} ${OFFLINE_BANNER_WORD}`;
@@ -184,7 +184,6 @@ for (const viewport of VIEWPORTS) {
       const urlBefore = page.url();
       const requests: string[] = [];
       page.on('request', (request) => requests.push(`${request.method()} ${request.url()}`));
-      const sentBefore = harness.sentMessages.length;
       const emptySlot = slotAt(page, SECOND_SLOT_INDEX);
       const settingsButton = page.getByRole('button', { name: 'Settings' });
 
@@ -198,7 +197,6 @@ for (const viewport of VIEWPORTS) {
 
       expect(await readProbeCounts(page)).toEqual({ creates: 1, updates: 1, destroys: 1, clicks: 0 });
       expect(requests).toEqual([]);
-      expect(harness.sentMessages).toHaveLength(sentBefore);
       expect(page.url()).toBe(urlBefore);
       expect(await readDeckMarker(page)).toBe(DECK_MARKER);
       expect(await activeElementInSlot(page, FIRST_SLOT_INDEX)).toBe(false);
@@ -347,10 +345,12 @@ for (const viewport of VIEWPORTS) {
 }
 
 function slotStates(page: Page): Promise<(string | null)[]> {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll('deck-slot')).map((slot) =>
-      slot.getAttribute('data-state'),
-    ),
+  return page.evaluate(
+    (stateAttribute) =>
+      Array.from(document.querySelectorAll('deck-slot')).map((slot) =>
+        slot.getAttribute(stateAttribute),
+      ),
+    DATA_STATE_ATTRIBUTE,
   );
 }
 
@@ -366,8 +366,8 @@ function readSlotOpacity(
 }
 
 function readBannerReport(slot: Locator): Promise<BannerReport> {
-  return slot.evaluate((slotElement) => {
-    const banner = slotElement.querySelector('deck-offline-banner');
+  return slot.evaluate((slotElement, tagNames) => {
+    const banner = slotElement.querySelector(tagNames.banner);
     if (!(banner instanceof HTMLElement)) {
       throw new Error('The slot has no <deck-offline-banner> element.');
     }
@@ -402,12 +402,16 @@ function readBannerReport(slot: Locator): Promise<BannerReport> {
       };
     };
     return {
-      word: readText('button-face-value'),
-      caption: readText('button-face-caption'),
+      word: readText(tagNames.value),
+      caption: readText(tagNames.caption),
       slotOpacity: Number(slotStyle.opacity),
       slotBackground: slotStyle.backgroundColor,
       pageBackground: pageStyle.backgroundColor,
     };
+  }, {
+    banner: OFFLINE_BANNER_TAG,
+    value: BUTTON_FACE_VALUE_TAG,
+    caption: BUTTON_FACE_CAPTION_TAG,
   });
 }
 

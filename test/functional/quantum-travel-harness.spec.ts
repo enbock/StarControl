@@ -238,10 +238,10 @@ function stateSnapshot(revision: number, phase: StatePhase): OnlineStateSnapshot
 
 async function observeSnapshotWrites(page: Page): Promise<JSHandle<MutationProbe>> {
   return page.evaluateHandle(
-    ({ contentTag, stateAttribute }) => {
-      const slot = document.querySelector('deck-slot');
+    ({ slotIndex, contentTag, stateAttribute }) => {
+      const slot = document.querySelectorAll('deck-slot')[slotIndex];
       const content = slot?.querySelector(contentTag) ?? null;
-      if (slot === null || content === null) {
+      if (slot === undefined || content === null) {
         throw new Error('The first slot has no face content element.');
       }
       const probe: MutationProbe = { contentRecords: [], slotStateRecords: [] };
@@ -255,7 +255,11 @@ async function observeSnapshotWrites(page: Page): Promise<JSHandle<MutationProbe
       slotObserver.observe(slot, { attributes: true, attributeFilter: [stateAttribute] });
       return probe;
     },
-    { contentTag: FACE_CONTENT_TAG, stateAttribute: DATA_STATE_ATTRIBUTE },
+    {
+      slotIndex: FIRST_SLOT_INDEX,
+      contentTag: FACE_CONTENT_TAG,
+      stateAttribute: DATA_STATE_ATTRIBUTE,
+    },
   );
 }
 
@@ -268,9 +272,9 @@ function slotStateWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
 }
 
 function observeSlotClicks(page: Page): Promise<void> {
-  return page.evaluate(() => {
-    const slot = document.querySelector('deck-slot');
-    if (slot === null) {
+  return page.evaluate((slotIndex) => {
+    const slot = document.querySelectorAll('deck-slot')[slotIndex];
+    if (slot === undefined) {
       throw new Error('The first slot is missing.');
     }
     const windowWithClicks = window as Window & { __slotClickCount?: number };
@@ -278,7 +282,7 @@ function observeSlotClicks(page: Page): Promise<void> {
     slot.addEventListener('click', () => {
       windowWithClicks.__slotClickCount = (windowWithClicks.__slotClickCount ?? 0) + 1;
     });
-  });
+  }, FIRST_SLOT_INDEX);
 }
 
 function slotClickCount(page: Page): Promise<number> {

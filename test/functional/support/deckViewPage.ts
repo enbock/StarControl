@@ -38,6 +38,7 @@ export const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSock
 export const FIRST_SLOT_INDEX = 0;
 export const SECOND_SLOT_INDEX = 1;
 export const DATA_STATE_ATTRIBUTE = 'data-state';
+export const EMPTY_SLOT_STATE = 'empty';
 export const BUTTON_SLOT_STATE = 'button';
 export const OFFLINE_SLOT_STATE = 'offline';
 export const QUANTUM_TRAVEL_TYPE = 'quantum-travel';
@@ -63,6 +64,8 @@ const HARNESS_SCRIPT_PATH = 'build/harness/deck-view-harness.js';
 const HARNESS_STYLE_ROUTE = '**/__harness__/deck.css';
 const HARNESS_STYLE_PATH = 'dist/site/deck.css';
 const STATE_SOCKET_ROUTE = '**/state';
+const ACTION_PATH = '/action';
+const SETTINGS_BUTTON_NAME = 'Settings';
 
 const HARNESS_HTML = `<!doctype html>
 <html lang="en">
@@ -140,6 +143,28 @@ export async function mockActionEndpoint(
       return requests.length;
     },
   };
+}
+
+export function recordActionRequests(page: Page): { readonly requests: string[] } {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === ACTION_PATH) {
+      requests.push(`${request.method()} ${request.url()}`);
+    }
+  });
+  return { requests };
+}
+
+export async function expectTabNeverFocusesSlots(page: Page, presses: number): Promise<void> {
+  const settingsButton = page.getByRole('button', { name: SETTINGS_BUTTON_NAME });
+  await settingsButton.focus();
+  await expect(settingsButton).toBeFocused();
+  const slotFocusHits: boolean[] = [];
+  for (let press = 0; press < presses; press += 1) {
+    await page.keyboard.press('Tab');
+    slotFocusHits.push(await anyActiveElementInSlot(page));
+  }
+  expect(slotFocusHits).toEqual(Array.from({ length: presses }, () => false));
 }
 
 export function slotAt(page: Page, slotIndex: number): Locator {

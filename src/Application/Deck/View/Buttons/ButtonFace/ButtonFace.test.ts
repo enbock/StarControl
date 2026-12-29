@@ -34,11 +34,13 @@ class FakeElement {
   }
 }
 
-function withFakeDocument(run: () => void): void {
+function withFakeDocument(run: (createdTags: string[]) => void): void {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const createdTags: string[] = [];
   Object.defineProperty(globalThis, 'document', {
     value: {
       createElement(tagName: string): FakeElement {
+        createdTags.push(tagName);
         return new FakeElement(tagName);
       },
     },
@@ -46,7 +48,7 @@ function withFakeDocument(run: () => void): void {
     writable: true,
   });
   try {
-    run();
+    run(createdTags);
   } finally {
     if (previous === undefined) {
       Reflect.deleteProperty(globalThis, 'document');
@@ -68,8 +70,8 @@ function childElement(element: FakeElement, index: number): FakeElement {
   return child;
 }
 
-test('a blank caption throws without creating a face', () => {
-  withFakeDocument(() => {
+test('rejects a blank caption without creating an element', () => {
+  withFakeDocument((createdTags) => {
     for (const caption of ['', '   ']) {
       assert.throws(
         () => createButtonFace({ caption, interactive: false }),
@@ -77,6 +79,7 @@ test('a blank caption throws without creating a face', () => {
           error instanceof Error && error.message === 'A button face needs a non-empty caption.',
       );
     }
+    assert.deepEqual(createdTags, []);
   });
 });
 
