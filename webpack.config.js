@@ -49,10 +49,13 @@ export default [
     target: 'web',
     mode: 'production',
     devtool: 'source-map',
-    entry: './test/functional/fixtures/liveStateHarness.ts',
+    entry: {
+      'live-state-harness': './test/functional/fixtures/liveStateHarness.ts',
+      'deck-view-harness': './test/functional/fixtures/deckViewHarness.ts',
+    },
     output: {
       path: path.resolve(rootDirectory, 'build/harness'),
-      filename: 'live-state-harness.js',
+      filename: '[name].js',
       clean: true,
     },
     module: { rules: [typeScriptRule] },

@@ -1,6 +1,7 @@
 import DeckStateMirror from '../Application/Deck/Adapter/DeckStateMirror.js';
 import StateStreamLink from '../Application/Deck/Adapter/StateStreamLink.js';
 import StateMessageCodec from '../Application/Deck/StateMessageCodec/StateMessageCodec.js';
+import ButtonPluginRegistry from '../Application/Deck/View/Buttons/ButtonPluginRegistry.js';
 import DeckGridView, { DECK_GRID_TAG_NAME } from '../Application/Deck/View/DeckGridView.js';
 import DeckPageView, { DECK_PAGE_TAG_NAME } from '../Application/Deck/View/DeckPageView.js';
 import DeckSlotView, { DECK_SLOT_TAG_NAME } from '../Application/Deck/View/DeckSlotView.js';
@@ -19,10 +20,13 @@ function defineDeckElements(): void {
   customElements.define(DECK_PAGE_TAG_NAME, DeckPageView);
 }
 
-function startStateStream(): void {
-  if (document.querySelector(DECK_PAGE_TAG_NAME) === null) {
+function startDeck(): void {
+  defineDeckElements();
+  const page = findDeckPage();
+  if (page === undefined) {
     return;
   }
+  const registry = new ButtonPluginRegistry();
   const codec = new StateMessageCodec();
   const mirror = new DeckStateMirror(codec);
   const link = new StateStreamLink({
@@ -31,14 +35,20 @@ function startStateStream(): void {
     scheduler: new SystemScheduler(),
   });
   link.onMessage((text) => mirror.receive(text));
+  page.useButtonPlugins(registry);
+  mirror.subscribe((state) => page.showState(state));
   link.start();
+}
+
+function findDeckPage(): DeckPageView | undefined {
+  const page = document.querySelector(DECK_PAGE_TAG_NAME);
+  return page instanceof DeckPageView ? page : undefined;
 }
 
 function stateStreamUrl(location: Location): string {
   return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/state`;
 }
 
-defineDeckElements();
-startStateStream();
+startDeck();
 
-export default defineDeckElements;
+export default startDeck;

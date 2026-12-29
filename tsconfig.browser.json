@@ -11,7 +11,8 @@
     "src/Infrastructure/Deck/BrowserStateConnection/**/*.ts",
     "src/Infrastructure/Time/**/*.ts",
     "src/CompositionRoot/BrowserMain.ts",
-    "test/functional/fixtures/**/*.ts"
+    "test/functional/fixtures/**/*.ts",
+    "test/functional/support/stateSnapshots.ts"
   ],
   "exclude": ["src/**/*.test.ts"]
 }

@@ -1,0 +1,68 @@
+import DeckStateMirror from '../../../src/Application/Deck/Adapter/DeckStateMirror.js';
+import StateStreamLink from '../../../src/Application/Deck/Adapter/StateStreamLink.js';
+import StateMessageCodec from '../../../src/Application/Deck/StateMessageCodec/StateMessageCodec.js';
+import ButtonPluginRegistry from '../../../src/Application/Deck/View/Buttons/ButtonPluginRegistry.js';
+import DeckGridView, { DECK_GRID_TAG_NAME } from '../../../src/Application/Deck/View/DeckGridView.js';
+import DeckPageView, { DECK_PAGE_TAG_NAME } from '../../../src/Application/Deck/View/DeckPageView.js';
+import DeckSlotView, { DECK_SLOT_TAG_NAME } from '../../../src/Application/Deck/View/DeckSlotView.js';
+import SettingsButtonView, {
+  DECK_SETTINGS_BUTTON_TAG_NAME,
+} from '../../../src/Application/Deck/View/SettingsButtonView.js';
+import ReconnectBackoff from '../../../src/Core/Time/ReconnectBackoff.js';
+import BrowserStateConnection from '../../../src/Infrastructure/Deck/BrowserStateConnection/BrowserStateConnection.js';
+import SystemScheduler from '../../../src/Infrastructure/Time/SystemScheduler/SystemScheduler.js';
+import { createStubCounters, createStubPlugin } from './stubProbePlugin.js';
+
+const RECONNECT_INITIAL_DELAY_MS = 250;
+const RECONNECT_MAXIMUM_DELAY_MS = 2000;
+const STUB_PROBE_TYPE = 'stub-probe';
+const STUB_PROBE_CAPTION = 'STUB';
+const STUB_OTHER_TYPE = 'stub-other';
+const STUB_OTHER_CAPTION = 'OTHER';
+
+function defineDeckElements(): void {
+  customElements.define(DECK_SLOT_TAG_NAME, DeckSlotView);
+  customElements.define(DECK_GRID_TAG_NAME, DeckGridView);
+  customElements.define(DECK_SETTINGS_BUTTON_TAG_NAME, SettingsButtonView);
+  customElements.define(DECK_PAGE_TAG_NAME, DeckPageView);
+}
+
+function startHarness(): void {
+  defineDeckElements();
+  const page = findDeckPage();
+  const codec = new StateMessageCodec();
+  const mirror = new DeckStateMirror(codec);
+  const link = new StateStreamLink({
+    createConnection: () => new BrowserStateConnection(streamUrl(location)),
+    backoff: new ReconnectBackoff(RECONNECT_INITIAL_DELAY_MS, RECONNECT_MAXIMUM_DELAY_MS),
+    scheduler: new SystemScheduler(),
+  });
+  link.onMessage((text) => mirror.receive(text));
+  page.useButtonPlugins(createRegistry());
+  mirror.subscribe((state) => page.showState(state));
+  link.start();
+}
+
+function findDeckPage(): DeckPageView {
+  const page = document.querySelector(DECK_PAGE_TAG_NAME);
+  if (!(page instanceof DeckPageView)) {
+    throw new Error('Deck view harness is missing the <deck-page> element.');
+  }
+  return page;
+}
+
+function createRegistry(): ButtonPluginRegistry {
+  const counters = createStubCounters();
+  const registry = new ButtonPluginRegistry();
+  registry.register(createStubPlugin(STUB_PROBE_TYPE, STUB_PROBE_CAPTION, counters));
+  registry.register(createStubPlugin(STUB_OTHER_TYPE, STUB_OTHER_CAPTION, counters));
+  return registry;
+}
+
+function streamUrl(location: Location): string {
+  return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/state`;
+}
+
+startHarness();
+
+export default startHarness;

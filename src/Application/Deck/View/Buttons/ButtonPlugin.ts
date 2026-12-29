@@ -1,8 +1,8 @@
 import type ButtonTypeId from '../../../../Core/Deck/ButtonTypeId.js';
-import type DeckState from '../../../../Core/Deck/DeckState.js';
+import type { OnlineDeckState } from '../../../../Core/Deck/DeckState.js';
 
 export interface ButtonPluginInstance {
-  update(state: DeckState): void;
+  update(state: OnlineDeckState): void;
   destroy(): void;
 }
 

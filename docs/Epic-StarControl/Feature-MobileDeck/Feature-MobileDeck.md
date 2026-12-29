@@ -509,7 +509,7 @@ Verdict: **feasible with caveats**.
 
 ### User Story 3 — Offline state
 
-- [ ] [Task 17 — Deck view binding, online slot lifecycle and deck-view harness](./Tasks/Task-17-DeckViewBinding.md) — depends on: Task 16 — size: L
+- [x] [Task 17 — Deck view binding, online slot lifecycle and deck-view harness](./Tasks/Task-17-DeckViewBinding.md) — depends on: Task 16 — size: L
 - [ ] [Task 18 — Offline slot presentation, reconnect and Story 3 acceptance tests](./Tasks/Task-18-OfflinePresentation.md) — depends on: Task 17 — size: M
 
 ## Suggested Implementation Order
