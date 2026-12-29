@@ -4,10 +4,12 @@ import {
   ACTION_WARNING_TAG,
   BROWSER_ARGS,
   BUTTON_FACE_CAPTION_TAG,
+  BUTTON_FACE_CONTENT_TAG,
   BUTTON_FACE_TAG,
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
   DATA_STATE_ATTRIBUTE,
+  DECK_BUTTON_TAG,
   DECK_SLOT_TAG,
   FIRST_SLOT_INDEX,
   NEGATIVE_SETTLE_MS,
@@ -29,8 +31,6 @@ import {
   type OnlineStateSnapshotOptions,
 } from './support/stateSnapshots.js';
 
-const DECK_BUTTON_TAG = 'deck-button';
-const FACE_CONTENT_TAG = 'button-face-content';
 const OFFLINE_BANNER_WORD = 'OFFLINE';
 const NO_DATA_TEXT = '—';
 const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
@@ -259,7 +259,7 @@ async function observeSnapshotWrites(page: Page): Promise<JSHandle<MutationProbe
     {
       slotIndex: FIRST_SLOT_INDEX,
       slotTag: DECK_SLOT_TAG,
-      contentTag: FACE_CONTENT_TAG,
+      contentTag: BUTTON_FACE_CONTENT_TAG,
       stateAttribute: DATA_STATE_ATTRIBUTE,
     },
   );

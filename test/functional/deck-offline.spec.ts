@@ -9,10 +9,8 @@ import {
   test,
   watchStateSocket,
 } from './support/deckPage.js';
-import { DECK_SLOT_TAG, EMPTY_SLOT_STATE, OFFLINE_BANNER_TAG } from './support/deckViewPage.js';
+import { DECK_BUTTON_TAG, DECK_SLOT_TAG, EMPTY_SLOT_STATE, OFFLINE_BANNER_TAG } from './support/deckViewPage.js';
 import type { Page } from '@playwright/test';
-
-const DECK_BUTTON_TAG = 'deck-button';
 
 test('shows the offline game state of the server without telemetry', async ({ page }) => {
   const { socket, firstSnapshot } = watchStateSocket(page);

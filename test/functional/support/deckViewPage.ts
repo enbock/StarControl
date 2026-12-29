@@ -38,6 +38,7 @@ export const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSock
 export const FIRST_SLOT_INDEX = 0;
 export const SECOND_SLOT_INDEX = 1;
 export const DECK_SLOT_TAG = 'deck-slot';
+export const DECK_BUTTON_TAG = 'deck-button';
 export const DATA_STATE_ATTRIBUTE = 'data-state';
 export const EMPTY_SLOT_STATE = 'empty';
 export const BUTTON_SLOT_STATE = 'button';
@@ -52,6 +53,7 @@ export const ACTION_WARNING_TAG = 'deck-action-warning';
 export const ACTION_WARNING_TEXT = 'Action refused';
 export const NEGATIVE_SETTLE_MS = 200;
 export const BUTTON_FACE_TAG = 'button-face';
+export const BUTTON_FACE_CONTENT_TAG = 'button-face-content';
 export const BUTTON_FACE_CAPTION_TAG = 'button-face-caption';
 export const BUTTON_FACE_VALUE_TAG = 'button-face-value';
 export const OFFLINE_BANNER_TAG = 'deck-offline-banner';

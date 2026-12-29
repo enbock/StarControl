@@ -2,13 +2,22 @@ import { expect, test as base } from '@playwright/test';
 import type { ElementHandle, JSHandle, Locator, Page } from '@playwright/test';
 import type { GearDeployment } from '../../src/Core/Deck/VehicleGameState.js';
 import {
+  BOX_TOLERANCE_PX,
+  VIEWPORTS,
+  boxOf,
+  intersects,
+  type Box,
+} from './support/deckPage.js';
+import {
   ACTION_ROUTE,
   ACTION_WARNING_TAG,
   BROWSER_ARGS,
   BUTTON_FACE_CAPTION_TAG,
+  BUTTON_FACE_CONTENT_TAG,
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
   DATA_STATE_ATTRIBUTE,
+  DECK_BUTTON_TAG,
   DECK_SLOT_TAG,
   FIRST_SLOT_INDEX,
   GEAR_ART_GLYPH_TAG,
@@ -93,8 +102,6 @@ interface GearFaceSelectors {
   readonly accentProperty: string;
 }
 
-const DECK_BUTTON_TAG = 'deck-button';
-const FACE_CONTENT_TAG = 'button-face-content';
 const BUTTON_ROOT_SELECTOR = `${DECK_BUTTON_TAG} > button`;
 const ARIA_LABEL_ATTRIBUTE = 'aria-label';
 const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
@@ -184,7 +191,7 @@ const FOCUS_STEPS: readonly FocusStep[] = [
 
 const FACE_SELECTORS: GearFaceSelectors = {
   buttonRootSelector: BUTTON_ROOT_SELECTOR,
-  contentTag: FACE_CONTENT_TAG,
+  contentTag: BUTTON_FACE_CONTENT_TAG,
   captionTag: BUTTON_FACE_CAPTION_TAG,
   valueTag: BUTTON_FACE_VALUE_TAG,
   artTag: GEAR_ART_TAG,
@@ -280,6 +287,86 @@ test('shows the em dash placeholder for a missing gear state and for a missing v
   }
 });
 
+test('renders the em dash placeholder from a cold start when the first snapshot has no gear state', async ({
+  page,
+}) => {
+  const harness = await openDeckViewHarness(page);
+  const slot = slotAt(page, FIRST_SLOT_INDEX);
+  const root = slot.locator(BUTTON_ROOT_SELECTOR);
+  await harness.send(onlineSnapshot(1, { gear: null }));
+
+  await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+  await expect(root).toHaveAttribute(DATA_STATE_ATTRIBUTE, 'unavailable');
+  await expect(root).toHaveAttribute(ARIA_LABEL_ATTRIBUTE, `${GEAR_CAPTION} ${UNKNOWN_STATE_WORD}`);
+  const face = await readGearFace(slot);
+  expect(face.values).toEqual([NO_DATA_TEXT]);
+  expect(face.artCount).toBe(0);
+  await expect(root.locator(BUTTON_FACE_VALUE_TAG)).toHaveCount(1);
+  await expect(root.locator(BUTTON_FACE_VALUE_TAG)).toHaveText(NO_DATA_TEXT);
+});
+
+test('lays out the gear art as a definite box at both viewports from a cold start', async ({
+  page,
+}) => {
+  const harness = await openDeckViewHarness(page);
+  await harness.send(gearSnapshot(1, READY_FACE_STATE));
+  const slot = slotAt(page, FIRST_SLOT_INDEX);
+  const root = slot.locator(BUTTON_ROOT_SELECTOR);
+  await expect(root).toHaveAttribute(DATA_STATE_ATTRIBUTE, READY_FACE_STATE);
+
+  const coldContentBox = await boxOf(root.locator(BUTTON_FACE_CONTENT_TAG));
+  const coldArtBox = await boxOf(root.locator(GEAR_ART_TAG));
+  expect(coldArtBox.height, 'cold start: gear-art has a non-zero height').toBeGreaterThan(0);
+  expect(
+    sameSize(coldArtBox, coldContentBox, BOX_TOLERANCE_PX),
+    'cold start: gear-art fills the content box',
+  ).toBe(true);
+  await expect(root.locator(GEAR_ART_GLYPH_TAG)).toHaveCount(1);
+
+  let revision = 2;
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport.size);
+    for (const shape of GEAR_STATES) {
+      const label = `${viewport.name} ${shape.gear}`;
+      await harness.send(gearSnapshot(revision, shape.gear));
+      revision += 1;
+      await expect(root, label).toHaveAttribute(DATA_STATE_ATTRIBUTE, shape.gear);
+
+      const contentBox = await boxOf(root.locator(BUTTON_FACE_CONTENT_TAG));
+      const artBox = await boxOf(root.locator(GEAR_ART_TAG));
+      expect(artBox.height, `${label}: gear-art has a non-zero height`).toBeGreaterThan(0);
+      expect(sameSize(artBox, contentBox, BOX_TOLERANCE_PX), `${label}: gear-art fills the content box`).toBe(
+        true,
+      );
+
+      const glyphBox = await boxOf(root.locator(GEAR_ART_GLYPH_TAG));
+      expect(glyphBox.width, `${label}: the glyph has a non-zero width`).toBeGreaterThan(0);
+      expect(glyphBox.height, `${label}: the glyph has a non-zero height`).toBeGreaterThan(0);
+      expect(
+        Math.abs(glyphBox.width - glyphBox.height),
+        `${label}: the glyph is a square`,
+      ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+      expect(isInside(glyphBox, contentBox, BOX_TOLERANCE_PX), `${label}: the glyph lies inside the content box`).toBe(
+        true,
+      );
+
+      if (shape.markerPoints !== null) {
+        const faceBox = await boxOf(root);
+        const slotBox = await boxOf(slot);
+        const markerBox = await boxOf(root.locator(GEAR_ART_MOTION_TAG));
+        expect(isInside(markerBox, slotBox, BOX_TOLERANCE_PX), `${label}: the marker lies inside the slot`).toBe(
+          true,
+        );
+        expect(intersects(markerBox, glyphBox), `${label}: the marker does not intersect the glyph`).toBe(false);
+        expect(
+          markerBox.y,
+          `${label}: the marker starts at or below the face midpoint`,
+        ).toBeGreaterThanOrEqual(faceBox.y + faceBox.height / 2);
+      }
+    }
+  }
+});
+
 test('skips every DOM write while the gear state is unchanged and writes only on art and placeholder swaps', async ({
   page,
 }) => {
@@ -298,7 +385,7 @@ test('skips every DOM write while the gear state is unchanged and writes only on
   await resetProbe(probe);
   await harness.send(gearSnapshot(3, 'retracting'));
   await awaitProcessedSnapshot(page, probe);
-  expect(await rootWriteCount(probe)).toBeGreaterThan(0);
+  expect(await rootWriteCount(probe)).toBe(2);
   expect(await contentWriteCount(probe)).toBe(0);
   await expect(root).toHaveAttribute(DATA_STATE_ATTRIBUTE, 'retracting');
   await expect(root).toHaveAttribute(ARIA_LABEL_ATTRIBUTE, `${GEAR_CAPTION} RETRACTING`);
@@ -643,6 +730,22 @@ function isDirectChildOfSlot(warning: Locator): Promise<boolean> {
   return warning.evaluate(
     (element, slotTag) => element.parentElement?.localName === slotTag,
     DECK_SLOT_TAG,
+  );
+}
+
+function isInside(inner: Box, outer: Box, tolerance: number): boolean {
+  return (
+    inner.x >= outer.x - tolerance &&
+    inner.y >= outer.y - tolerance &&
+    inner.x + inner.width <= outer.x + outer.width + tolerance &&
+    inner.y + inner.height <= outer.y + outer.height + tolerance
+  );
+}
+
+function sameSize(first: Box, second: Box, tolerance: number): boolean {
+  return (
+    Math.abs(first.width - second.width) <= tolerance &&
+    Math.abs(first.height - second.height) <= tolerance
   );
 }
 

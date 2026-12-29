@@ -32,7 +32,6 @@ export default class GearTogglePlugin implements ButtonPlugin {
     const noDataValue = createNoDataValue();
     host.append(face.root);
     let lastKey: string | undefined;
-    let showingArt = false;
     return {
       update(state: OnlineDeckState): void {
         const display = describeGear(state.game.vehicle?.gear ?? null);
@@ -43,10 +42,9 @@ export default class GearTogglePlugin implements ButtonPlugin {
         lastKey = key;
         face.setState(display.kind === 'state' ? display.state : UNAVAILABLE_FACE_STATE);
         face.root.setAttribute(ARIA_LABEL_ATTRIBUTE, gearAccessibleName(caption, display));
-        const wantsArt = display.kind === 'state';
-        if (wantsArt !== showingArt) {
-          face.content.replaceChildren(wantsArt ? artRoot : noDataValue);
-          showingArt = wantsArt;
+        const wantedContent = display.kind === 'state' ? artRoot : noDataValue;
+        if (face.content.firstElementChild !== wantedContent) {
+          face.content.replaceChildren(wantedContent);
         }
       },
       destroy(): void {

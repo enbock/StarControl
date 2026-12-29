@@ -220,3 +220,7 @@ The task document's harness item 3 originally said records appear on the root an
 ### Open questions
 
 - None that block a verdict. Not verified in this environment: the physical-phone appearance of the glyph, chevron and inside focus ring, and the real-game gear tap - both already recorded as manual follow-ups in `.agent/MEMORY.md`.
+
+### Follow-up
+
+Two defects in this task's code - the content write that started `showingArt = false` (a cold-start `gear: null` snapshot left `<button-face-content>` empty) and the `gear-art` sizing that collapsed to 0 height inside the content grid - were exposed by Task 34's acceptance spec and are fixed in Task 35 (`Tasks/Task-35-GearToggleDefectFix.md`) with harness regression tests. This document's Progress, Implementation Notes, Review and the Technical Design wording kept here stay as recorded; the Story 6 design in `Feature-MobileDeck.md` carries the corrected content-swap and art-box description.
