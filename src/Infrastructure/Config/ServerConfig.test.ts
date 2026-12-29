@@ -1,12 +1,25 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
+import type { SlotAssignment } from '../../Core/Deck/DeckState.js';
 import loadServerConfig from './ServerConfig.js';
 import type { TelemetryConfig } from './ServerConfig.js';
 
 type GameTelemetryConfig = Extract<TelemetryConfig, { source: 'game' }>;
 
 const PASSPHRASE = 'test-passphrase';
+
+function loadDeckLayout(env: NodeJS.ProcessEnv): readonly SlotAssignment[] | undefined {
+  return loadServerConfig({ STARCONTROL_DEMO: '1', ...env }).deckLayout;
+}
+
+function layoutOf(entries: readonly string[]): string {
+  return entries.join(',');
+}
+
+function emptyAssignments(count: number): SlotAssignment[] {
+  return new Array<SlotAssignment>(count).fill(null);
+}
 
 function loadGameTelemetry(env: NodeJS.ProcessEnv): GameTelemetryConfig {
   const telemetry = loadServerConfig(env).telemetry;
@@ -175,4 +188,61 @@ test('rejects an invalid game port with the variable name and no passphrase', ()
       `expected "${invalidPort}" to throw`,
     );
   }
+});
+
+test('leaves the deck layout unset when STARCONTROL_LAYOUT is unset or blank', () => {
+  assert.equal(loadDeckLayout({}), undefined);
+  assert.equal(loadDeckLayout({ STARCONTROL_LAYOUT: '' }), undefined);
+  assert.equal(loadDeckLayout({ STARCONTROL_LAYOUT: '   ' }), undefined);
+  assert.equal(loadServerConfig({ STARCONTROL_GAME_PASSPHRASE: PASSPHRASE }).deckLayout, undefined);
+});
+
+test('parses a 15-slot STARCONTROL_LAYOUT seed with one button type', () => {
+  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: 'quantum-travel,,,,,,,,,,,,,,' });
+
+  assert.deepEqual(layout, ['quantum-travel', ...emptyAssignments(14)]);
+});
+
+test('treats a STARCONTROL_LAYOUT of 14 commas as 15 empty slots', () => {
+  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: ',,,,,,,,,,,,,,' });
+
+  assert.deepEqual(layout, emptyAssignments(15));
+});
+
+test('trims whitespace around the STARCONTROL_LAYOUT entries', () => {
+  const layout = loadDeckLayout({
+    STARCONTROL_LAYOUT: layoutOf(['  quantum-travel  ', ' gear-toggle ', ...new Array<string>(13).fill('  ')]),
+  });
+
+  assert.deepEqual(layout, ['quantum-travel', 'gear-toggle', ...emptyAssignments(13)]);
+});
+
+test('rejects a STARCONTROL_LAYOUT with a wrong slot count', () => {
+  for (const count of [14, 16]) {
+    assert.throws(
+      () => loadDeckLayout({ STARCONTROL_LAYOUT: layoutOf(new Array<string>(count).fill('')) }),
+      (error: Error) => error.message === `STARCONTROL_LAYOUT must list 15 slots, got ${count}.`,
+      `expected ${count} entries to throw`,
+    );
+  }
+});
+
+test('rejects a STARCONTROL_LAYOUT entry that is not a kebab-case button type id', () => {
+  for (const invalidId of ['quantum travel', 'quantum_travel', 'Quantum-Travel', 'Quantum']) {
+    const entries = ['quantum-travel', invalidId, ...new Array<string>(13).fill('')];
+    assert.throws(
+      () => loadDeckLayout({ STARCONTROL_LAYOUT: layoutOf(entries) }),
+      (error: Error) =>
+        error.message.includes('STARCONTROL_LAYOUT') &&
+        error.message.includes('Slot 1') &&
+        error.message.includes(`"${invalidId}"`),
+      `expected "${invalidId}" to throw`,
+    );
+  }
+});
+
+test('parses an unknown kebab-case id without an allowlist', () => {
+  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: 'not-a-known-type,,,,,,,,,,,,,,' });
+
+  assert.deepEqual(layout, ['not-a-known-type', ...emptyAssignments(14)]);
 });

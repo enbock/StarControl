@@ -27,6 +27,9 @@ const TELEMETRY_RECONNECT_MAXIMUM_DELAY_MS = 5000;
 async function main(): Promise<void> {
   const config = loadServerConfig(process.env);
   const store = new DeckStateStore();
+  if (config.deckLayout !== undefined) {
+    store.changeSlots(config.deckLayout);
+  }
   const codec = new StateMessageCodec();
   const socketListener = new StateStreamHandler(store, codec);
   const scheduler = new SystemScheduler();

@@ -1,4 +1,6 @@
 import path from 'node:path';
+import DeckLayout from '../../Core/Deck/DeckLayout.js';
+import type { SlotAssignment } from '../../Core/Deck/DeckState.js';
 
 export type TelemetryConfig =
   | { readonly source: 'demo' }
@@ -14,6 +16,7 @@ export interface ServerConfig {
   readonly host: string;
   readonly port: number;
   readonly siteDirectory: string;
+  readonly deckLayout: readonly SlotAssignment[] | undefined;
   readonly telemetry: TelemetryConfig;
 }
 
@@ -27,14 +30,41 @@ const DEMO_MODE_VALUE = '1';
 const DIGITS_PATTERN = /^\d+$/;
 const MIN_PORT = 1;
 const MAX_PORT = 65535;
+const BUTTON_TYPE_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const LAYOUT_SEPARATOR = ',';
 
 export default function loadServerConfig(env: NodeJS.ProcessEnv): ServerConfig {
   return {
     host: readValue(env.STARCONTROL_HOST) ?? DEFAULT_HOST,
     port: parsePort(env.STARCONTROL_PORT, 'STARCONTROL_PORT', DEFAULT_PORT),
     siteDirectory: resolveDirectory(env.STARCONTROL_SITE_DIR, DEFAULT_SITE_DIRECTORY),
+    deckLayout: readDeckLayout(env.STARCONTROL_LAYOUT),
     telemetry: readTelemetryConfig(env),
   };
+}
+
+function readDeckLayout(raw: string | undefined): readonly SlotAssignment[] | undefined {
+  const value = readValue(raw);
+  if (value === undefined) {
+    return undefined;
+  }
+  const entries = value.split(LAYOUT_SEPARATOR).map((entry) => entry.trim());
+  if (entries.length !== DeckLayout.slotCount) {
+    throw new Error(`STARCONTROL_LAYOUT must list ${DeckLayout.slotCount} slots, got ${entries.length}.`);
+  }
+  return entries.map(parseSlotAssignment);
+}
+
+function parseSlotAssignment(entry: string, slotIndex: number): SlotAssignment {
+  if (entry === '') {
+    return null;
+  }
+  if (!BUTTON_TYPE_ID_PATTERN.test(entry)) {
+    throw new Error(
+      `Slot ${slotIndex} in STARCONTROL_LAYOUT must be a kebab-case button type id, got "${entry}".`,
+    );
+  }
+  return entry;
 }
 
 function readTelemetryConfig(env: NodeJS.ProcessEnv): TelemetryConfig {

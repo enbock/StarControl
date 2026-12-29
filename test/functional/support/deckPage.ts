@@ -60,6 +60,8 @@ export interface StateSocketWatch {
 
 export const SLOT_COUNT = 15;
 export const OFFLINE_DECK_URL = 'http://127.0.0.1:8430/';
+export const LAYOUT_DECK_URL = 'http://127.0.0.1:8431/';
+export const OFFLINE_LAYOUT_DECK_URL = 'http://127.0.0.1:8432/';
 export const BOX_TOLERANCE_PX = 0.5;
 export const GRID_COLUMN_COUNT = 5;
 export const GRID_ROW_COUNT = 3;
