@@ -9,7 +9,10 @@ export const DECK_SLOT_TAG_NAME = 'deck-slot';
 export const SLOT_STATE_ATTRIBUTE = 'data-state';
 export const EMPTY_SLOT_STATE = 'empty';
 export const BUTTON_SLOT_STATE = 'button';
+export const OFFLINE_SLOT_STATE = 'offline';
 export const DECK_BUTTON_TAG_NAME = 'deck-button';
+export const DECK_OFFLINE_BANNER_TAG_NAME = 'deck-offline-banner';
+export const OFFLINE_BANNER_TEXT = 'OFFLINE';
 
 interface MountedPlugin {
   readonly plugin: ButtonPlugin;
@@ -39,7 +42,7 @@ export default class DeckSlotView extends HTMLElement {
       return;
     }
     if (!isOnlineDeckState(state)) {
-      this.clearSlot();
+      this.showOfflineBanner();
       return;
     }
     this.mountOrUpdate(content.plugin, state);
@@ -76,18 +79,21 @@ export default class DeckSlotView extends HTMLElement {
     }
   }
 
-  private clearSlot(): void {
-    this.unmountPlugin();
-    this.replaceChildren();
-    this.setAttribute(SLOT_STATE_ATTRIBUTE, EMPTY_SLOT_STATE);
+  private showOfflineBanner(): void {
+    this.clearSlot();
+    const banner = document.createElement(DECK_OFFLINE_BANNER_TAG_NAME);
+    banner.textContent = OFFLINE_BANNER_TEXT;
+    this.append(banner);
+    this.setAttribute(SLOT_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
   }
 
-  private unmountPlugin(): void {
+  private clearSlot(): void {
     const mounted = this.mounted;
-    if (mounted === undefined) {
-      return;
-    }
     this.mounted = undefined;
-    mounted.instance.destroy();
+    this.replaceChildren();
+    this.setAttribute(SLOT_STATE_ATTRIBUTE, EMPTY_SLOT_STATE);
+    if (mounted !== undefined) {
+      mounted.instance.destroy();
+    }
   }
 }

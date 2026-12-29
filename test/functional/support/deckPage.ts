@@ -1,5 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page, WebSocket } from '@playwright/test';
+import { recordPageErrors } from './pageErrors.js';
 
 export interface Box {
   x: number;
@@ -83,15 +84,7 @@ export const test = base.extend<{
 }>({
   pageErrors: [
     async ({ page }, use) => {
-      const pageErrors: string[] = [];
-      page.on('console', (message) => {
-        if (message.type() === 'error') {
-          pageErrors.push(`console error: ${message.text()}`);
-        }
-      });
-      page.on('pageerror', (error) => {
-        pageErrors.push(`page error: ${error.message}`);
-      });
+      const pageErrors = recordPageErrors(page);
       await use(pageErrors);
       expect(pageErrors).toEqual([]);
     },

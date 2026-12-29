@@ -5,6 +5,14 @@ import type { OnlineDeckState } from '../../../src/Core/Deck/DeckState.js';
 
 export type StubCounterName = 'creates' | 'updates' | 'destroys' | 'clicks';
 
+export type StubPluginFailure = 'create' | 'first-update' | 'destroy';
+
+export const STUB_PLUGIN_FAILURE_MESSAGES: Record<StubPluginFailure, string> = {
+  create: 'Stub plugin failed in create.',
+  'first-update': 'Stub plugin failed in its first update.',
+  destroy: 'Stub plugin failed in destroy.',
+};
+
 export interface StubCounters {
   increment(name: StubCounterName): void;
 }
@@ -22,6 +30,9 @@ const STUB_VALUE_ATTRIBUTE = 'data-stub-value';
 export function createStubCounters(): StubCounters {
   const elements = findProbeElements();
   const counts: Record<StubCounterName, number> = { creates: 0, updates: 0, destroys: 0, clicks: 0 };
+  for (const name of Object.keys(counts) as StubCounterName[]) {
+    elements[name].textContent = String(counts[name]);
+  }
   return {
     increment(name: StubCounterName): void {
       counts[name] += 1;
@@ -52,6 +63,44 @@ export function createStubPlugin(
         },
         destroy(): void {
           counters.increment('destroys');
+        },
+      };
+    },
+  };
+}
+
+export function createFailingStubPlugin(
+  type: ButtonTypeId,
+  failure: StubPluginFailure,
+  counters: StubCounters,
+): ButtonPlugin {
+  return {
+    type,
+    create(host: HTMLElement): ButtonPluginInstance {
+      counters.increment('creates');
+      if (failure === 'create') {
+        throw new Error(STUB_PLUGIN_FAILURE_MESSAGES.create);
+      }
+      const value = createValueSpan();
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.append('FAILING', ' ', value);
+      host.append(button);
+      let updateCount = 0;
+      return {
+        update(state: OnlineDeckState): void {
+          counters.increment('updates');
+          updateCount += 1;
+          if (failure === 'first-update' && updateCount === 1) {
+            throw new Error(STUB_PLUGIN_FAILURE_MESSAGES['first-update']);
+          }
+          value.textContent = String(state.game.vehicle?.hydrogenFuel ?? NO_VALUE_TEXT);
+        },
+        destroy(): void {
+          counters.increment('destroys');
+          if (failure === 'destroy') {
+            throw new Error(STUB_PLUGIN_FAILURE_MESSAGES.destroy);
+          }
         },
       };
     },

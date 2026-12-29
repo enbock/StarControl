@@ -1,6 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import type { QuietProbeCounts } from './fixtures/liveStateHarness.js';
+import { recordPageErrors } from './support/pageErrors.js';
 
 type ProbeName = 'connection' | 'hydrogen-fuel' | 'revision' | 'snapshots';
 
@@ -106,19 +107,6 @@ test('closes the socket quietly after close()', async ({ page }) => {
 
   expect(await readQuietProbe(page)).toEqual({ opens: 1, messages: 0, closes: 0 });
 });
-
-function recordPageErrors(page: Page): string[] {
-  const pageErrors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') {
-      pageErrors.push(`console error: ${message.text()}`);
-    }
-  });
-  page.on('pageerror', (error) => {
-    pageErrors.push(`page error: ${error.message}`);
-  });
-  return pageErrors;
-}
 
 async function openHarness(page: Page): Promise<void> {
   await page.route(HARNESS_PAGE_ROUTE, (route) =>
