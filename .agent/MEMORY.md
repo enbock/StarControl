@@ -7,7 +7,8 @@
 - Story 1 technical design appended to `Feature-MobileDeck.md` (2026-12-29) with the foundation for the whole feature (layers + `tsconfig.core.json` purity gate, `DeckState` snapshot stream `/state`, button plugin seam, ENV config, port 8420, site in `dist/site`) and released by Gemini (see Design approvals). Task docs under `docs/Epic-StarControl/Feature-MobileDeck/Tasks/`:
   - `Task-01-ProjectScaffold.md` (S, deps: none) · `Task-02-DeckStateAndCodec.md` (M, Task 1) · `Task-03-HttpServing.md` (M, Task 1) · `Task-04-StateStreamServer.md` (M, Tasks 2+3) · `Task-05-DeckPageShell.md` (L, Task 3) · `Task-06-PluginSeamAndPlaceholder.md` (S, Task 5) · `Task-07-BrowserStateClient.md` (M, Tasks 4+5) · `Task-08-AcceptanceTests.md` (M, Tasks 6+7)
 - Next step: Project Owner hands Task 1→8 to developer one at a time, review per task (Task 2 and Task 3 are independent). After Story 1, stories 2→9 go to the same technical-architect session one at a time; later designs extend the Story 1 foundation (no new toolchain or layer decisions needed).
-- No code exists yet in the repo (only `docs/` and `.agent/`).
+- Task 1 (scaffold/toolchain/DeckLayout) implemented, reviewed, re-reviewed `approved` and committed 2026-12-29: `package.json` + `package-lock.json` (typescript 7.1.2), tsconfig quartet, `.gitignore`, `src/Core/Deck/DeckLayout.ts` + test (3 tests green). No other code yet.
+- Next step: Task 2 (`Task-02-DeckStateAndCodec.md`) and Task 3 (`Task-03-HttpServing.md`) depend only on Task 1 and can run in parallel; then Task 4 (deps 2+3), Task 5 (dep 3, parallel to 4), Task 6 (dep 5), Task 7 (deps 4+5), Task 8 (deps 6+7). Review gates every commit; after Story 1, stories 2→9 go to the technical-architect session `ses_d3d702a37ffeAOsK0g7q0pnTx6` one at a time.
 ## Decisions
 - Terminology: "StarDeck" = CIG's official Stream Deck plugin + Telemetry API reference; "StarControl" = our project.
 - Architecture (user): one central collector reads Telemetry API frames into a storage; the complete storage is mirrored to the view over a WebSocket stream; each button is an independent frontend plugin reading only from that mirror. A tap sends a command word to an Action endpoint that maps it to TriggerGameAction.
@@ -26,6 +27,11 @@
 ## Conventions
 - Project stack (from instructions): TypeScript, Node 24 unit tests, Playwright functional tests, Webpack.
 - Docs layout: `docs/Epic-<Slug>/Epic-<Slug>.md`, `docs/Epic-<Slug>/Feature-<Slug>/Feature-<Slug>.md`, `.../Tasks/Task-<NN>-<Slug>.md`.
+
+## Verified facts — Toolchain
+- Node v24.15.0, npm 11.17.0 (Windows). `npm install` pulls `typescript@7.1.2` + `@types/node@24.19.5` (`typescript: ^7.1.2`; `ts-loader@10.0.1`, needed in Task 5, requires `typescript >= 7.1.2` — do not pin 5.x again).
+- `npm run typecheck` (tsconfig.json + tsconfig.core.json + tsconfig.browser.json) and `npm test` (clean `build/` via `node -e "require('node:fs')..."`, `tsc -p tsconfig.json`, `node --test "build/**/*.test.js"`) work as specified on TypeScript 7.1.2 with the unchanged tsconfig trio; `node -e` stays CommonJS under `"type": "module"`.
+- Purity gate verified on 7.1.2: `tsconfig.core.json` fails on `document`/`process` (TS2584/TS2591), on `import 'node:fs'` (TS2591) and on imports outside `src/Core` (TS2307); server `tsconfig.json` fails on DOM use outside the three excluded browser-only paths.
 
 ## Verified facts — Star Citizen Telemetry API
 - gRPC server in game client, default `127.0.0.1:2942`; enabled in Options > Comms, FOIP, VR & Head Tracking > Game Telemetry, Game Telemetry Actions, Game Telemetry Debug Info; `user.cfg`: `server.game.telemetry.enabled`, `server.game.telemetry.trigger.actions.enabled`, `server.game.telemetry.debug.displayinfo`; `stream.interval.ms` default 50 (20 Hz).
@@ -58,3 +64,4 @@
 ## Follow-ups
 - (MobileDeck Story 1, Nit) When the first real button plugin lands, connect `DeckSlotView` to `ButtonPluginRegistry` and exercise mount/update/destroy with a stub plugin in a Playwright fixture; Story 1 ships only the tested pure seam (`ButtonPlugin`, registry, `resolveSlotContent`).
 - (MobileDeck Story 1, open product details, not blocking) Gear assumed in a slim bottom row under the grid instead of overlapping slot 15 (only `deck.css` changes if not wanted); gear is shown before Story 8 gives it behaviour; physical phone/LAN check (`http://<pc-ip>:8420/`, firewall) stays a manual step in Task 8.
+- (MobileDeck, Task 5 note) Playwright TS files (`playwright.config.ts`, `test/functional/*.spec.ts`) are outside every tsconfig `include`, so `npm run typecheck` does not check them — cover them when the Playwright setup lands (Task 8).

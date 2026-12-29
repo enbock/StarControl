@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "build",
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": [
+    "src/Application/Deck/View/**",
+    "src/Infrastructure/Deck/BrowserStateConnection/**",
+    "src/CompositionRoot/BrowserMain.ts"
+  ]
+}

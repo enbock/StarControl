@@ -36,7 +36,10 @@ Build the browser bundle and deliver the Story 1 page: `index.html`, `deck.css`,
 
 - ESM default export, `target: 'web'`, `mode: 'production'`, `devtool: 'source-map'`.
 - `entry: './src/CompositionRoot/BrowserMain.ts'`; `output: { path: <repo>/dist/site, filename: 'deck.js', clean: true }`.
-- Rule for `\.ts$` with `ts-loader`, `options: { configFile: 'tsconfig.browser.json' }`.
+- Rule for `\.ts$` with `ts-loader`, `options: { configFile: 'tsconfig.browser.json', compilerOptions: { noEmit: false } }`.
+  - `compilerOptions: { noEmit: false }` is required: `tsconfig.browser.json` sets `noEmit: true` so that `npm run typecheck` (`tsc -p tsconfig.browser.json` without `--noEmit`) does not emit JS into `src/`. ts-loader takes the parsed config as is and never clears `noEmit`, so without this override the webpack build fails on the first `.ts` module with `TypeScript emitted no output for ...`.
+  - With it, ts-loader type-checks the browser scope against `tsconfig.browser.json` and hands the emitted output to webpack through its own write callback; nothing is written into `src/`.
+  - Do not implement this by removing `noEmit` from `tsconfig.browser.json` (that would make `npm run typecheck` emit into `src/`), and do not fall back to `transpileOnly: true` (it would drop type checking from the build).
 - `resolve: { extensions: ['.ts', '.js'], extensionAlias: { '.js': ['.ts', '.js'] } }`.
 - `copy-webpack-plugin` copies `src/Application/Deck/View/index.html` and `deck.css` unchanged to the output directory.
 

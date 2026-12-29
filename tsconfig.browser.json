@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": [
+    "src/Core/**/*.ts",
+    "src/Application/**/*.ts",
+    "src/Infrastructure/Deck/BrowserStateConnection/**/*.ts",
+    "src/CompositionRoot/BrowserMain.ts"
+  ],
+  "exclude": ["src/**/*.test.ts"]
+}
