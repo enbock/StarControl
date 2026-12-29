@@ -862,7 +862,7 @@ Verdict: **feasible with caveats**.
 - [x] [Task 29 — Gear state art assets, licence notices and site copy](./Tasks/Task-29-GearIconAssets.md) — depends on: Task 28 — size: S
 - [x] [Task 30 — Gear display rules](./Tasks/Task-30-GearDisplay.md) — depends on: Task 28 — size: S
 - [ ] [Task 31 — Gear toggle plugin, production registry, face styles and harness specs](./Tasks/Task-31-GearTogglePlugin.md) — depends on: Task 29, Task 30, Task 33 — size: M
-- [ ] [Task 32 — Gear real-page test servers](./Tasks/Task-32-GearTestServers.md) — depends on: Task 28 — size: S
+- [x] [Task 32 — Gear real-page test servers](./Tasks/Task-32-GearTestServers.md) — depends on: Task 28 — size: S
 - [ ] [Task 33 — Review follow-up hygiene and small doc fixes](./Tasks/Task-33-ReviewHygiene.md) — depends on: Task 28 — size: S
 - [ ] [Task 34 — Story 6 acceptance tests](./Tasks/Task-34-Story6AcceptanceTests.md) — depends on: Task 31, Task 32, Task 33 — size: M
 

@@ -76,7 +76,7 @@ Functional tests run in Chromium with Playwright. Install the Chromium build onc
 npx playwright install chromium
 ```
 
-The functional test script builds the deck site and starts its four test servers on ports 8429 to 8432 by itself:
+The functional test script builds the deck site and starts its six test servers on ports 8429 to 8434 by itself:
 
 ```sh
 npm run test:functional
