@@ -10,6 +10,10 @@
   --button-value-color: #e8eef5;
   --button-caption-color: #9fb0c2;
   --button-muted-color: #7d8b99;
+  --gear-retracted-color: #9fb0c2;
+  --gear-deployed-color: #00e6b0;
+  --gear-deploying-color: #fac848;
+  --gear-retracting-color: #e88c28;
   --gear-color: #c7d3e0;
   --focus-color: #4db8ff;
   --action-warning-bg: #ffb020;
@@ -103,6 +107,26 @@ deck-button > button-face[data-state="unavailable"] {
   --button-value-color: var(--button-muted-color);
 }
 
+deck-button > button[data-state="retracted"] {
+  --button-accent: var(--gear-retracted-color);
+  --gear-art-color: var(--gear-retracted-color);
+}
+
+deck-button > button[data-state="deploying"] {
+  --button-accent: var(--gear-deploying-color);
+  --gear-art-color: var(--gear-deploying-color);
+}
+
+deck-button > button[data-state="deployed"] {
+  --button-accent: var(--gear-deployed-color);
+  --gear-art-color: var(--gear-deployed-color);
+}
+
+deck-button > button[data-state="retracting"] {
+  --button-accent: var(--gear-retracting-color);
+  --gear-art-color: var(--gear-retracting-color);
+}
+
 button-face-caption {
   display: block;
   color: var(--button-caption-color);
@@ -127,6 +151,60 @@ button-face-value {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   line-height: 1.15;
+}
+
+gear-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+gear-art-glyph {
+  display: block;
+  block-size: 100%;
+  max-inline-size: 100%;
+  aspect-ratio: 1;
+  background-color: var(--gear-art-color);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+gear-art-motion {
+  display: none;
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: clamp(0.8rem, 2.2vmin, 1.3rem);
+  aspect-ratio: 1;
+  background-color: var(--gear-art-color);
+}
+
+deck-button > button[data-state="retracted"] gear-art-glyph {
+  mask-image: url("/icons/icon_common_landing_gear.svg");
+}
+
+deck-button > button[data-state="deploying"] gear-art-glyph,
+deck-button > button[data-state="deployed"] gear-art-glyph {
+  mask-image: url("/icons/icon_common_landing_gear_down.svg");
+}
+
+deck-button > button[data-state="retracting"] gear-art-glyph {
+  mask-image: url("/icons/icon_common_landing_gear.svg");
+}
+
+deck-button > button[data-state="deploying"] gear-art-motion {
+  display: block;
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+
+deck-button > button[data-state="retracting"] gear-art-motion {
+  display: block;
+  clip-path: polygon(50% 0, 0 100%, 100% 100%);
 }
 
 deck-offline-banner {
@@ -209,4 +287,8 @@ deck-settings-button svg {
 :focus-visible {
   outline: 2px solid var(--focus-color);
   outline-offset: 2px;
+}
+
+deck-button > button:focus-visible {
+  outline-offset: -6px;
 }

@@ -8,6 +8,7 @@ import {
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
   DATA_STATE_ATTRIBUTE,
+  DECK_SLOT_TAG,
   FIRST_SLOT_INDEX,
   NEGATIVE_SETTLE_MS,
   OFFLINE_BANNER_TAG,
@@ -238,11 +239,11 @@ function stateSnapshot(revision: number, phase: StatePhase): OnlineStateSnapshot
 
 async function observeSnapshotWrites(page: Page): Promise<JSHandle<MutationProbe>> {
   return page.evaluateHandle(
-    ({ slotIndex, contentTag, stateAttribute }) => {
-      const slot = document.querySelectorAll('deck-slot')[slotIndex];
+    ({ slotIndex, slotTag, contentTag, stateAttribute }) => {
+      const slot = document.querySelectorAll(slotTag)[slotIndex];
       const content = slot?.querySelector(contentTag) ?? null;
       if (slot === undefined || content === null) {
-        throw new Error('The first slot has no face content element.');
+        throw new Error(`The slot at index ${slotIndex} has no face content element.`);
       }
       const probe: MutationProbe = { contentRecords: [], slotStateRecords: [] };
       const contentObserver = new MutationObserver((batch) => {
@@ -257,6 +258,7 @@ async function observeSnapshotWrites(page: Page): Promise<JSHandle<MutationProbe
     },
     {
       slotIndex: FIRST_SLOT_INDEX,
+      slotTag: DECK_SLOT_TAG,
       contentTag: FACE_CONTENT_TAG,
       stateAttribute: DATA_STATE_ATTRIBUTE,
     },
@@ -272,17 +274,20 @@ function slotStateWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
 }
 
 function observeSlotClicks(page: Page): Promise<void> {
-  return page.evaluate((slotIndex) => {
-    const slot = document.querySelectorAll('deck-slot')[slotIndex];
-    if (slot === undefined) {
-      throw new Error('The first slot is missing.');
-    }
-    const windowWithClicks = window as Window & { __slotClickCount?: number };
-    windowWithClicks.__slotClickCount = 0;
-    slot.addEventListener('click', () => {
-      windowWithClicks.__slotClickCount = (windowWithClicks.__slotClickCount ?? 0) + 1;
-    });
-  }, FIRST_SLOT_INDEX);
+  return page.evaluate(
+    ({ slotIndex, slotTag }) => {
+      const slot = document.querySelectorAll(slotTag)[slotIndex];
+      if (slot === undefined) {
+        throw new Error(`The slot at index ${slotIndex} is missing.`);
+      }
+      const windowWithClicks = window as Window & { __slotClickCount?: number };
+      windowWithClicks.__slotClickCount = 0;
+      slot.addEventListener('click', () => {
+        windowWithClicks.__slotClickCount = (windowWithClicks.__slotClickCount ?? 0) + 1;
+      });
+    },
+    { slotIndex: FIRST_SLOT_INDEX, slotTag: DECK_SLOT_TAG },
+  );
 }
 
 function slotClickCount(page: Page): Promise<number> {

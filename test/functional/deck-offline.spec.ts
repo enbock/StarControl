@@ -9,10 +9,9 @@ import {
   test,
   watchStateSocket,
 } from './support/deckPage.js';
-import { EMPTY_SLOT_STATE } from './support/deckViewPage.js';
+import { DECK_SLOT_TAG, EMPTY_SLOT_STATE, OFFLINE_BANNER_TAG } from './support/deckViewPage.js';
 import type { Page } from '@playwright/test';
 
-const OFFLINE_BANNER_TAG = 'deck-offline-banner';
 const DECK_BUTTON_TAG = 'deck-button';
 
 test('shows the offline game state of the server without telemetry', async ({ page }) => {
@@ -44,7 +43,7 @@ test('shows placeholders without offline banners on the demo page', async ({ pag
 });
 
 async function expectEmptySlots(page: Page): Promise<void> {
-  const slotStates = await slotStatesOf(page.locator('deck-slot'));
+  const slotStates = await slotStatesOf(page.locator(DECK_SLOT_TAG));
   expect(slotStates).toHaveLength(SLOT_COUNT);
   for (const slotState of slotStates) {
     expect(slotState.state).toBe(EMPTY_SLOT_STATE);

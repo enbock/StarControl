@@ -1,7 +1,10 @@
 import type { OperatorMode } from '../../../src/Core/Deck/ActorGameState.js';
 import DeckLayout from '../../../src/Core/Deck/DeckLayout.js';
 import type { GameState, OfflineGameState, OnlineGameState } from '../../../src/Core/Deck/GameState.js';
-import type { QuantumTravelState } from '../../../src/Core/Deck/VehicleGameState.js';
+import type {
+  GearDeployment,
+  QuantumTravelState,
+} from '../../../src/Core/Deck/VehicleGameState.js';
 
 export interface StateSnapshotOptions {
   readonly revision?: number;
@@ -9,6 +12,7 @@ export interface StateSnapshotOptions {
 }
 
 export interface OnlineStateSnapshotOptions extends StateSnapshotOptions {
+  readonly gear?: GearDeployment | null;
   readonly hydrogenFuel?: number;
   readonly operatorMode?: OperatorMode | null;
   readonly quantumTravel?: QuantumTravelState | null;
@@ -30,6 +34,7 @@ export type OfflineStateSnapshot = StateSnapshotMessage<OfflineGameState>;
 export type OnlineStateSnapshot = StateSnapshotMessage<OnlineGameState>;
 
 const DEFAULT_REVISION = 0;
+const DEFAULT_GEAR: GearDeployment = 'deployed';
 const DEFAULT_HYDROGEN_FUEL = 0.9;
 const DEFAULT_OPERATOR_MODE: OperatorMode | null = null;
 const QUANTUM_FUEL = 0.5;
@@ -62,7 +67,7 @@ export function onlineStateSnapshot(options: OnlineStateSnapshotOptions = {}): O
           options.withVehicle === false
             ? null
             : {
-                gear: 'deployed',
+                gear: options.gear === undefined ? DEFAULT_GEAR : options.gear,
                 ifcsCoupled: true,
                 hydrogenFuel: options.hydrogenFuel ?? DEFAULT_HYDROGEN_FUEL,
                 quantumFuel: QUANTUM_FUEL,

@@ -12,6 +12,16 @@ test('registers the quantum-travel plugin with caption QDRIVE and no command', (
   assert.equal(plugin.command, null);
 });
 
+test('registers the gear-toggle plugin with caption GEAR and the gear-toggle command', () => {
+  const plugin = createDeckButtonRegistry().find('gear-toggle');
+  if (plugin === undefined) {
+    throw new Error('The production registry has no gear-toggle plugin.');
+  }
+  assert.equal(plugin.type, 'gear-toggle');
+  assert.equal(plugin.caption, 'GEAR');
+  assert.equal(plugin.command, 'gear-toggle');
+});
+
 test('returns a fresh registry with fresh plugins on every call', () => {
   const first = createDeckButtonRegistry();
   const second = createDeckButtonRegistry();

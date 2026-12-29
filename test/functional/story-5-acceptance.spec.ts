@@ -19,6 +19,7 @@ import {
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
   DATA_STATE_ATTRIBUTE,
+  DECK_SLOT_TAG,
   EMPTY_SLOT_STATE,
   FIRST_SLOT_INDEX,
   NEGATIVE_SETTLE_MS,
@@ -85,6 +86,18 @@ interface OfflineBannerReport {
   readonly slotOpacity: number;
   readonly slotBackground: string;
   readonly pageBackground: string;
+}
+
+interface FaceSelectors {
+  readonly face: string;
+  readonly caption: string;
+  readonly value: string;
+}
+
+interface BannerSelectors {
+  readonly banner: string;
+  readonly caption: string;
+  readonly value: string;
 }
 
 const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
@@ -327,7 +340,11 @@ for (const viewport of VIEWPORTS) {
         await expect(face.locator(BUTTON_FACE_VALUE_TAG), checkpoint.name).toHaveText([
           ...checkpoint.values,
         ]);
-        const report = await readFaceLayout(slot);
+        const report = await readFaceLayout(slot, {
+          face: BUTTON_FACE_TAG,
+          caption: BUTTON_FACE_CAPTION_TAG,
+          value: BUTTON_FACE_VALUE_TAG,
+        });
         expect(report.caption.text, checkpoint.name).toBe(QDRIVE_CAPTION);
         expect(report.faceInsideSlot, `${checkpoint.name}: face box inside slot box`).toBe(true);
 
@@ -456,7 +473,11 @@ for (const viewport of VIEWPORTS) {
       await expect(slot.locator(DECK_BUTTON_TAG)).toHaveCount(0);
       await expect(slot.locator(BUTTON_FACE_TAG)).toHaveCount(0);
 
-      const report = await readOfflineBanner(slot);
+      const report = await readOfflineBanner(slot, {
+        banner: OFFLINE_BANNER_TAG,
+        caption: BUTTON_FACE_CAPTION_TAG,
+        value: BUTTON_FACE_VALUE_TAG,
+      });
       expect(report.slotOpacity).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
       const wordRatio = slotOverPageContrast(report.wordColor, report);
       expect(wordRatio, `OFFLINE word contrast ${wordRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
@@ -513,8 +534,8 @@ function shapeText(shape: QdriveShape): string {
 
 function readQdriveShape(page: Page): Promise<string> {
   return page.evaluate(
-    ({ slotIndex, faceTag, stateAttribute, captionTag, valueTag }) => {
-      const slot = document.querySelectorAll('deck-slot')[slotIndex];
+    ({ slotIndex, slotTag, faceTag, stateAttribute, captionTag, valueTag }) => {
+      const slot = document.querySelectorAll(slotTag)[slotIndex];
       const face = slot?.querySelector(faceTag);
       if (slot === undefined || !(face instanceof HTMLElement)) {
         return '';
@@ -528,6 +549,7 @@ function readQdriveShape(page: Page): Promise<string> {
     },
     {
       slotIndex: FIRST_SLOT_INDEX,
+      slotTag: DECK_SLOT_TAG,
       faceTag: BUTTON_FACE_TAG,
       stateAttribute: DATA_STATE_ATTRIBUTE,
       captionTag: BUTTON_FACE_CAPTION_TAG,
@@ -555,67 +577,70 @@ function liveRegionCarriers(face: Locator): Promise<string[]> {
   });
 }
 
-function readFaceLayout(slot: Locator): Promise<FaceLayoutReport> {
-  return slot.evaluate((slotElement, tolerance) => {
-    const face = slotElement.querySelector('button-face');
-    if (!(face instanceof HTMLElement)) {
-      throw new Error('The first slot has no <button-face> element.');
-    }
-    const faceRect = face.getBoundingClientRect();
-    const slotRect = slotElement.getBoundingClientRect();
-    const readText = (element: HTMLElement): FaceTextMetrics => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const rects = Array.from(range.getClientRects());
-      const elementRect = element.getBoundingClientRect();
-      const insideFace =
-        rects.length > 0 &&
-        rects.every(
-          (rect) =>
-            rect.left >= faceRect.left - tolerance &&
-            rect.right <= faceRect.right + tolerance &&
-            rect.top >= faceRect.top - tolerance &&
-            rect.bottom <= faceRect.bottom + tolerance,
-        ) &&
-        elementRect.left >= faceRect.left - tolerance &&
-        elementRect.right <= faceRect.right + tolerance &&
-        elementRect.top >= faceRect.top - tolerance &&
-        elementRect.bottom <= faceRect.bottom + tolerance;
-      const style = getComputedStyle(element);
-      return {
-        text: element.textContent ?? '',
-        color: style.color,
-        lineCount: rects.length,
-        insideFace,
-        scrollWidth: element.scrollWidth,
-        clientWidth: element.clientWidth,
-        scrollHeight: element.scrollHeight,
-        clientHeight: element.clientHeight,
-      };
-    };
-    const caption = face.querySelector('button-face-caption');
-    if (!(caption instanceof HTMLElement)) {
-      throw new Error('The face has no <button-face-caption> element.');
-    }
-    const values = Array.from(face.querySelectorAll('button-face-value')).map((value) => {
-      if (!(value instanceof HTMLElement)) {
-        throw new Error('The face has a value element that is not an HTML element.');
+function readFaceLayout(slot: Locator, tags: FaceSelectors): Promise<FaceLayoutReport> {
+  return slot.evaluate(
+    (slotElement, { tolerance, tagNames }) => {
+      const face = slotElement.querySelector(tagNames.face);
+      if (!(face instanceof HTMLElement)) {
+        throw new Error(`The slot has no <${tagNames.face}> element.`);
       }
-      return readText(value);
-    });
-    return {
-      background: getComputedStyle(face).backgroundColor,
-      slotOpacity: Number(getComputedStyle(slotElement).opacity),
-      pageBackground: getComputedStyle(document.body).backgroundColor,
-      caption: readText(caption),
-      values,
-      faceInsideSlot:
-        faceRect.left >= slotRect.left - tolerance &&
-        faceRect.right <= slotRect.right + tolerance &&
-        faceRect.top >= slotRect.top - tolerance &&
-        faceRect.bottom <= slotRect.bottom + tolerance,
-    };
-  }, BOX_TOLERANCE_PX);
+      const faceRect = face.getBoundingClientRect();
+      const slotRect = slotElement.getBoundingClientRect();
+      const readText = (element: HTMLElement): FaceTextMetrics => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const rects = Array.from(range.getClientRects());
+        const elementRect = element.getBoundingClientRect();
+        const insideFace =
+          rects.length > 0 &&
+          rects.every(
+            (rect) =>
+              rect.left >= faceRect.left - tolerance &&
+              rect.right <= faceRect.right + tolerance &&
+              rect.top >= faceRect.top - tolerance &&
+              rect.bottom <= faceRect.bottom + tolerance,
+          ) &&
+          elementRect.left >= faceRect.left - tolerance &&
+          elementRect.right <= faceRect.right + tolerance &&
+          elementRect.top >= faceRect.top - tolerance &&
+          elementRect.bottom <= faceRect.bottom + tolerance;
+        const style = getComputedStyle(element);
+        return {
+          text: element.textContent ?? '',
+          color: style.color,
+          lineCount: rects.length,
+          insideFace,
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          scrollHeight: element.scrollHeight,
+          clientHeight: element.clientHeight,
+        };
+      };
+      const caption = face.querySelector(tagNames.caption);
+      if (!(caption instanceof HTMLElement)) {
+        throw new Error(`The face has no <${tagNames.caption}> element.`);
+      }
+      const values = Array.from(face.querySelectorAll(tagNames.value)).map((value) => {
+        if (!(value instanceof HTMLElement)) {
+          throw new Error('The face has a value element that is not an HTML element.');
+        }
+        return readText(value);
+      });
+      return {
+        background: getComputedStyle(face).backgroundColor,
+        slotOpacity: Number(getComputedStyle(slotElement).opacity),
+        pageBackground: getComputedStyle(document.body).backgroundColor,
+        caption: readText(caption),
+        values,
+        faceInsideSlot:
+          faceRect.left >= slotRect.left - tolerance &&
+          faceRect.right <= slotRect.right + tolerance &&
+          faceRect.top >= slotRect.top - tolerance &&
+          faceRect.bottom <= slotRect.bottom + tolerance,
+      };
+    },
+    { tolerance: BOX_TOLERANCE_PX, tagNames: tags },
+  );
 }
 
 function faceContrast(color: string, report: FaceLayoutReport): number {
@@ -642,14 +667,14 @@ function expectTextFit(metrics: FaceTextMetrics, label: string): void {
   );
 }
 
-function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
-  return slot.evaluate((slotElement) => {
-    const banner = slotElement.querySelector('deck-offline-banner');
+function readOfflineBanner(slot: Locator, tags: BannerSelectors): Promise<OfflineBannerReport> {
+  return slot.evaluate((slotElement, tagNames) => {
+    const banner = slotElement.querySelector(tagNames.banner);
     if (!(banner instanceof HTMLElement)) {
-      throw new Error('The first slot has no <deck-offline-banner> element.');
+      throw new Error(`The slot has no <${tagNames.banner}> element.`);
     }
-    const caption = banner.querySelector('button-face-caption');
-    const word = banner.querySelector('button-face-value');
+    const caption = banner.querySelector(tagNames.caption);
+    const word = banner.querySelector(tagNames.value);
     if (!(caption instanceof HTMLElement) || !(word instanceof HTMLElement)) {
       throw new Error('The offline banner needs a caption and a value element.');
     }
@@ -661,7 +686,7 @@ function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
       slotBackground: slotStyle.backgroundColor,
       pageBackground: getComputedStyle(document.body).backgroundColor,
     };
-  });
+  }, tags);
 }
 
 function slotOverPageContrast(color: string, report: OfflineBannerReport): number {

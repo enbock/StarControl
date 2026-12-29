@@ -1,16 +1,22 @@
 import { expect, test as base } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { STUB_PLUGIN_FAILURE_MESSAGES } from './fixtures/stubProbePlugin.js';
 import { SLOT_COUNT } from './support/deckPage.js';
 import {
+  BROWSER_ARGS,
+  BUTTON_SLOT_STATE,
+  DECK_SLOT_TAG,
   EMPTY_SLOT_STATE,
+  FIRST_SLOT_INDEX,
+  SECOND_SLOT_INDEX,
   openDeckViewHarness,
   readProbeCounts,
+  slotAt,
+  slotsWith,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
-import { emptySlots, onlineStateSnapshot } from './support/stateSnapshots.js';
+import { onlineStateSnapshot } from './support/stateSnapshots.js';
 
-const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSockets'];
 const STUB_PROBE_TYPE = 'stub-probe';
 const STUB_PROBE_CAPTION = 'STUB';
 const STUB_OTHER_TYPE = 'stub-other';
@@ -19,10 +25,7 @@ const STUB_FAIL_CREATE_TYPE = 'stub-fail-create';
 const STUB_FAIL_UPDATE_TYPE = 'stub-fail-update';
 const STUB_FAIL_DESTROY_TYPE = 'stub-fail-destroy';
 const UNREGISTERED_TYPE = 'not-registered';
-const BUTTON_SLOT_STATE = 'button';
 const STUB_VALUE_SELECTOR = '[data-stub-value]';
-const FIRST_SLOT_INDEX = 0;
-const SECOND_SLOT_INDEX = 1;
 const MOVED_SLOT_INDEX = 3;
 const HIGH_HYDROGEN_FUEL = 0.9;
 const LOW_HYDROGEN_FUEL = 0.5;
@@ -50,8 +53,10 @@ test.use({ launchOptions: { args: BROWSER_ARGS } });
 test('shows 15 empty placeholders before any snapshot', async ({ page }) => {
   await openDeckViewHarness(page);
 
-  await expect(page.locator('deck-slot')).toHaveCount(SLOT_COUNT);
-  await expect(page.locator(`deck-slot[data-state="${EMPTY_SLOT_STATE}"]`)).toHaveCount(SLOT_COUNT);
+  await expect(page.locator(DECK_SLOT_TAG)).toHaveCount(SLOT_COUNT);
+  await expect(page.locator(`${DECK_SLOT_TAG}[data-state="${EMPTY_SLOT_STATE}"]`)).toHaveCount(
+    SLOT_COUNT,
+  );
   await expect(page.locator('deck-button')).toHaveCount(0);
   expect(await readProbeCounts(page)).toEqual({ creates: 0, updates: 0, destroys: 0, clicks: 0 });
 });
@@ -218,27 +223,30 @@ test('fails fast with named errors for a missing registry, a wrong slot count an
 }) => {
   await openDeckViewHarness(page);
 
-  const errors = await page.evaluate((slotCount) => {
-    type SlotLike = HTMLElement & { showState(state: unknown, slotIndex: number): void };
-    type GridOrPageLike = HTMLElement & { showState(state: unknown): void };
-    const state = {
-      revision: 1,
-      slots: new Array<string | null>(slotCount).fill(null),
-      game: { connection: 'online', actor: null, vehicle: null },
-    };
-    const messages: string[] = [];
-    const attempt = (run: () => void): void => {
-      try {
-        run();
-      } catch (error) {
-        messages.push(error instanceof Error ? error.message : String(error));
-      }
-    };
-    attempt(() => (document.createElement('deck-slot') as SlotLike).showState(state, 0));
-    attempt(() => (document.createElement('deck-grid') as GridOrPageLike).showState(state));
-    attempt(() => (document.createElement('deck-page') as GridOrPageLike).showState(state));
-    return messages;
-  }, SLOT_COUNT);
+  const errors = await page.evaluate(
+    ({ slotCount, slotTag }) => {
+      type SlotLike = HTMLElement & { showState(state: unknown, slotIndex: number): void };
+      type GridOrPageLike = HTMLElement & { showState(state: unknown): void };
+      const state = {
+        revision: 1,
+        slots: new Array<string | null>(slotCount).fill(null),
+        game: { connection: 'online', actor: null, vehicle: null },
+      };
+      const messages: string[] = [];
+      const attempt = (run: () => void): void => {
+        try {
+          run();
+        } catch (error) {
+          messages.push(error instanceof Error ? error.message : String(error));
+        }
+      };
+      attempt(() => (document.createElement(slotTag) as SlotLike).showState(state, 0));
+      attempt(() => (document.createElement('deck-grid') as GridOrPageLike).showState(state));
+      attempt(() => (document.createElement('deck-page') as GridOrPageLike).showState(state));
+      return messages;
+    },
+    { slotCount: SLOT_COUNT, slotTag: DECK_SLOT_TAG },
+  );
 
   expect(errors).toEqual([
     'DeckSlotView requires deck services before showState',
@@ -254,9 +262,9 @@ function showSlotState(
   connection: 'online' | 'offline',
 ): Promise<SlotShowStateOutcome> {
   return page.evaluate(
-    ({ index, slotAssignment, gameConnection, slotCount }) => {
+    ({ index, slotAssignment, gameConnection, slotCount, slotTag }) => {
       type SlotLike = HTMLElement & { showState(state: unknown, slotIndex: number): void };
-      const slot = document.querySelectorAll('deck-slot')[index];
+      const slot = document.querySelectorAll(slotTag)[index];
       if (!(slot instanceof HTMLElement)) {
         throw new Error(`No deck-slot element at index ${index}.`);
       }
@@ -283,18 +291,14 @@ function showSlotState(
         bannerCount: slot.querySelectorAll('deck-offline-banner').length,
       };
     },
-    { index: slotIndex, slotAssignment: assignment, gameConnection: connection, slotCount: SLOT_COUNT },
+    {
+      index: slotIndex,
+      slotAssignment: assignment,
+      gameConnection: connection,
+      slotCount: SLOT_COUNT,
+      slotTag: DECK_SLOT_TAG,
+    },
   );
-}
-
-function slotsWith(slotIndex: number, assignment: string | null): (string | null)[] {
-  const slots = emptySlots();
-  slots[slotIndex] = assignment;
-  return slots;
-}
-
-function slotAt(page: Page, slotIndex: number): Locator {
-  return page.locator('deck-slot').nth(slotIndex);
 }
 
 async function expectEmptySlots(page: Page, fromIndex: number, toIndex: number): Promise<void> {

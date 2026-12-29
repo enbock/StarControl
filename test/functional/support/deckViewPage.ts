@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Locator, Page, WebSocketRoute } from '@playwright/test';
+import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test';
 import {
   emptySlots,
   onlineStateSnapshot,
@@ -37,11 +37,17 @@ export const ACTION_ROUTE = '**/action';
 export const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSockets'];
 export const FIRST_SLOT_INDEX = 0;
 export const SECOND_SLOT_INDEX = 1;
+export const DECK_SLOT_TAG = 'deck-slot';
 export const DATA_STATE_ATTRIBUTE = 'data-state';
 export const EMPTY_SLOT_STATE = 'empty';
 export const BUTTON_SLOT_STATE = 'button';
 export const OFFLINE_SLOT_STATE = 'offline';
 export const QUANTUM_TRAVEL_TYPE = 'quantum-travel';
+export const GEAR_TOGGLE_TYPE = 'gear-toggle';
+export const GEAR_CAPTION = 'GEAR';
+export const GEAR_ART_TAG = 'gear-art';
+export const GEAR_ART_GLYPH_TAG = 'gear-art-glyph';
+export const GEAR_ART_MOTION_TAG = 'gear-art-motion';
 export const ACTION_WARNING_TAG = 'deck-action-warning';
 export const ACTION_WARNING_TEXT = 'Action refused';
 export const NEGATIVE_SETTLE_MS = 200;
@@ -64,6 +70,11 @@ const HARNESS_SCRIPT_PATH = 'build/harness/deck-view-harness.js';
 const HARNESS_STYLE_ROUTE = '**/__harness__/deck.css';
 const HARNESS_STYLE_PATH = 'dist/site/deck.css';
 const STATE_SOCKET_ROUTE = '**/state';
+const HARNESS_ICON_ROUTE = '**/icons/*.svg';
+const HARNESS_ICON_DIRECTORY = 'dist/site/icons';
+const ICON_FILE_NAME_PATTERN = /^[a-z0-9_]+\.svg$/;
+const ICON_CONTENT_TYPE = 'image/svg+xml';
+const MISSING_ICON_STATUS = 404;
 const ACTION_PATH = '/action';
 const SETTINGS_BUTTON_NAME = 'Settings';
 
@@ -106,6 +117,7 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
     });
     connected.resolve(socket);
   });
+  await page.route(HARNESS_ICON_ROUTE, (route) => fulfilIconRoute(route));
   const response = await page.goto(DECK_VIEW_HARNESS_PAGE_URL);
   expect(response?.status()).toBe(200);
   return {
@@ -115,6 +127,23 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
       socket.send(stateMessageText(state));
     },
   };
+}
+
+async function fulfilIconRoute(route: Route): Promise<void> {
+  const iconFileName = iconFileNameOf(route.request().url());
+  if (!ICON_FILE_NAME_PATTERN.test(iconFileName)) {
+    await route.fulfill({ status: MISSING_ICON_STATUS, body: '' });
+    return;
+  }
+  await route.fulfill({
+    path: `${HARNESS_ICON_DIRECTORY}/${iconFileName}`,
+    contentType: ICON_CONTENT_TYPE,
+  });
+}
+
+function iconFileNameOf(requestUrl: string): string {
+  const pathname = new URL(requestUrl).pathname;
+  return pathname.slice(pathname.lastIndexOf('/') + 1);
 }
 
 export async function mockActionEndpoint(
@@ -148,8 +177,9 @@ export async function mockActionEndpoint(
 export function recordActionRequests(page: Page): { readonly requests: string[] } {
   const requests: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname === ACTION_PATH) {
-      requests.push(`${request.method()} ${request.url()}`);
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === ACTION_PATH) {
+      requests.push(`${request.method()} ${pathname}`);
     }
   });
   return { requests };
@@ -168,7 +198,7 @@ export async function expectTabNeverFocusesSlots(page: Page, presses: number): P
 }
 
 export function slotAt(page: Page, slotIndex: number): Locator {
-  return page.locator('deck-slot').nth(slotIndex);
+  return page.locator(DECK_SLOT_TAG).nth(slotIndex);
 }
 
 export function slotsWith(slotIndex: number, assignment: string | null): (string | null)[] {
@@ -190,17 +220,22 @@ export function onlineSnapshotFor(
 }
 
 export function activeElementInSlot(page: Page, slotIndex: number): Promise<boolean> {
-  return page.evaluate((index) => {
-    const slot = document.querySelectorAll('deck-slot')[index];
-    return slot !== undefined && slot.contains(document.activeElement);
-  }, slotIndex);
+  return page.evaluate(
+    ({ slotTag, index }) => {
+      const slot = document.querySelectorAll(slotTag)[index];
+      return slot !== undefined && slot.contains(document.activeElement);
+    },
+    { slotTag: DECK_SLOT_TAG, index: slotIndex },
+  );
 }
 
 export function anyActiveElementInSlot(page: Page): Promise<boolean> {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll('deck-slot')).some((slot) =>
-      slot.contains(document.activeElement),
-    ),
+  return page.evaluate(
+    (slotTag) =>
+      Array.from(document.querySelectorAll(slotTag)).some((slot) =>
+        slot.contains(document.activeElement),
+      ),
+    DECK_SLOT_TAG,
   );
 }
 
