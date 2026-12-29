@@ -3,7 +3,8 @@ import ActionSender from '../../../src/Application/Deck/ActionSender/ActionSende
 import DeckStateMirror from '../../../src/Application/Deck/Adapter/DeckStateMirror.js';
 import StateStreamLink from '../../../src/Application/Deck/Adapter/StateStreamLink.js';
 import StateMessageCodec from '../../../src/Application/Deck/StateMessageCodec/StateMessageCodec.js';
-import ButtonPluginRegistry from '../../../src/Application/Deck/View/Buttons/ButtonPluginRegistry.js';
+import type ButtonPluginRegistry from '../../../src/Application/Deck/View/Buttons/ButtonPluginRegistry.js';
+import createDeckButtonRegistry from '../../../src/Application/Deck/View/Buttons/createDeckButtonRegistry.js';
 import DeckGridView, { DECK_GRID_TAG_NAME } from '../../../src/Application/Deck/View/DeckGridView.js';
 import DeckPageView, { DECK_PAGE_TAG_NAME } from '../../../src/Application/Deck/View/DeckPageView.js';
 import DeckSlotView, { DECK_SLOT_TAG_NAME } from '../../../src/Application/Deck/View/DeckSlotView.js';
@@ -74,7 +75,7 @@ function findDeckPage(): DeckPageView {
 
 function createRegistry(): ButtonPluginRegistry {
   const counters = createStubCounters();
-  const registry = new ButtonPluginRegistry();
+  const registry = createDeckButtonRegistry();
   registry.register(createStubPlugin(STUB_PROBE_TYPE, STUB_PROBE_CAPTION, STUB_PROBE_COMMAND, counters));
   registry.register(createStubPlugin(STUB_OTHER_TYPE, STUB_OTHER_CAPTION, STUB_OTHER_COMMAND, counters));
   registry.register(createStubPlugin(STUB_DISPLAY_TYPE, STUB_DISPLAY_CAPTION, null, counters));

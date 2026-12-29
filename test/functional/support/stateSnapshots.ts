@@ -1,6 +1,7 @@
 import type { OperatorMode } from '../../../src/Core/Deck/ActorGameState.js';
 import DeckLayout from '../../../src/Core/Deck/DeckLayout.js';
 import type { GameState, OfflineGameState, OnlineGameState } from '../../../src/Core/Deck/GameState.js';
+import type { QuantumTravelState } from '../../../src/Core/Deck/VehicleGameState.js';
 
 export interface StateSnapshotOptions {
   readonly revision?: number;
@@ -10,6 +11,8 @@ export interface StateSnapshotOptions {
 export interface OnlineStateSnapshotOptions extends StateSnapshotOptions {
   readonly hydrogenFuel?: number;
   readonly operatorMode?: OperatorMode | null;
+  readonly quantumTravel?: QuantumTravelState | null;
+  readonly withVehicle?: boolean;
 }
 
 export interface SnapshotState<Game extends GameState> {
@@ -55,13 +58,16 @@ export function onlineStateSnapshot(options: OnlineStateSnapshotOptions = {}): O
       game: {
         connection: 'online',
         actor: { operatorMode: options.operatorMode ?? DEFAULT_OPERATOR_MODE },
-        vehicle: {
-          gear: 'deployed',
-          ifcsCoupled: true,
-          hydrogenFuel: options.hydrogenFuel ?? DEFAULT_HYDROGEN_FUEL,
-          quantumFuel: QUANTUM_FUEL,
-          quantumTravel: null,
-        },
+        vehicle:
+          options.withVehicle === false
+            ? null
+            : {
+                gear: 'deployed',
+                ifcsCoupled: true,
+                hydrogenFuel: options.hydrogenFuel ?? DEFAULT_HYDROGEN_FUEL,
+                quantumFuel: QUANTUM_FUEL,
+                quantumTravel: options.quantumTravel ?? null,
+              },
       },
     },
   };

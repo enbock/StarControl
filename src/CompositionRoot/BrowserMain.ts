@@ -3,7 +3,7 @@ import ActionSender from '../Application/Deck/ActionSender/ActionSender.js';
 import DeckStateMirror from '../Application/Deck/Adapter/DeckStateMirror.js';
 import StateStreamLink from '../Application/Deck/Adapter/StateStreamLink.js';
 import StateMessageCodec from '../Application/Deck/StateMessageCodec/StateMessageCodec.js';
-import ButtonPluginRegistry from '../Application/Deck/View/Buttons/ButtonPluginRegistry.js';
+import createDeckButtonRegistry from '../Application/Deck/View/Buttons/createDeckButtonRegistry.js';
 import DeckGridView, { DECK_GRID_TAG_NAME } from '../Application/Deck/View/DeckGridView.js';
 import DeckPageView, { DECK_PAGE_TAG_NAME } from '../Application/Deck/View/DeckPageView.js';
 import DeckSlotView, { DECK_SLOT_TAG_NAME } from '../Application/Deck/View/DeckSlotView.js';
@@ -41,7 +41,7 @@ function startDeck(): void {
     scheduler,
   });
   link.onMessage((text) => mirror.receive(text));
-  page.useDeckServices({ buttonPlugins: new ButtonPluginRegistry(), actionClient, scheduler });
+  page.useDeckServices({ buttonPlugins: createDeckButtonRegistry(), actionClient, scheduler });
   mirror.subscribe((state) => page.showState(state));
   link.start();
 }

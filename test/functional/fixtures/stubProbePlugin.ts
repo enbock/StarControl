@@ -69,8 +69,6 @@ export function createExposedHostStubPlugin(
     wrapper.style.display = 'inline-block';
     wrapper.style.inlineSize = 'fit-content';
     wrapper.style.blockSize = 'fit-content';
-    wrapper.style.justifySelf = 'start';
-    wrapper.style.alignSelf = 'start';
     wrapper.append(root);
     host.append(wrapper);
     return () => {

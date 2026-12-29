@@ -29,6 +29,22 @@ test('each non-traveling phase describes as its state with the word OFF, IDLE, A
   }
 });
 
+test('a non-traveling phase keeps its state word when eta and distance are present', () => {
+  for (const [phase, word] of STATE_PHASES) {
+    assert.deepEqual(
+      describeQuantumTravel({ phase, etaSeconds: 42, remainingDistanceM: 8_390_000_000 }),
+      { kind: 'state', state: phase, word },
+      phase,
+    );
+  }
+});
+
+test('every display shape is frozen', () => {
+  assert.equal(Object.isFrozen(describeQuantumTravel(null)), true);
+  assert.equal(Object.isFrozen(describeQuantumTravel(stateWithPhase('idle'))), true);
+  assert.equal(Object.isFrozen(describeQuantumTravel(travelingState(42, 8_390_000_000))), true);
+});
+
 test('the no-data text is the em dash U+2014', () => {
   assert.equal(QUANTUM_TRAVEL_NO_DATA_TEXT, '—');
   assert.equal(QUANTUM_TRAVEL_NO_DATA_TEXT.codePointAt(0), 0x2014);
@@ -102,6 +118,14 @@ test('formatDistance uses the game units m, km, Mm and Gm and picks the unit on 
   ];
   for (const [metres, expected] of cases) {
     assert.equal(formatDistance(metres), expected, `formatDistance(${metres})`);
+  }
+});
+
+test('the exported formatters reject non-finite input', () => {
+  const values = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  for (const value of values) {
+    assert.throws(() => formatEta(value), /non-finite/, `formatEta(${value})`);
+    assert.throws(() => formatDistance(value), /non-finite/, `formatDistance(${value})`);
   }
 });
 

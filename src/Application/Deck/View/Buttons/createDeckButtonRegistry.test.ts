@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import createDeckButtonRegistry from './createDeckButtonRegistry.js';
+
+test('registers the quantum-travel plugin with caption QDRIVE and no command', () => {
+  const plugin = createDeckButtonRegistry().find('quantum-travel');
+  if (plugin === undefined) {
+    throw new Error('The production registry has no quantum-travel plugin.');
+  }
+  assert.equal(plugin.type, 'quantum-travel');
+  assert.equal(plugin.caption, 'QDRIVE');
+  assert.equal(plugin.command, null);
+});
+
+test('returns a fresh registry with fresh plugins on every call', () => {
+  const first = createDeckButtonRegistry();
+  const second = createDeckButtonRegistry();
+  assert.notEqual(first, second);
+  assert.notEqual(first.find('quantum-travel'), second.find('quantum-travel'));
+});
+
+test('find returns undefined for an unknown type', () => {
+  assert.equal(createDeckButtonRegistry().find('unknown'), undefined);
+});

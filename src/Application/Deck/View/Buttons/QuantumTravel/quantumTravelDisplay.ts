@@ -35,8 +35,12 @@ export default function describeQuantumTravel(
   if (quantumTravel.phase === 'traveling') {
     return describeTraveling(quantumTravel);
   }
-  const phase = quantumTravel.phase;
-  return { kind: 'state', state: phase, word: STATE_WORDS[phase] };
+  return describeState(quantumTravel.phase);
+}
+
+function describeState(phase: StatePhase): QuantumTravelDisplay {
+  const display: QuantumTravelDisplay = { kind: 'state', state: phase, word: STATE_WORDS[phase] };
+  return Object.freeze(display);
 }
 
 function describeTraveling(quantumTravel: QuantumTravelState): QuantumTravelDisplay {
@@ -49,15 +53,19 @@ function describeTraveling(quantumTravel: QuantumTravelState): QuantumTravelDisp
   ) {
     return UNAVAILABLE_DISPLAY;
   }
-  return {
+  const display: QuantumTravelDisplay = {
     kind: 'traveling',
     state: 'traveling',
     eta: formatEta(etaSeconds),
     distance: formatDistance(remainingDistanceM),
   };
+  return Object.freeze(display);
 }
 
 export function formatEta(seconds: number): string {
+  if (!Number.isFinite(seconds)) {
+    throw new Error(`Cannot format a non-finite ETA in seconds: ${String(seconds)}.`);
+  }
   const total = Math.ceil(Math.max(0, seconds));
   const hours = Math.floor(total / SECONDS_PER_HOUR);
   const minutes = Math.floor((total % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
@@ -73,6 +81,9 @@ function padTwoDigits(value: number): string {
 }
 
 export function formatDistance(metres: number): string {
+  if (!Number.isFinite(metres)) {
+    throw new Error(`Cannot format a non-finite distance in metres: ${String(metres)}.`);
+  }
   const clamped = Math.max(0, metres);
   if (clamped >= METRES_PER_GIGAMETRE) {
     return `${(clamped / METRES_PER_GIGAMETRE).toFixed(2)} Gm`;

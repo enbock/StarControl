@@ -8,6 +8,7 @@ import type { CancelScheduled } from '../../../Core/Time/Scheduler.js';
 import {
   BUTTON_FACE_CAPTION_TAG_NAME,
   BUTTON_FACE_VALUE_TAG_NAME,
+  FACE_TEXT_SEPARATOR,
 } from './Buttons/ButtonFace/ButtonFace.js';
 import type ButtonPlugin from './Buttons/ButtonPlugin.js';
 import type { ButtonPluginInstance } from './Buttons/ButtonPlugin.js';
@@ -30,7 +31,6 @@ export const ACTION_WARNING_DURATION_MS = 2000;
 const ACTION_WARNING_ROLE = 'status';
 const VISUALLY_HIDDEN_CLASS = 'visually-hidden';
 const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
-const FACE_TEXT_SEPARATOR = ' ';
 
 interface MountedPlugin {
   readonly plugin: ButtonPlugin;

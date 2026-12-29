@@ -6,7 +6,7 @@ export const FACE_STATE_ATTRIBUTE = 'data-state';
 
 const INTERACTIVE_ROOT_TAG_NAME = 'button';
 const INTERACTIVE_ROOT_TYPE = 'button';
-const FACE_TEXT_SEPARATOR = ' ';
+export const FACE_TEXT_SEPARATOR = ' ';
 
 export interface ButtonFaceOptions {
   readonly caption: string;
