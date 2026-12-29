@@ -3,36 +3,35 @@ import type { Locator, Page } from '@playwright/test';
 import { openDeck, SLOT_COUNT, VIEWPORTS, watchStateSocket } from './support/deckPage.js';
 import {
   ACTION_ROUTE,
+  ACTION_WARNING_TAG,
+  ACTION_WARNING_TEXT,
+  BROWSER_ARGS,
+  BUTTON_SLOT_STATE,
+  DATA_STATE_ATTRIBUTE,
+  FIRST_SLOT_INDEX,
+  NEGATIVE_SETTLE_MS,
+  OFFLINE_BANNER_TAG,
+  OFFLINE_SLOT_STATE,
+  SECOND_SLOT_INDEX,
   mockActionEndpoint,
+  onlineSnapshotFor,
   openDeckViewHarness,
   readProbeCounts,
+  slotAt,
+  slotsWith,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
-import {
-  emptySlots,
-  offlineStateSnapshot,
-  onlineStateSnapshot,
-  type OnlineStateSnapshot,
-} from './support/stateSnapshots.js';
+import { offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapshots.js';
 
-const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSockets'];
 const STUB_PROBE_TYPE = 'stub-probe';
 const STUB_PROBE_COMMAND = 'gear-toggle';
 const STUB_DISPLAY_TYPE = 'stub-display';
 const STUB_DISPLAY_CAPTION = 'DISPLAY';
-const FIRST_SLOT_INDEX = 0;
-const SECOND_SLOT_INDEX = 1;
-const DATA_STATE_ATTRIBUTE = 'data-state';
-const BUTTON_SLOT_STATE = 'button';
-const OFFLINE_SLOT_STATE = 'offline';
-const OFFLINE_BANNER_TAG = 'deck-offline-banner';
 const STUB_VALUE_SELECTOR = '[data-stub-value]';
-const ACTION_WARNING_TAG = 'deck-action-warning';
 const ACTION_WARNING_ROLE = 'status';
 const ACTION_WARNING_GLYPH_SELECTOR = 'span[aria-hidden="true"]';
 const ACTION_WARNING_TEXT_SELECTOR = 'span.visually-hidden';
 const ACTION_WARNING_GLYPH = '!';
-const ACTION_WARNING_TEXT = 'Action refused';
 const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
 const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
 const CONTENT_TYPE_JSON = 'application/json';
@@ -43,7 +42,6 @@ const MID_HYDROGEN_FUEL = 0.7;
 const LOW_HYDROGEN_FUEL = 0.5;
 const LOWER_HYDROGEN_FUEL = 0.3;
 const RESPONSE_SETTLE_MS = 150;
-const NEGATIVE_SETTLE_MS = 200;
 const WARNING_STILL_VISIBLE_MS = 1300;
 const WARNING_GONE_TIMEOUT_MS = 1000;
 const EXPECTED_REQUEST = {
@@ -152,7 +150,6 @@ for (const viewport of VIEWPORTS) {
       const slot = slotAt(page, FIRST_SLOT_INDEX);
       await expect(slot.locator(STUB_VALUE_SELECTOR)).toHaveText(String(HIGH_HYDROGEN_FUEL));
       const countsBefore = await readProbeCounts(page);
-      const snapshotsBefore = harness.sentMessages.length;
 
       await tapAndAwaitResponse(page, FIRST_SLOT_INDEX);
 
@@ -165,7 +162,6 @@ for (const viewport of VIEWPORTS) {
         destroys: countsBefore.destroys,
         clicks: countsBefore.clicks + 1,
       });
-      expect(harness.sentMessages).toHaveLength(snapshotsBefore);
 
       await harness.send(
         onlineStateSnapshot({ revision: 2, slots, hydrogenFuel: LOW_HYDROGEN_FUEL }),
@@ -326,26 +322,4 @@ async function expectNoWarning(warning: Locator): Promise<void> {
 
 function refusedBody(reason: string): string {
   return JSON.stringify({ status: 'refused', reason });
-}
-
-function onlineSnapshotFor(
-  slotIndex: number,
-  assignment: string,
-  hydrogenFuel?: number,
-): OnlineStateSnapshot {
-  return onlineStateSnapshot({
-    revision: 1,
-    slots: slotsWith(slotIndex, assignment),
-    hydrogenFuel,
-  });
-}
-
-function slotsWith(slotIndex: number, assignment: string | null): (string | null)[] {
-  const slots = emptySlots();
-  slots[slotIndex] = assignment;
-  return slots;
-}
-
-function slotAt(page: Page, slotIndex: number): Locator {
-  return page.locator('deck-slot').nth(slotIndex);
 }

@@ -3,32 +3,36 @@ import type { Locator, Page } from '@playwright/test';
 import { compositeOver, contrastRatio, parseRgbColor, withOpacity } from './support/contrast.js';
 import { SLOT_COUNT, VIEWPORTS } from './support/deckPage.js';
 import {
+  ACTION_WARNING_TAG,
+  BROWSER_ARGS,
+  BUTTON_FACE_CAPTION_TAG,
+  BUTTON_FACE_VALUE_TAG,
+  BUTTON_SLOT_STATE,
+  DATA_STATE_ATTRIBUTE,
+  FIRST_SLOT_INDEX,
+  NEGATIVE_SETTLE_MS,
+  OFFLINE_BANNER_TAG,
+  OFFLINE_SLOT_STATE,
+  SECOND_SLOT_INDEX,
+  activeElementInSlot,
+  anyActiveElementInSlot,
   mockActionEndpoint,
   openDeckViewHarness,
   readProbeCounts,
+  slotAt,
+  slotsWith,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
-import { emptySlots, offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapshots.js';
+import { offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapshots.js';
 
-const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSockets'];
 const STUB_PROBE_TYPE = 'stub-probe';
 const UNREGISTERED_TYPE = 'not-registered';
-const FIRST_SLOT_INDEX = 0;
-const SECOND_SLOT_INDEX = 1;
 const THIRD_SLOT_INDEX = 2;
 const EMPTY_SLOT_STATE = 'empty';
-const BUTTON_SLOT_STATE = 'button';
-const OFFLINE_SLOT_STATE = 'offline';
-const OFFLINE_BANNER_TAG = 'deck-offline-banner';
-const FACE_CAPTION_TAG = 'button-face-caption';
-const FACE_VALUE_TAG = 'button-face-value';
 const STUB_PROBE_CAPTION = 'STUB';
 const OFFLINE_BANNER_WORD = 'OFFLINE';
 const OFFLINE_BANNER_TEXT = `${STUB_PROBE_CAPTION} ${OFFLINE_BANNER_WORD}`;
-const ACTION_WARNING_TAG = 'deck-action-warning';
 const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
-const NEGATIVE_SETTLE_MS = 200;
-const DATA_STATE_ATTRIBUTE = 'data-state';
 const STUB_VALUE_SELECTOR = '[data-stub-value]';
 const HIGH_HYDROGEN_FUEL = 0.9;
 const LOW_HYDROGEN_FUEL = 0.5;
@@ -342,16 +346,6 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-function slotsWith(slotIndex: number, assignment: string | null): (string | null)[] {
-  const slots = emptySlots();
-  slots[slotIndex] = assignment;
-  return slots;
-}
-
-function slotAt(page: Page, slotIndex: number): Locator {
-  return page.locator('deck-slot').nth(slotIndex);
-}
-
 function slotStates(page: Page): Promise<(string | null)[]> {
   return page.evaluate(() =>
     Array.from(document.querySelectorAll('deck-slot')).map((slot) =>
@@ -434,8 +428,8 @@ async function expectOfflineBanner(slot: Locator): Promise<void> {
   const banner = slot.locator(OFFLINE_BANNER_TAG);
   await expect(banner).toHaveCount(1);
   await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
-  await expect(banner.locator(FACE_CAPTION_TAG)).toHaveText(STUB_PROBE_CAPTION);
-  await expect(banner.locator(FACE_VALUE_TAG)).toHaveText(OFFLINE_BANNER_WORD);
+  await expect(banner.locator(BUTTON_FACE_CAPTION_TAG)).toHaveText(STUB_PROBE_CAPTION);
+  await expect(banner.locator(BUTTON_FACE_VALUE_TAG)).toHaveText(OFFLINE_BANNER_WORD);
 }
 
 async function expectPlaceholderSlot(page: Page, slotIndex: number): Promise<void> {
@@ -453,19 +447,4 @@ function setDeckMarker(page: Page, value: string): Promise<void> {
 
 function readDeckMarker(page: Page): Promise<string | undefined> {
   return page.evaluate(() => (window as Window & { __deckMarker?: string }).__deckMarker);
-}
-
-function activeElementInSlot(page: Page, slotIndex: number): Promise<boolean> {
-  return page.evaluate((index) => {
-    const slot = document.querySelectorAll('deck-slot')[index];
-    return slot !== undefined && slot.contains(document.activeElement);
-  }, slotIndex);
-}
-
-function anyActiveElementInSlot(page: Page): Promise<boolean> {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll('deck-slot')).some((slot) =>
-      slot.contains(document.activeElement),
-    ),
-  );
 }

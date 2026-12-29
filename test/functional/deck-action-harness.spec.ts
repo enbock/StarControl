@@ -2,35 +2,34 @@ import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
   ACTION_ROUTE,
+  ACTION_WARNING_TAG,
+  ACTION_WARNING_TEXT,
+  BROWSER_ARGS,
+  BUTTON_SLOT_STATE,
+  DATA_STATE_ATTRIBUTE,
+  FIRST_SLOT_INDEX,
+  NEGATIVE_SETTLE_MS,
+  OFFLINE_SLOT_STATE,
+  SECOND_SLOT_INDEX,
   mockActionEndpoint,
+  onlineSnapshotFor,
   openDeckViewHarness,
   readProbeCounts,
+  slotAt,
+  slotsWith,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import { VIEWPORTS } from './support/deckPage.js';
-import {
-  emptySlots,
-  offlineStateSnapshot,
-  onlineStateSnapshot,
-  type OnlineStateSnapshot,
-} from './support/stateSnapshots.js';
+import { emptySlots, offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapshots.js';
 
-const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSockets'];
 const STUB_PROBE_TYPE = 'stub-probe';
 const STUB_PROBE_COMMAND = 'gear-toggle';
 const STUB_DISPLAY_TYPE = 'stub-display';
 const STUB_DISPLAY_CAPTION = 'DISPLAY';
 const STUB_EXPOSED_HOST_TYPE = 'stub-exposed-host';
-const FIRST_SLOT_INDEX = 0;
-const SECOND_SLOT_INDEX = 1;
-const DATA_STATE_ATTRIBUTE = 'data-state';
-const BUTTON_SLOT_STATE = 'button';
-const OFFLINE_SLOT_STATE = 'offline';
-const ACTION_WARNING_TAG = 'deck-action-warning';
 const ACTION_WARNING_GLYPH_SELECTOR = 'span[aria-hidden="true"]';
 const ACTION_WARNING_TEXT_SELECTOR = 'span.visually-hidden';
 const ACTION_WARNING_GLYPH = '!';
-const ACTION_WARNING_TEXT = 'Action refused';
 const ACTION_WARNING_ROLE = 'status';
 const STUB_VALUE_SELECTOR = '[data-stub-value]';
 const HIGH_HYDROGEN_FUEL = 0.9;
@@ -41,7 +40,6 @@ const INVALID_OUTCOME_BODY = '{not json';
 const SERVER_ERROR_STATUS = 500;
 const SERVER_ERROR_BODY = 'Internal Server Error';
 const RESPONSE_SETTLE_MS = 150;
-const NEGATIVE_SETTLE_MS = 200;
 const WARNING_STILL_VISIBLE_MS = 1300;
 const WARNING_GONE_TIMEOUT_MS = 1000;
 const WARNING_REFRESH_DELAY_MS = 1400;
@@ -456,26 +454,4 @@ function stubCommandRequest(): { method: string; contentType: string; body: stri
     contentType: 'application/json',
     body: `{"command":"${STUB_PROBE_COMMAND}"}`,
   };
-}
-
-function onlineSnapshotFor(
-  slotIndex: number,
-  assignment: string,
-  hydrogenFuel?: number,
-): OnlineStateSnapshot {
-  return onlineStateSnapshot({
-    revision: 1,
-    slots: slotsWith(slotIndex, assignment),
-    hydrogenFuel,
-  });
-}
-
-function slotsWith(slotIndex: number, assignment: string | null): (string | null)[] {
-  const slots = emptySlots();
-  slots[slotIndex] = assignment;
-  return slots;
-}
-
-function slotAt(page: Page, slotIndex: number): Locator {
-  return page.locator('deck-slot').nth(slotIndex);
 }

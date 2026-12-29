@@ -1,6 +1,12 @@
 import { expect } from '@playwright/test';
-import type { Page, WebSocketRoute } from '@playwright/test';
-import { stateMessageText, type StateSnapshotMessage } from './stateSnapshots.js';
+import type { Locator, Page, WebSocketRoute } from '@playwright/test';
+import {
+  emptySlots,
+  onlineStateSnapshot,
+  stateMessageText,
+  type OnlineStateSnapshot,
+  type StateSnapshotMessage,
+} from './stateSnapshots.js';
 
 export interface DeckViewProbeCounts {
   readonly creates: number;
@@ -28,6 +34,21 @@ export interface ActionEndpointMock {
 }
 
 export const ACTION_ROUTE = '**/action';
+export const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSockets'];
+export const FIRST_SLOT_INDEX = 0;
+export const SECOND_SLOT_INDEX = 1;
+export const DATA_STATE_ATTRIBUTE = 'data-state';
+export const BUTTON_SLOT_STATE = 'button';
+export const OFFLINE_SLOT_STATE = 'offline';
+export const QUANTUM_TRAVEL_TYPE = 'quantum-travel';
+export const ACTION_WARNING_TAG = 'deck-action-warning';
+export const ACTION_WARNING_TEXT = 'Action refused';
+export const NEGATIVE_SETTLE_MS = 200;
+export const BUTTON_FACE_TAG = 'button-face';
+export const BUTTON_FACE_CAPTION_TAG = 'button-face-caption';
+export const BUTTON_FACE_VALUE_TAG = 'button-face-value';
+export const OFFLINE_BANNER_TAG = 'deck-offline-banner';
+export const QDRIVE_CAPTION = 'QDRIVE';
 
 export interface DeckViewHarnessSession {
   readonly sentMessages: readonly string[];
@@ -119,6 +140,43 @@ export async function mockActionEndpoint(
       return requests.length;
     },
   };
+}
+
+export function slotAt(page: Page, slotIndex: number): Locator {
+  return page.locator('deck-slot').nth(slotIndex);
+}
+
+export function slotsWith(slotIndex: number, assignment: string | null): (string | null)[] {
+  const slots = emptySlots();
+  slots[slotIndex] = assignment;
+  return slots;
+}
+
+export function onlineSnapshotFor(
+  slotIndex: number,
+  assignment: string,
+  hydrogenFuel?: number,
+): OnlineStateSnapshot {
+  return onlineStateSnapshot({
+    revision: 1,
+    slots: slotsWith(slotIndex, assignment),
+    hydrogenFuel,
+  });
+}
+
+export function activeElementInSlot(page: Page, slotIndex: number): Promise<boolean> {
+  return page.evaluate((index) => {
+    const slot = document.querySelectorAll('deck-slot')[index];
+    return slot !== undefined && slot.contains(document.activeElement);
+  }, slotIndex);
+}
+
+export function anyActiveElementInSlot(page: Page): Promise<boolean> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('deck-slot')).some((slot) =>
+      slot.contains(document.activeElement),
+    ),
+  );
 }
 
 export function readProbeCounts(page: Page): Promise<DeckViewProbeCounts> {
