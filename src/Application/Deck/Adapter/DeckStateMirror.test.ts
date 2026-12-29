@@ -3,6 +3,7 @@ import test from 'node:test';
 import type DeckState from '../../../Core/Deck/DeckState.js';
 import type { SlotAssignment, Unsubscribe } from '../../../Core/Deck/DeckState.js';
 import type StateStreamConnection from '../../../Core/Web/StateStreamConnection.js';
+import { offlineGameState } from '../../../Core/Deck/GameState.js';
 import StateMessageCodec from '../StateMessageCodec/StateMessageCodec.js';
 import DeckStateMirror from './DeckStateMirror.js';
 
@@ -75,17 +76,17 @@ test('a snapshot text stores the decoded state and notifies a subscriber, a seco
   mirror.subscribe((state) => received.push(state));
 
   mirror.start();
-  connection.deliver(codec.encode({ revision: 0, slots: emptySlots() }));
+  connection.deliver(codec.encode({ revision: 0, slots: emptySlots(), game: offlineGameState() }));
 
-  assert.deepEqual(mirror.readState(), { revision: 0, slots: emptySlots() });
-  assert.deepEqual(received, [{ revision: 0, slots: emptySlots() }]);
+  assert.deepEqual(mirror.readState(), { revision: 0, slots: emptySlots(), game: offlineGameState() });
+  assert.deepEqual(received, [{ revision: 0, slots: emptySlots(), game: offlineGameState() }]);
 
-  connection.deliver(codec.encode({ revision: 1, slots: slotsWithFirst('gear') }));
+  connection.deliver(codec.encode({ revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() }));
 
-  assert.deepEqual(mirror.readState(), { revision: 1, slots: slotsWithFirst('gear') });
+  assert.deepEqual(mirror.readState(), { revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() });
   assert.deepEqual(received, [
-    { revision: 0, slots: emptySlots() },
-    { revision: 1, slots: slotsWithFirst('gear') },
+    { revision: 0, slots: emptySlots(), game: offlineGameState() },
+    { revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() },
   ]);
 });
 
@@ -95,10 +96,10 @@ test('a lower revision still replaces the state and notifies', () => {
   mirror.subscribe((state) => received.push(state.revision));
 
   mirror.start();
-  connection.deliver(codec.encode({ revision: 5, slots: slotsWithFirst('gear') }));
-  connection.deliver(codec.encode({ revision: 0, slots: emptySlots() }));
+  connection.deliver(codec.encode({ revision: 5, slots: slotsWithFirst('gear'), game: offlineGameState() }));
+  connection.deliver(codec.encode({ revision: 0, slots: emptySlots(), game: offlineGameState() }));
 
-  assert.deepEqual(mirror.readState(), { revision: 0, slots: emptySlots() });
+  assert.deepEqual(mirror.readState(), { revision: 0, slots: emptySlots(), game: offlineGameState() });
   assert.deepEqual(received, [5, 0]);
 });
 
@@ -108,9 +109,9 @@ test('the returned unsubscribe stops further notifications', () => {
   const unsubscribe = mirror.subscribe((state) => received.push(state.revision));
 
   mirror.start();
-  connection.deliver(codec.encode({ revision: 0, slots: emptySlots() }));
+  connection.deliver(codec.encode({ revision: 0, slots: emptySlots(), game: offlineGameState() }));
   unsubscribe();
-  connection.deliver(codec.encode({ revision: 1, slots: emptySlots() }));
+  connection.deliver(codec.encode({ revision: 1, slots: emptySlots(), game: offlineGameState() }));
 
   assert.deepEqual(received, [0]);
 });
@@ -126,8 +127,8 @@ test('unsubscribing one listener inside a notification does not stop the other l
   mirror.subscribe((state) => received.push(`other:${state.revision}`));
 
   mirror.start();
-  connection.deliver(codec.encode({ revision: 0, slots: emptySlots() }));
-  connection.deliver(codec.encode({ revision: 1, slots: slotsWithFirst('gear') }));
+  connection.deliver(codec.encode({ revision: 0, slots: emptySlots(), game: offlineGameState() }));
+  connection.deliver(codec.encode({ revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() }));
 
   assert.deepEqual(received, ['self:0', 'other:0', 'other:1']);
 });
@@ -136,8 +137,8 @@ test('an invalid payload makes the message listener throw', () => {
   const codec = new StateMessageCodec();
   const invalidTexts = [
     '{not json',
-    JSON.stringify({ type: 'other', state: { revision: 0, slots: emptySlots() } }),
-    codec.encode({ revision: 0, slots: emptySlots().slice(1) }),
+    JSON.stringify({ type: 'other', state: { revision: 0, slots: emptySlots(), game: offlineGameState() } }),
+    codec.encode({ revision: 0, slots: emptySlots().slice(1), game: offlineGameState() }),
   ];
 
   for (const text of invalidTexts) {

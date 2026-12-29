@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
-import type { SlotAssignment } from '../../../Core/Deck/DeckState.js';
+import { createEmptyDeckState, type SlotAssignment } from '../../../Core/Deck/DeckState.js';
+import { offlineGameState } from '../../../Core/Deck/GameState.js';
 import type StateSocket from '../../../Core/Web/StateSocket.js';
 import StateMessageCodec from '../StateMessageCodec/StateMessageCodec.js';
 import StateStreamHandler from './StateStreamHandler.js';
@@ -57,7 +58,7 @@ test('opened sends exactly one snapshot message with the empty deck state', () =
   assert.equal(socket.sentTexts.length, 1);
   assert.deepEqual(codec.decode(lastSentText(socket)), {
     type: 'state',
-    state: { revision: 0, slots: emptySlots() },
+    state: createEmptyDeckState(),
   });
 });
 
@@ -71,14 +72,22 @@ test('each opened socket gets its own snapshot and every socket receives the nex
 
   assert.equal(first.sentTexts.length, 1);
   assert.equal(second.sentTexts.length, 1);
-  assert.deepEqual(decodedState(codec, second), { revision: 0, slots: emptySlots() });
+  assert.deepEqual(decodedState(codec, second), {
+    revision: 0,
+    slots: emptySlots(),
+    game: offlineGameState(),
+  });
 
   store.changeSlots(slotsWithFirst('gear'));
 
   assert.equal(first.sentTexts.length, 2);
   assert.equal(second.sentTexts.length, 2);
   assert.equal(lastSentText(first), lastSentText(second));
-  assert.deepEqual(decodedState(codec, first), { revision: 1, slots: slotsWithFirst('gear') });
+  assert.deepEqual(decodedState(codec, first), {
+    revision: 1,
+    slots: slotsWithFirst('gear'),
+    game: offlineGameState(),
+  });
 });
 
 test('a closed socket receives no further change while the other socket still does', () => {
@@ -93,7 +102,11 @@ test('a closed socket receives no further change while the other socket still do
 
   assert.equal(leaving.sentTexts.length, 1);
   assert.equal(staying.sentTexts.length, 2);
-  assert.deepEqual(decodedState(codec, staying), { revision: 1, slots: slotsWithFirst('gear') });
+  assert.deepEqual(decodedState(codec, staying), {
+    revision: 1,
+    slots: slotsWithFirst('gear'),
+    game: offlineGameState(),
+  });
 });
 
 test('a socket opened after a change receives the current state', () => {
@@ -104,5 +117,9 @@ test('a socket opened after a change receives the current state', () => {
   handler.opened(socket);
 
   assert.equal(socket.sentTexts.length, 1);
-  assert.deepEqual(decodedState(codec, socket), { revision: 1, slots: slotsWithFirst('decouple') });
+  assert.deepEqual(decodedState(codec, socket), {
+    revision: 1,
+    slots: slotsWithFirst('decouple'),
+    game: offlineGameState(),
+  });
 });

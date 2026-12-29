@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json && tsc -p tsconfig.browser.json && tsc -p tsconfig.view-tests.json --noEmit && tsc -p tsconfig.functional.json",
+    "typecheck": "node scripts/CheckCoreImports.mjs && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json && tsc -p tsconfig.browser.json && tsc -p tsconfig.view-tests.json --noEmit && tsc -p tsconfig.functional.json",
     "start": "node build/CompositionRoot/ServerMain.js",
     "build:server": "node -e \"require('node:fs').rmSync('build',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "build:view": "tsc -p tsconfig.view-tests.json",

@@ -3,6 +3,9 @@ import test from 'node:test';
 import DeckStateStore from './DeckStateStore.js';
 import type DeckState from './DeckState.js';
 import { createEmptyDeckState, type SlotAssignment } from './DeckState.js';
+import type { OperatorMode } from './ActorGameState.js';
+import type { GearDeployment, QuantumTravelState } from './VehicleGameState.js';
+import { offlineGameState, onlineGameState, type GameState, type OnlineGameState } from './GameState.js';
 
 const slotCount = 15;
 
@@ -14,6 +17,31 @@ function slotsWithFirst(buttonTypeId: string): SlotAssignment[] {
   const slots = emptySlots();
   slots[0] = buttonTypeId;
   return slots;
+}
+
+function travellingQuantumTravel(): QuantumTravelState {
+  return { phase: 'traveling', etaSeconds: 42, remainingDistanceM: 8_390_000 };
+}
+
+function onlineGame(quantumTravel: QuantumTravelState | null = travellingQuantumTravel()): OnlineGameState {
+  return onlineGameState(
+    { operatorMode: 'flight' },
+    {
+      gear: 'deployed',
+      ifcsCoupled: true,
+      hydrogenFuel: 0.75,
+      quantumFuel: 0.5,
+      quantumTravel,
+    },
+  );
+}
+
+function readOnlineGame(store: DeckStateStore): OnlineGameState {
+  const { game } = store.readState();
+  if (game.connection !== 'online') {
+    throw new Error('Expected the stored game state to be online.');
+  }
+  return game;
 }
 
 test('createEmptyDeckState returns revision 0 with 15 empty slots', () => {
@@ -35,6 +63,12 @@ test('createEmptyDeckState returns a frozen state with frozen slots', () => {
   const state = createEmptyDeckState();
   assert.ok(Object.isFrozen(state));
   assert.ok(Object.isFrozen(state.slots));
+});
+
+test('createEmptyDeckState carries the frozen offline game state', () => {
+  const state = createEmptyDeckState();
+  assert.equal(state.game, offlineGameState());
+  assert.ok(Object.isFrozen(state.game));
 });
 
 test('changeSlots stores a copied frozen state and increments the revision', () => {
@@ -179,4 +213,144 @@ test('a listener that unsubscribes while being notified does not break the other
   store.changeSlots(slotsWithFirst('gear'));
   store.changeSlots(slotsWithFirst('decouple'));
   assert.deepEqual(received, ['self-unsubscribing', 'remaining', 'remaining']);
+});
+
+test('changeGame stores an online game with the next revision and notifies once', () => {
+  const store = new DeckStateStore();
+  const notifications: DeckState[] = [];
+  store.subscribe((state) => notifications.push(state));
+
+  store.changeGame(onlineGame());
+
+  const state = store.readState();
+  assert.equal(state.revision, 1);
+  assert.deepEqual(state.game, onlineGame());
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0], state);
+});
+
+test('changeGame with an identical game leaves revision and subscribers untouched', () => {
+  const store = new DeckStateStore();
+  const notifications: DeckState[] = [];
+  store.subscribe((state) => notifications.push(state));
+
+  store.changeGame(offlineGameState());
+  assert.equal(store.readState().revision, 0);
+  assert.equal(notifications.length, 0);
+
+  store.changeGame(onlineGame());
+  const unchanged = store.readState();
+  store.changeGame(onlineGame());
+
+  assert.equal(store.readState(), unchanged);
+  assert.equal(store.readState().revision, 1);
+  assert.equal(notifications.length, 1);
+});
+
+test('changeGame counts a nested quantum travel difference as a change', () => {
+  const store = new DeckStateStore();
+  store.changeGame(onlineGame());
+
+  store.changeGame(onlineGame({ ...travellingQuantumTravel(), etaSeconds: 41 }));
+
+  const state = store.readState();
+  assert.equal(state.revision, 2);
+  assert.equal(readOnlineGame(store).vehicle?.quantumTravel?.etaSeconds, 41);
+});
+
+test('changeGame with the offline state clears actor and vehicle', () => {
+  const store = new DeckStateStore();
+  store.changeGame(onlineGame());
+  const notifications: DeckState[] = [];
+  store.subscribe((state) => notifications.push(state));
+
+  store.changeGame(offlineGameState());
+
+  const state = store.readState();
+  assert.equal(state.revision, 2);
+  assert.equal(state.game, offlineGameState());
+  assert.equal(Object.hasOwn(state.game, 'actor'), false);
+  assert.equal(Object.hasOwn(state.game, 'vehicle'), false);
+  assert.equal(notifications.length, 1);
+});
+
+test('changeGame rejects an invalid game shape and leaves the state unchanged', () => {
+  const store = new DeckStateStore();
+  const initialState = store.readState();
+  const notifications: DeckState[] = [];
+  store.subscribe((state) => notifications.push(state));
+  const invalidGames: readonly unknown[] = [
+    { connection: 'demo' },
+    { connection: 'offline', actor: null },
+    { connection: 'offline', vehicle: null },
+    { connection: 'online' },
+    { connection: 'online', actor: null },
+    { connection: 'online', actor: null, vehicle: 'none' },
+    { connection: 'online', actor: [], vehicle: null },
+    null,
+  ];
+
+  for (const game of invalidGames) {
+    assert.throws(() => store.changeGame(game as GameState), Error);
+  }
+
+  assert.equal(store.readState(), initialState);
+  assert.equal(notifications.length, 0);
+  store.changeGame(onlineGame());
+  assert.equal(store.readState().revision, 1);
+});
+
+test('changeGame freezes copies of the game and keeps the caller objects independent', () => {
+  const store = new DeckStateStore();
+  const quantumTravel = {
+    phase: 'traveling' as const,
+    etaSeconds: 42 as number | null,
+    remainingDistanceM: 8_390_000 as number | null,
+  };
+  const vehicle = {
+    gear: 'deployed' as GearDeployment | null,
+    ifcsCoupled: true as boolean | null,
+    hydrogenFuel: 0.75 as number | null,
+    quantumFuel: 0.5 as number | null,
+    quantumTravel: quantumTravel as QuantumTravelState | null,
+  };
+  const actor = { operatorMode: 'flight' as OperatorMode | null };
+  const game = { connection: 'online' as const, actor, vehicle };
+
+  store.changeGame(game);
+  const storedState = store.readState();
+  const storedGame = readOnlineGame(store);
+
+  assert.notEqual(storedGame, game);
+  assert.notEqual(storedGame.actor, actor);
+  assert.notEqual(storedGame.vehicle, vehicle);
+  assert.notEqual(storedGame.vehicle?.quantumTravel, quantumTravel);
+  assert.ok(Object.isFrozen(storedGame));
+  assert.ok(Object.isFrozen(storedGame.actor));
+  assert.ok(Object.isFrozen(storedGame.vehicle));
+  assert.ok(Object.isFrozen(storedGame.vehicle?.quantumTravel));
+  assert.ok(!Object.isFrozen(game));
+  assert.ok(!Object.isFrozen(actor));
+  assert.ok(!Object.isFrozen(vehicle));
+  assert.ok(!Object.isFrozen(quantumTravel));
+
+  actor.operatorMode = 'combat';
+  vehicle.gear = 'retracted';
+  quantumTravel.etaSeconds = 1;
+  vehicle.quantumTravel = null;
+
+  assert.deepEqual(storedGame, onlineGame());
+  assert.deepEqual(storedState.game, onlineGame());
+});
+
+test('changeSlots keeps the current game state', () => {
+  const store = new DeckStateStore();
+  store.changeGame(onlineGame());
+
+  store.changeSlots(slotsWithFirst('gear'));
+
+  const state = store.readState();
+  assert.equal(state.revision, 2);
+  assert.equal(state.slots[0], 'gear');
+  assert.deepEqual(state.game, onlineGame());
 });

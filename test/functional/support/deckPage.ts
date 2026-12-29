@@ -85,7 +85,11 @@ export const test = base.extend<{
       const snapshot: unknown = JSON.parse(firstFrameText(deckStream.receivedFrames));
       expect(snapshot).toEqual({
         type: 'state',
-        state: { revision: 0, slots: Array.from({ length: SLOT_COUNT }, () => null) },
+        state: {
+          revision: 0,
+          slots: Array.from({ length: SLOT_COUNT }, () => null),
+          game: { connection: 'offline' },
+        },
       });
     },
     { auto: true },

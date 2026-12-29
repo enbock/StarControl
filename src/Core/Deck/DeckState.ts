@@ -1,5 +1,6 @@
 import DeckLayout from './DeckLayout.js';
 import type ButtonTypeId from './ButtonTypeId.js';
+import { offlineGameState, type GameState } from './GameState.js';
 
 export type SlotAssignment = ButtonTypeId | null;
 
@@ -10,10 +11,15 @@ export type Unsubscribe = () => void;
 export default interface DeckState {
   readonly revision: number;
   readonly slots: readonly SlotAssignment[];
+  readonly game: GameState;
 }
 
 export function createEmptyDeckState(): DeckState {
-  return Object.freeze({ revision: 0, slots: Object.freeze(createEmptySlots()) });
+  return Object.freeze({
+    revision: 0,
+    slots: Object.freeze(createEmptySlots()),
+    game: offlineGameState(),
+  });
 }
 
 function createEmptySlots(): SlotAssignment[] {

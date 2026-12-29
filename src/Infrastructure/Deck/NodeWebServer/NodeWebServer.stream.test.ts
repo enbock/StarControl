@@ -9,6 +9,7 @@ import StateStreamHandler from '../../../Application/Deck/Controller/StateStream
 import StateMessageCodec from '../../../Application/Deck/StateMessageCodec/StateMessageCodec.js';
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
 import { createEmptyDeckState, type SlotAssignment } from '../../../Core/Deck/DeckState.js';
+import { offlineGameState } from '../../../Core/Deck/GameState.js';
 import FileWebAssets from '../FileWebAssets/FileWebAssets.js';
 import NodeWebServer from './NodeWebServer.js';
 
@@ -160,7 +161,10 @@ test('a change is broadcast to every connected client with the new revision and 
 
   store.changeSlots(slotsWithFirst('gear'));
 
-  const expected = { type: 'state', state: { revision: 1, slots: slotsWithFirst('gear') } };
+  const expected = {
+    type: 'state',
+    state: { revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() },
+  };
   assert.deepEqual(codec.decode(lastMessage(await first.waitForMessages(2))), expected);
   assert.deepEqual(codec.decode(lastMessage(await second.waitForMessages(2))), expected);
 });
@@ -183,6 +187,7 @@ test('closing one client leaves the other receiving changes and the HTTP server 
   assert.deepEqual(codec.decode(lastMessage(await staying.waitForMessages(3))).state, {
     revision: 2,
     slots: slotsWithFirst('decouple'),
+    game: offlineGameState(),
   });
   assert.equal(leaving.receivedCount, 1);
 

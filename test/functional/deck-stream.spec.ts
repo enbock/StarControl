@@ -37,7 +37,11 @@ for (const viewport of VIEWPORTS) {
       const payload: unknown = JSON.parse(await firstFrameText);
       expect(payload).toEqual({
         type: 'state',
-        state: { revision: 0, slots: Array.from({ length: SLOT_COUNT }, () => null) },
+        state: {
+          revision: 0,
+          slots: Array.from({ length: SLOT_COUNT }, () => null),
+          game: { connection: 'offline' },
+        },
       });
     });
 
