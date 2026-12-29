@@ -732,7 +732,7 @@ Verdict: **feasible with caveats**.
 ### User Story 5 — Quantum Travel status
 
 - [x] [Task 24 — Shared button face primitive, plugin caption and offline caption](./Tasks/Task-24-ButtonFaceAndCaption.md) — depends on: Task 23 — size: M
-- [ ] [Task 25 — Quantum Travel display rules and formatting](./Tasks/Task-25-QuantumTravelDisplay.md) — depends on: Task 23 — size: S
+- [x] [Task 25 — Quantum Travel display rules and formatting](./Tasks/Task-25-QuantumTravelDisplay.md) — depends on: Task 23 — size: S
 - [ ] [Task 26 — QDRIVE plugin, production registry and harness specs](./Tasks/Task-26-QdrivePlugin.md) — depends on: Task 24, Task 25 — size: M
 - [ ] [Task 27 — Deck layout seed and real-page test servers](./Tasks/Task-27-LayoutSeedAndServers.md) — depends on: Task 23 — size: M
 - [ ] [Task 28 — Story 5 acceptance tests](./Tasks/Task-28-Story5AcceptanceTests.md) — depends on: Task 26, Task 27 — size: M
