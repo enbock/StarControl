@@ -415,7 +415,7 @@ Verdict: **feasible with caveats**.
 - [x] [Task 12 — Reconnect timing, demo telemetry source and collector](./Tasks/Task-12-CollectorAndDemoSource.md) — depends on: Task 9, Task 10, Task 11 — size: M
 - [x] [Task 13 — `/state` hardening](./Tasks/Task-13-StateStreamHardening.md) — depends on: Task 9 — size: S
 - [x] [Task 14 — Browser stream reconnect and mirror rework](./Tasks/Task-14-BrowserReconnect.md) — depends on: Task 9, Task 12 — size: M
-- [ ] [Task 15 — Story 2 functional tests and fixture rework](./Tasks/Task-15-Story2FunctionalTests.md) — depends on: Task 12, Task 13, Task 14 — size: M
+- [x] [Task 15 — Story 2 functional tests and fixture rework](./Tasks/Task-15-Story2FunctionalTests.md) — depends on: Task 12, Task 13, Task 14 — size: M
 - [ ] [Task 16 — Test-only live-state harness](./Tasks/Task-16-LiveStateHarness.md) — depends on: Task 15 — size: M
 
 ## Suggested Implementation Order

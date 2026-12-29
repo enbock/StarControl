@@ -29,7 +29,36 @@ export interface DeckStream {
   readonly sentFrames: string[];
 }
 
+export interface StateSnapshot {
+  readonly type: 'state';
+  readonly state: SnapshotState;
+}
+
+export interface SnapshotState {
+  readonly revision: number;
+  readonly slots: (string | null)[];
+  readonly game: SnapshotGame;
+}
+
+export type SnapshotGame = OfflineSnapshotGame | OnlineSnapshotGame;
+
+export interface OfflineSnapshotGame {
+  readonly connection: 'offline';
+}
+
+export interface OnlineSnapshotGame {
+  readonly connection: 'online';
+  readonly actor: unknown;
+  readonly vehicle: unknown;
+}
+
+export interface StateSocketWatch {
+  readonly socket: Promise<WebSocket>;
+  readonly firstSnapshot: Promise<StateSnapshot>;
+}
+
 export const SLOT_COUNT = 15;
+export const OFFLINE_DECK_URL = 'http://127.0.0.1:8430/';
 export const BOX_TOLERANCE_PX = 0.5;
 export const GRID_COLUMN_COUNT = 5;
 export const GRID_ROW_COUNT = 3;
@@ -80,17 +109,6 @@ export const test = base.extend<{
         socket.on('framesent', (frame) => deckStream.sentFrames.push(frameText(frame.payload)));
       });
       await use(deckStream);
-      expect(deckStream.stateSockets).toHaveLength(1);
-      expect(deckStream.receivedFrames.length).toBeGreaterThan(0);
-      const snapshot: unknown = JSON.parse(firstFrameText(deckStream.receivedFrames));
-      expect(snapshot).toEqual({
-        type: 'state',
-        state: {
-          revision: 0,
-          slots: Array.from({ length: SLOT_COUNT }, () => null),
-          game: { connection: 'offline' },
-        },
-      });
     },
     { auto: true },
   ],
@@ -103,11 +121,45 @@ export const test = base.extend<{
   ],
 });
 
-export async function openDeck(page: Page): Promise<void> {
-  const response = await page.goto('/');
+export async function openDeckAt(page: Page, url: string): Promise<void> {
+  const response = await page.goto(url);
   expect(response?.status()).toBe(200);
   await expect(page.locator('deck-page')).toBeVisible();
   await expect(page.locator('deck-slot')).toHaveCount(SLOT_COUNT);
+}
+
+export async function openDeck(page: Page): Promise<void> {
+  await openDeckAt(page, '/');
+}
+
+export function watchStateSocket(page: Page): StateSocketWatch {
+  const socket = page.waitForEvent('websocket');
+  const firstSnapshot = socket.then((connected) =>
+    connected
+      .waitForEvent('framereceived')
+      .then((frame) => parseStateSnapshot(frameText(frame.payload))),
+  );
+  return { socket, firstSnapshot };
+}
+
+export function parseStateSnapshot(text: string): StateSnapshot {
+  return JSON.parse(text) as StateSnapshot;
+}
+
+export function expectSnapshotShape(snapshot: StateSnapshot): void {
+  expect(snapshot.type).toBe('state');
+  expect(Number.isSafeInteger(snapshot.state.revision)).toBe(true);
+  expect(snapshot.state.revision).toBeGreaterThanOrEqual(0);
+  expect(snapshot.state.slots).toHaveLength(SLOT_COUNT);
+  const game = snapshot.state.game;
+  expect(['online', 'offline']).toContain(game.connection);
+  if (game.connection === 'online') {
+    expect(Object.hasOwn(game, 'actor')).toBe(true);
+    expect(Object.hasOwn(game, 'vehicle')).toBe(true);
+  } else {
+    expect(Object.hasOwn(game, 'actor')).toBe(false);
+    expect(Object.hasOwn(game, 'vehicle')).toBe(false);
+  }
 }
 
 export async function boxOf(locator: Locator): Promise<Box> {
@@ -169,14 +221,6 @@ export function slotMarkupOf(locator: Locator): Promise<string[]> {
 
 export function frameText(payload: string | Buffer): string {
   return typeof payload === 'string' ? payload : payload.toString('utf8');
-}
-
-function firstFrameText(frames: string[]): string {
-  const first = frames[0];
-  if (first === undefined) {
-    throw new Error('No state frame was received');
-  }
-  return first;
 }
 
 async function expectAccessibilitySmoke(page: Page): Promise<void> {
