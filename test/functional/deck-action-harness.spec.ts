@@ -40,22 +40,24 @@ const SERVER_ERROR_STATUS = 500;
 const SERVER_ERROR_BODY = 'Internal Server Error';
 const RESPONSE_SETTLE_MS = 150;
 const NEGATIVE_SETTLE_MS = 200;
-const WARNING_STILL_VISIBLE_MS = 500;
-const WARNING_GONE_TIMEOUT_MS = 3000;
+const WARNING_STILL_VISIBLE_MS = 1300;
+const WARNING_GONE_TIMEOUT_MS = 1000;
 const WARNING_REFRESH_DELAY_MS = 1400;
 const OLD_TIMER_WINDOW_MS = 1100;
+const REFRESHED_WARNING_GONE_TIMEOUT_MS = 1300;
+const SNAPSHOT_WHILE_WARNING_MS = 600;
+const ORIGINAL_TIMER_TIMEOUT_MS = 1500;
 const HOST_EDGE_MARGIN_PX = 4;
 const EXPECTED_SERVER_ERROR_CONSOLE_ERROR =
   'console error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)';
 
-const test = base.extend<{ pageErrors: string[] }>({
+const test = base.extend<{ pageErrors: string[]; expectedPageErrors: string[] }>({
+  expectedPageErrors: [[], { option: true }],
   pageErrors: [
-    async ({ page }, use) => {
+    async ({ page, expectedPageErrors }, use) => {
       const pageErrors = recordPageErrors(page);
       await use(pageErrors);
-      expect(
-        pageErrors.filter((entry) => entry !== EXPECTED_SERVER_ERROR_CONSOLE_ERROR),
-      ).toEqual([]);
+      expect(pageErrors).toEqual(expectedPageErrors);
     },
     { auto: true },
   ],
@@ -162,8 +164,39 @@ test('replaces a visible warning with a fresh one when another refusal arrives',
   await expect(warning).toBeVisible();
   await page.waitForTimeout(OLD_TIMER_WINDOW_MS);
   await expect(warning).toBeVisible();
-  await expect(warning).toHaveCount(0, { timeout: WARNING_GONE_TIMEOUT_MS });
+  await expect(warning).toHaveCount(0, { timeout: REFRESHED_WARNING_GONE_TIMEOUT_MS });
   expect(endpoint.count()).toBe(2);
+});
+
+test('keeps a visible warning across an online snapshot and removes it on the original timer', async ({
+  page,
+}) => {
+  const endpoint = await mockActionEndpoint(page, () => ({ body: REFUSED_OUTCOME_BODY }));
+  const harness = await openDeckViewHarness(page);
+  const slots = slotsWith(FIRST_SLOT_INDEX, STUB_PROBE_TYPE);
+  await harness.send(
+    onlineStateSnapshot({ revision: 1, slots, hydrogenFuel: HIGH_HYDROGEN_FUEL }),
+  );
+  const slot = slotAt(page, FIRST_SLOT_INDEX);
+  await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+
+  await tapAndAwaitResponse(page, FIRST_SLOT_INDEX);
+  const warning = slot.locator(ACTION_WARNING_TAG);
+  await expect(warning).toBeVisible();
+  const firstWarning = await warning.elementHandle();
+  if (firstWarning === null) {
+    throw new Error('The refused slot has no action warning element.');
+  }
+
+  await page.waitForTimeout(SNAPSHOT_WHILE_WARNING_MS);
+  await harness.send(
+    onlineStateSnapshot({ revision: 2, slots, hydrogenFuel: LOW_HYDROGEN_FUEL }),
+  );
+  await expect(slot.locator(STUB_VALUE_SELECTOR)).toHaveText(String(LOW_HYDROGEN_FUEL));
+  expect(await firstWarning.evaluate((element) => element.isConnected)).toBe(true);
+  await expect(warning).toBeVisible();
+  await expect(warning).toHaveCount(0, { timeout: ORIGINAL_TIMER_TIMEOUT_MS });
+  expect(endpoint.count()).toBe(1);
 });
 
 test('sends the command when the button is activated with the keyboard', async ({ page }) => {
@@ -242,41 +275,45 @@ test('sends nothing and shows no warning for a display-only button', async ({ pa
   await expectNoWarning(slot.locator(ACTION_WARNING_TAG));
 });
 
-test('shows the warning for a 500 answer and for a 200 answer with invalid JSON', async ({
-  page,
-  pageErrors,
-}) => {
-  let requestIndex = 0;
-  const endpoint = await mockActionEndpoint(page, () => {
-    requestIndex += 1;
-    return requestIndex === 1
-      ? { status: SERVER_ERROR_STATUS, body: SERVER_ERROR_BODY }
-      : { body: INVALID_OUTCOME_BODY };
+test.describe('with the expected server error console line', () => {
+  test.use({ expectedPageErrors: [EXPECTED_SERVER_ERROR_CONSOLE_ERROR] });
+
+  test('shows the warning for a 500 answer and for a 200 answer with invalid JSON', async ({
+    page,
+    pageErrors,
+  }) => {
+    let requestIndex = 0;
+    const endpoint = await mockActionEndpoint(page, () => {
+      requestIndex += 1;
+      return requestIndex === 1
+        ? { status: SERVER_ERROR_STATUS, body: SERVER_ERROR_BODY }
+        : { body: INVALID_OUTCOME_BODY };
+    });
+    const harness = await openDeckViewHarness(page);
+    const slots = emptySlots();
+    slots[FIRST_SLOT_INDEX] = STUB_PROBE_TYPE;
+    slots[SECOND_SLOT_INDEX] = STUB_PROBE_TYPE;
+    await harness.send(onlineStateSnapshot({ revision: 1, slots }));
+    const firstSlot = slotAt(page, FIRST_SLOT_INDEX);
+    const secondSlot = slotAt(page, SECOND_SLOT_INDEX);
+    await expect(firstSlot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+    await expect(secondSlot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+
+    await tapAndAwaitResponse(page, FIRST_SLOT_INDEX);
+    await expect(firstSlot.locator(ACTION_WARNING_TAG)).toBeVisible();
+    await expectNoWarning(secondSlot.locator(ACTION_WARNING_TAG));
+
+    await tapAndAwaitResponse(page, SECOND_SLOT_INDEX);
+    await expect(secondSlot.locator(ACTION_WARNING_TAG)).toBeVisible();
+    expect(endpoint.requests.map((request) => request.body)).toEqual([
+      `{"command":"${STUB_PROBE_COMMAND}"}`,
+      `{"command":"${STUB_PROBE_COMMAND}"}`,
+    ]);
+    await expect
+      .poll(() => pageErrors.filter((entry) => entry === EXPECTED_SERVER_ERROR_CONSOLE_ERROR).length)
+      .toBe(1);
+    expect(pageErrors).toEqual([EXPECTED_SERVER_ERROR_CONSOLE_ERROR]);
   });
-  const harness = await openDeckViewHarness(page);
-  const slots = emptySlots();
-  slots[FIRST_SLOT_INDEX] = STUB_PROBE_TYPE;
-  slots[SECOND_SLOT_INDEX] = STUB_PROBE_TYPE;
-  await harness.send(onlineStateSnapshot({ revision: 1, slots }));
-  const firstSlot = slotAt(page, FIRST_SLOT_INDEX);
-  const secondSlot = slotAt(page, SECOND_SLOT_INDEX);
-  await expect(firstSlot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
-  await expect(secondSlot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
-
-  await tapAndAwaitResponse(page, FIRST_SLOT_INDEX);
-  await expect(firstSlot.locator(ACTION_WARNING_TAG)).toBeVisible();
-  await expectNoWarning(secondSlot.locator(ACTION_WARNING_TAG));
-
-  await tapAndAwaitResponse(page, SECOND_SLOT_INDEX);
-  await expect(secondSlot.locator(ACTION_WARNING_TAG)).toBeVisible();
-  expect(endpoint.requests.map((request) => request.body)).toEqual([
-    `{"command":"${STUB_PROBE_COMMAND}"}`,
-    `{"command":"${STUB_PROBE_COMMAND}"}`,
-  ]);
-  await expect
-    .poll(() => pageErrors.filter((entry) => entry === EXPECTED_SERVER_ERROR_CONSOLE_ERROR).length)
-    .toBe(1);
-  expect(pageErrors).toEqual([EXPECTED_SERVER_ERROR_CONSOLE_ERROR]);
 });
 
 test('leaves the snapshot-driven value untouched after an accepted action until the next snapshot', async ({

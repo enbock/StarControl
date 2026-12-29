@@ -20,4 +20,9 @@ type ActionOutcome =
   | { readonly status: 'accepted' }
   | { readonly status: 'refused'; readonly reason: ActionRefusal };
 
+export const FAILED_ACTION_OUTCOME: ActionOutcome = Object.freeze({
+  status: 'refused',
+  reason: 'failed',
+});
+
 export type { ActionOutcome as default };

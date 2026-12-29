@@ -2,7 +2,11 @@ import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { compositeOver, contrastRatio, parseRgbColor, withOpacity } from './support/contrast.js';
 import { SLOT_COUNT, VIEWPORTS } from './support/deckPage.js';
-import { openDeckViewHarness, readProbeCounts } from './support/deckViewPage.js';
+import {
+  mockActionEndpoint,
+  openDeckViewHarness,
+  readProbeCounts,
+} from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import { emptySlots, offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapshots.js';
 
@@ -17,6 +21,9 @@ const BUTTON_SLOT_STATE = 'button';
 const OFFLINE_SLOT_STATE = 'offline';
 const OFFLINE_BANNER_TAG = 'deck-offline-banner';
 const OFFLINE_BANNER_TEXT = 'OFFLINE';
+const ACTION_WARNING_TAG = 'deck-action-warning';
+const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
+const NEGATIVE_SETTLE_MS = 200;
 const DATA_STATE_ATTRIBUTE = 'data-state';
 const STUB_VALUE_SELECTOR = '[data-stub-value]';
 const HIGH_HYDROGEN_FUEL = 0.9;
@@ -296,7 +303,33 @@ for (const viewport of VIEWPORTS) {
 
     test.skip('AC 4: edit mode slot assignment works while the server is offline (Story 8)', async () => {});
 
-    test.skip('AC 2: the Action dispatch refuses to send while offline (Story 4)', async () => {});
+    test('AC 2: the Action dispatch refuses to send while offline', async ({ page }) => {
+      const endpoint = await mockActionEndpoint(page, () => ({ body: ACCEPTED_OUTCOME_BODY }));
+      const harness = await openDeckViewHarness(page);
+      const slots = slotsWith(FIRST_SLOT_INDEX, STUB_PROBE_TYPE);
+      await harness.send(onlineStateSnapshot({ revision: 1, slots }));
+      const slot = slotAt(page, FIRST_SLOT_INDEX);
+      await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+      await expect(slot.locator('button')).toContainText('STUB');
+
+      await harness.send(offlineStateSnapshot({ revision: 2, slots }));
+      await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
+      await expect(slot.locator(OFFLINE_BANNER_TAG)).toHaveCount(1);
+      await expect(slot.locator('button')).toHaveCount(0);
+
+      await slot.tap();
+      await slot.click();
+      await page.waitForTimeout(NEGATIVE_SETTLE_MS);
+
+      expect(endpoint.count()).toBe(0);
+      expect(await slot.locator(ACTION_WARNING_TAG).count()).toBe(0);
+      expect(await readProbeCounts(page)).toEqual({
+        creates: 1,
+        updates: 1,
+        destroys: 1,
+        clicks: 0,
+      });
+    });
   });
 }
 

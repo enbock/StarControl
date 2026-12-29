@@ -1,3 +1,4 @@
+import { FAILED_ACTION_OUTCOME } from '../../../Core/Actions/ActionOutcome.js';
 import type ActionOutcome from '../../../Core/Actions/ActionOutcome.js';
 import type CommandWord from '../../../Core/Actions/CommandWord.js';
 import type DeckState from '../../../Core/Deck/DeckState.js';
@@ -128,7 +129,7 @@ export default class DeckSlotView extends HTMLElement {
     try {
       outcome = await services.actionClient.sendAction(command);
     } catch {
-      outcome = { status: 'refused', reason: 'failed' };
+      outcome = FAILED_ACTION_OUTCOME;
     }
     if (outcome.status === 'refused' && this.mounted?.instance === instance) {
       this.showActionWarning(services.scheduler);

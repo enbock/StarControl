@@ -623,7 +623,7 @@ Verdict: **feasible with caveats**.
 - [x] [Task 20 — HTTP admission rules, request headers and body limit](./Tasks/Task-20-HttpAdmissionAndBody.md) — depends on: Task 18 — size: M
 - [x] [Task 21 — Action endpoint and command dispatch](./Tasks/Task-21-ActionEndpoint.md) — depends on: Task 19, Task 20 — size: M
 - [x] [Task 22 — Browser action dispatch, warning sign and view services](./Tasks/Task-22-BrowserActionDispatch.md) — depends on: Task 19, Task 21 — size: L
-- [ ] [Task 23 — Story 4 acceptance tests, Story 3 un-skip and end-to-end check](./Tasks/Task-23-Story4AcceptanceTests.md) — depends on: Task 21, Task 22 — size: M
+- [x] [Task 23 — Story 4 acceptance tests, Story 3 un-skip and end-to-end check](./Tasks/Task-23-Story4AcceptanceTests.md) — depends on: Task 21, Task 22 — size: M
 
 ## Suggested Implementation Order
 
