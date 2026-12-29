@@ -781,7 +781,7 @@ export function gearAccessibleName(caption: string, display: GearDisplay): strin
 
 - `createDeckButtonRegistry()` registers `QuantumTravelPlugin` and `GearTogglePlugin`; the harness registry starts from it and adds the `stub-*` plugins (the type `gear-toggle` does not collide with `stub-*`; `stub-probe` uses the same command word under another type).
 - `stateSnapshots.ts`: `OnlineStateSnapshotOptions.gear?: GearDeployment | null`, default `'deployed'` - the value the builder already writes, so no existing snapshot changes.
-- Harness page: `openDeckViewHarness` adds `page.route('**/icons/*.svg')`, registered after the broader routes (Playwright runs the last registered handler first), which resolves the URL pathname's file name strictly inside `dist/site/icons/` and fulfils it as `image/svg+xml`. This is required: the route-fulfilled harness document is in Chromium's public address space, and under the tests' narrow `--disable-features=LocalNetworkAccessChecksWebSockets` flag the loopback CSS mask fetches would be blocked by Local Network Access; the route also fails loudly when an icon is missing from the build.
+- Harness page: `openDeckViewHarness` adds `page.route('**/icons/*.svg')`, registered after the broader routes (Playwright runs the last registered handler first), which resolves the URL pathname's file name strictly inside `dist/site/icons/` and fulfils it as `image/svg+xml`. The route serves the mask files from `dist/site/icons/` explicitly and fails on a missing icon in the build; Task 34 measured that without the route the same-origin mask fetch falls through to the real 8429 demo server and still loads (no Local Network Access block under the narrow flag), so Task 38 pins the route with a served-icons assertion instead of relying on a failure.
 - Real-page servers: 8433 (demo + `STARCONTROL_LAYOUT` with `gear-toggle` in slot 0) and 8434 (offline + the same layout); 8429-8432 stay unchanged because Story 5's real-page specs pin slots 1..14 as empty placeholders on 8431/8432. Constants `GEAR_DECK_URL` and `OFFLINE_GEAR_DECK_URL` in `support/deckPage.ts`, the layout constant in `playwright.config.ts`. Six web servers under `workers: 4`; each server still sees at most four `/state` sockets against its cap of 8. From Story 7/8 on, a shared multi-button demo/offline pair replaces a pair per story (Gemini note).
 - Demo script coverage: the 12 steps already show every gear shape in one 6 s cycle - 0 `retracted`, 1 `deploying`, 2/3 `deployed`, 4 `retracting`, 5 `retracted`, 6/7 `deployed`, 8 `deploying`, 9 no vehicle -> `—`, 10 `deployed`, 11 no vehicle -> `—`.
 - `v_toggle_landing_system` evidence: the local LIVE client's `USER\Client\0\Profiles\default\actionmaps.xml` lists `<action name="v_toggle_landing_system">`, `english_global.ini` references `spaceship_movement|v_toggle_landing_system`, and StarDeck binds the `gear` field's toggle to it. Comparing against a live `ListTriggerableActions` needs the running game (port 2942 was not listening during design) and stays a manual check.
@@ -804,7 +804,7 @@ export function gearAccessibleName(caption: string, display: GearDisplay): strin
 - **Inside focus ring for slot buttons** (`outline-offset: -6px`, 2 px clear of the 2 px accent ring; the -4 px value touches the ring): the full-bleed button puts the default outside outline past the grid edge where `deck-page`'s `overflow: hidden` clips it. Rejected: an outside outline with grid padding (changes the Story 1 layout and its fit assertions), `overflow: visible` on the page.
 - **Persistent button root and state-key DOM skip** (Gemini confirmed): `lastKey` starts `undefined`, the art nodes are created once, only a state-key change writes, focus survives art/placeholder and state transitions. Rejected: rebuilding the face per state (focus loss, churn), writing on every snapshot.
 - **Static files copied to `dist/site/icons/` with absolute `/icons/...` URLs, no preload, no data URIs** (Gemini confirmed): works on the production page and on the harness page (`/__harness__/deck.css` on 8429), keeps `deck.css` readable, served as `image/svg+xml` by the existing `FileWebAssets`. Rejected: relative URLs (resolve to `/__harness__/icons/...` in the harness), webpack asset modules with data URIs (base64 blobs in the CSS, no caching), preload links (a fetch on every page even without a gear tile).
-- **Harness fulfils `/icons/*.svg` from `dist/site/icons/`** (Gemini catch): a route-fulfilled document is public address space, and the narrow WebSockets-only Local Network Access flag does not exempt CSS mask fetches; without the route the glyph requests fail with `ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`. Rejected: widening the harness flag to `--disable-features=LocalNetworkAccessChecks` (loses the narrow scope the Story 2/16 notes deliberately kept).
+- **Harness fulfils `/icons/*.svg` from `dist/site/icons/`** (Gemini catch): the route serves the mask files from `dist/site/icons/` explicitly (a missing icon fails the route); measured in Task 34, without the route the same-origin fetch reaches the real 8429 server and still loads under the narrow WebSockets-only Local Network Access flag (no `ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`), so Task 38 pins the route with a served-icons assertion. Rejected: widening the harness flag to `--disable-features=LocalNetworkAccessChecks` (loses the narrow scope the Story 2/16 notes deliberately kept).
 - **Two more servers 8433/8434** (Gemini confirmed) instead of changing 8431/8432: Story 5's real-page specs pin slots 1..14 as empty placeholders there. A shared multi-button pair comes with Story 7/8.
 - **CIG licence notice shipped with the icons; Material settings glyph attributed too**: `Icons/LICENSE.md` copied to `dist/site/icons/LICENSE.md`, `LICENSES/Apache-2.0.txt` at the root; closes the Task 5 Minor 2 attribution gap without changing the settings button. Rejected: replacing the settings glyph with an own drawing in this story (Story 1 surface, not needed for attribution).
 - **Test hygiene batch (Task 33) before the acceptance spec**: the remaining `sentMessages` assertions in `story-3-acceptance.spec.ts`, the `EMPTY_SLOT_STATE` copies, the callback selector literals, the duplicated Tab-walk and action-recorder blocks, the `ButtonFace.test.ts` blank-caption title and the 0-based "Slot n" wording in `ServerConfig` are closed first, so the Story 6 specs reuse the shared helpers.
@@ -820,10 +820,119 @@ Verdict: **feasible with caveats**.
 - No Blocker; no new dependency; no Core, codec, mapper, telemetry or server change - `gear` is already mapped and validated and `gear-toggle` is already in `DeckCommands`. Configuration changes are two Playwright servers and their layout constant.
 - Caveat: no real game is available here; the four states are exercised with the demo cycle (8433) and crafted harness snapshots. The live `ListTriggerableActions` check for `v_toggle_landing_system` and a real deploy/retract tap remain manual (the local LIVE client's `actionmaps.xml` lists the action).
 - Caveat: the only assignment path is the `STARCONTROL_LAYOUT` seed until Story 8; the edit-mode precondition is a `test.skip` naming Story 8.
-- Risk: the art depends on CSS `mask-image` and on the two icon files in `dist/site/icons/`; a missing file leaves the glyph invisible without a page error - covered by the harness icon route (fails loudly) and the 8433/8434 tests asserting 200 `image/svg+xml` for both icon URLs.
+- Risk: the art depends on CSS `mask-image` and on the two icon files in `dist/site/icons/`; a missing file leaves the glyph invisible without a page error - covered by the 8433/8434 tests asserting 200 `image/svg+xml` for both icon URLs, the harness icon route (fails on a missing file) and its Task 38 served-icons pin.
 - Risk: the inside focus ring, the chevron and the glyph at 1080 x 490 - pinned by fit, overlap and contrast assertions at both viewports; only CSS `clamp()` values move.
 - Risk: suite time grows (two more servers, a cycle walk of up to ~10 s per viewport, six harness tests); the shared helpers from Task 33 and the harness icon route keep the specs small.
 - Accepted limitation: the masked art is not visible in OS forced-colors mode (recorded as a follow-up).
+
+## Technical Design — User Story 7: Decouple toggle
+
+### Scope and how the story is sliced
+
+Story 7 is the second interactive toggle button: `decouple-toggle` with the caption `DECOUPLE`, reading `game.vehicle.ifcsCoupled` and sending the `decouple-toggle` command word (`v_ifcs_vector_decoupling_toggle`). It shows the two flight modes as state words with a state-coloured ring and word, extends the shared foundations the story depends on (a shared no-data placeholder constant, a single deck-server list with the multi-button test pair 8435/8436 instead of another port pair, offline servers that pin the demo flag), and closes the Story 6 review follow-ups the next specs build on.
+
+Delivered: `NO_DATA_TEXT` in `ButtonFace.ts` (the three display modules keep their alias exports); the pure `decoupleDisplay.ts`; the `DecoupleTogglePlugin`, its registration in `createDeckButtonRegistry()` and the state styles in `deck.css`; the `ifcsCoupled` option in `stateSnapshots.ts`; the shared `test/functional/support/deckServers.ts` list, `playwright.config.ts` built from it with `STARCONTROL_DEMO: ''` on every offline entry, Playwright servers 8435 (demo + shared layout) and 8436 (offline + shared layout); `decouple-toggle-harness.spec.ts`; `story-7-acceptance.spec.ts`; the review follow-up hygiene (Task 38: `FileWebAssets` `.md` type, harness icon-route pin, shared geometry/contrast helpers, test fixes).
+
+Not in this story: edit mode, the button picker and persisted assignment (Story 8; the `STARCONTROL_LAYOUT` seed is the assignment path), per-mode glyphs for coupled/decoupled, sounds or haptics, CIG fonts, a live `ListTriggerableActions` verification (manual), a shared state-colour palette (rule of three: the nominal/amber hex values stay per-button tokens), the gear art's forced-colors gap.
+
+| AC | Coverage |
+| --- | --- |
+| 1 - assigned + `vehicle.flight.settings.ifcs_coupled`: `active` true -> coupled state, false -> decoupled state, clearly distinguishable | `decoupleDisplay.test.ts` (`true`/`false` -> words, keys, accessible names; `null`/`undefined` -> NO DATA); `decouple-toggle-harness.spec.ts` (state word, ring colour, word colour, `data-state`, `aria-label`); `story-7-acceptance.spec.ts` AC 1 at both viewports (the states differ by word, colour and name; fit incl. `DECOUPLED` at 1080 x 490; contrast); real page 8435 (both state words and the placeholder within one demo cycle). |
+| 2 - a tap sends the decouple command word; the game toggles; the shown state changes only when telemetry reports it | harness (trusted click, Enter and Space -> exactly one `POST /action` with `{"command":"decouple-toggle"}`; accepted -> no warning and the word, colour and name unchanged until the next snapshot; the next snapshot moves them; refused -> the warning appears and clears); acceptance harness and 8435 real tap (real POST, 200 accepted, no warning, a further demo cycle shape observed); `DeckCommands.test.ts` pins `decouple-toggle -> v_ifcs_vector_decoupling_toggle` (Task 19). |
+| 3 - no coupled setting -> `—` dimmed, stays tappable; a tap is sent; a refusal is shown as in Story 4 | harness: `ifcsCoupled: null` (including as the first snapshot of a fresh slot - cold start) and no vehicle -> `data-state="unavailable"`, one `<button-face-value>` `—`, the native `<button type="button">` root, `aria-label="DECOUPLE NO DATA"`, muted value (>= 4.5:1) and edge ring; tap sends the command; a refused answer shows the warning then clears; acceptance the same at both viewports. |
+| 4 - caption `DECOUPLE` | `createDeckButtonRegistry.test.ts`; harness and acceptance: caption `DECOUPLE` in both states, unavailable, and the offline banner `DECOUPLE OFFLINE` (8436). |
+| "Given the button is assigned" | shared layout on 8435/8436 and slot 0 in the harness snapshots; edit-mode assignment is Story 8 (`test.skip`). |
+
+### Coupled and decoupled: words, colour and ring (no CIG glyph)
+
+- CIG icon check: `tools/sc-icons` has only one decouple glyph - `6-flight/v_ifcs_vector_decoupling_toggle__icon_common_gimbal_mode.svg` (813 B; the same glyph as `v_ifcs_vector_decoupling__icon_common_gimbal_mode.svg`), a dial with a circular arrow; there is no coupled counterpart. A single glyph cannot name both states without colour carrying the distinction alone, and the glyph means "decouple", so showing it while coupled would mislabel the state. StarDeck derives `ifcs_coupled_{unknown,off,on}.png` from that action tile (on = nominal green tint, off = desaturated slate, unknown = NO DATA band).
+- Decision: the state art is the text word `COUPLED` / `DECOUPLED` in `<button-face-value>` (the QDRIVE text convention), with the ring and the word in the state colour; no new asset and no change to `View/Icons/`.
+
+| telemetry `ifcsCoupled` | face `data-state` | visible word | ring (`--button-accent`) and word colour | accessible name |
+| --- | --- | --- | --- | --- |
+| `true` | `coupled` | `COUPLED` | `--decouple-coupled-color: #00e6b0` (nominal green) | `DECOUPLE COUPLED` |
+| `false` | `decoupled` | `DECOUPLED` | `--decouple-decoupled-color: #fac848` (amber) | `DECOUPLE DECOUPLED` |
+| `null` (no vehicle, no flight settings or unknown flag) | `unavailable` | `—` | existing unavailable variant: ring `--slot-edge`, value `--button-muted-color` | `DECOUPLE NO DATA` |
+
+- Contrast on the tile `#1a222c`: coupled 9.89:1, decoupled 10.25:1 (both pass the 4.5:1 text threshold and the 3:1 ring threshold); muted `—` 4.60:1.
+- Why green and amber: coupled is the nominal flight-assist default (the same nominal green as GEAR DEPLOYED); decoupled is the active override where the ship drifts without counter-thrust, so amber (caution) calls it out; the two words make the states distinguishable without colour.
+- CSS (scoped, no bare value rule, so a state rule cannot leak onto QDRIVE or the offline banner):
+  - `:root`: `--decouple-coupled-color: #00e6b0; --decouple-decoupled-color: #fac848;` (literal hex, per-button tokens like the gear block; a shared state palette waits for a third repeat);
+  - `deck-button > button[data-state="coupled"] { --button-accent: var(--decouple-coupled-color); }` and the `decoupled` twin; `deck-button > button[data-state="coupled"] button-face-value { color: var(--decouple-coupled-color); }` and the `decoupled` twin. The caption keeps `--button-caption-color`; `unavailable` keeps the existing rule.
+
+### Display rules (`decoupleDisplay.ts`) and the shared no-data placeholder
+
+Pure module `src/Application/Deck/View/Buttons/DecoupleToggle/decoupleDisplay.ts` (inside the view-tests glob):
+
+```typescript
+export const DECOUPLE_NO_DATA_TEXT = NO_DATA_TEXT;
+export type DecoupleState = 'coupled' | 'decoupled';
+export type DecoupleDisplay =
+  | { readonly kind: 'unavailable'; readonly word: 'NO DATA' }
+  | { readonly kind: 'state'; readonly state: DecoupleState; readonly word: 'COUPLED' | 'DECOUPLED' };
+export default function describeDecouple(ifcsCoupled: boolean | null | undefined): DecoupleDisplay
+export function decoupleDisplayKey(display: DecoupleDisplay): string
+export function decoupleAccessibleName(caption: string, display: DecoupleDisplay): string
+```
+
+- `describeDecouple`: explicit `null`/`undefined` check first -> the frozen `unavailable` display; `true` -> frozen coupled (`COUPLED`), `false` -> frozen decoupled (`DECOUPLED`).
+- `decoupleDisplayKey`: `unavailable` or `state:<state>` - the DOM-skip key.
+- `decoupleAccessibleName(caption, display)`: `${caption} ${display.word}` -> `DECOUPLE COUPLED`, `DECOUPLE DECOUPLED`, `DECOUPLE NO DATA`.
+- **Rule of three**: the em dash becomes `NO_DATA_TEXT` exported from `ButtonFace.ts` (next to `FACE_TEXT_SEPARATOR`); `quantumTravelDisplay.ts` and `gearDisplay.ts` keep their alias exports (`QUANTUM_TRAVEL_NO_DATA_TEXT`, `GEAR_NO_DATA_TEXT`) as `= NO_DATA_TEXT`, and `decoupleDisplay.ts` adds its own alias, so existing imports and tests stay unchanged. `ButtonFace.ts` touches `document` only inside its functions, so importing it in the Node display tests has no DOM effect (pinned by those tests).
+
+### `DecoupleTogglePlugin` and the accessible interactive face
+
+`src/Application/Deck/View/Buttons/DecoupleToggle/DecoupleTogglePlugin.ts`: `DECOUPLE_TOGGLE_BUTTON_TYPE = 'decouple-toggle'`, caption `DECOUPLE`, `command = 'decouple-toggle'`.
+
+- `create(host)`: `createButtonFace({ caption, interactive: true })` - the native `<button type="button">` root appended to the host; `let lastKey: string | undefined`; no value DOM in `create` (the shell calls `update` synchronously right after).
+- `update(state)`: `describeDecouple(state.game.vehicle?.ifcsCoupled ?? null)`; compute the key; equal -> return without touching the DOM (20 Hz snapshots); otherwise `lastKey = key`, `face.setState(display.kind === 'state' ? display.state : 'unavailable')`, `face.root.setAttribute('aria-label', decoupleAccessibleName(caption, display))`, `setFaceValues(face.content, [display.kind === 'state' ? display.word : DECOUPLE_NO_DATA_TEXT])`.
+- `destroy()`: removes the face root. No listeners, no timers, no `stopPropagation`/`preventDefault`, never `disabled`/`inert`; the root is never recreated, so keyboard focus survives every state change.
+- DOM write contract (the word is inside the content, unlike the gear art): an identical snapshot writes nothing (zero records on the root and on the content behind the slot `data-state` barrier); a state change writes the root (`data-state`, `aria-label`) and the content (`replaceChildren` with a fresh `<button-face-value>`); the same `<button>` node stays mounted and focused.
+- Accessibility: the accessible name is the `aria-label` (`DECOUPLE <word>`), starting with the visible caption and matching the visible word for the two states (WCAG 2.5.3); `NO DATA` replaces the em dash; no `aria-pressed` (a telemetry readout, not a UI toggle state), no `aria-live`; the refusal badge is the shell's `role="status"` on the slot, outside the button; the inside focus ring (`deck-button > button:focus-visible { outline-offset: -6px }`) applies unchanged; the text states stay visible in forced-colors mode (the gear art's limitation does not apply).
+
+### Registration, fixtures and the shared multi-button servers
+
+- `createDeckButtonRegistry()` registers `QuantumTravelPlugin`, `GearTogglePlugin` and `DecoupleTogglePlugin`; the harness registry starts from it and adds the `stub-*` plugins (type `decouple-toggle` does not collide).
+- `stateSnapshots.ts`: `OnlineStateSnapshotOptions.ifcsCoupled?: boolean | null`, default `true` - the value the builder already writes, so no existing snapshot changes.
+- **Shared deck server list** (`test/functional/support/deckServers.ts`, pure - no `@playwright/test` import): `DeckServer { name, port, online, layout }`, `layoutEntries(layout)` (joins with `,`, `null` -> `''`), the layouts `EMPTY`, `QDRIVE`, `GEAR`, `SHARED` (`['quantum-travel', 'gear-toggle', 'decouple-toggle', ...12 nulls]`) and `DECK_SERVERS` with the eight entries 8429-8436 (the existing six with the same ports, modes and layouts, plus 8435 demo and 8436 offline with `SHARED`). `playwright.config.ts` maps `DECK_SERVERS` to `webServer` entries through one helper: `STARCONTROL_HOST`, `STARCONTROL_PORT`, `STARCONTROL_SITE_DIR`, `STARCONTROL_LAYOUT` always explicit, `STARCONTROL_DEMO: '1'` for online and `STARCONTROL_DEMO: ''` plus `STARCONTROL_GAME_PASSPHRASE: 'test-passphrase'`, `STARCONTROL_GAME_PORT: '1'` for offline - the empty string pins the merged Playwright env so an exported `STARCONTROL_DEMO=1` in the shell cannot turn an offline server into a demo server (Task 32 review Minor; `ServerConfig.readValue` trims a blank value to unset, so `''` selects game mode). The config imports the list as `./test/functional/support/deckServers.js`; the Playwright config loader resolves it to the `.ts` file (probed with a TS config importing `./playwright.config.js`, which listed the suite). `support/deckPage.ts` adds `SHARED_DECK_URL` (`http://127.0.0.1:8435/`) and `OFFLINE_SHARED_DECK_URL` (`http://127.0.0.1:8436/`); the specs import `SHARED` from `deckServers.js`.
+- The Story 7 real-page specs run on the shared pair only: the layout puts `quantum-travel` in slot 0, `gear-toggle` in slot 1 and `decouple-toggle` in slot 2, so the 8435 page shows three real buttons side by side (display-only QDRIVE, interactive GEAR and DECOUPLE); slot indexes and the placeholder range are derived from the exported layout (`indexOf('decouple-toggle')`, entries `=== null`), so Stories 8/9 can append button types to `SHARED` without breaking the Story 7 assertions. The Tab order on 8435 is GEAR, then DECOUPLE, then Settings (a further interactive entry extends that order).
+- Demo script coverage: the 12 steps show coupled (0, 2, 3, 5, 6, 8), decoupled (1, 4, 7, 10) and the no-vehicle placeholder (9, 11) in every 6 s cycle.
+- `v_ifcs_vector_decoupling_toggle` evidence: the LIVE client's `actionmaps.xml` lists `<action name="v_ifcs_vector_decoupling_toggle">` and StarDeck binds the `ifcs_coupled` field's toggle to it (inverted: firing the action makes `ifcs_coupled` inactive); the live `ListTriggerableActions` check needs the running game and stays manual.
+- Playwright now starts eight web servers (8429-8436) under `workers: 4`; each server still sees at most four `/state` sockets against its cap of 8. README `## Test` names eight servers 8429-8436. From Story 8/9 on, new button types extend `SHARED` instead of adding ports.
+
+### Review follow-up hygiene (Task 38)
+
+- `FileWebAssets`: `.md` -> `text/markdown; charset=utf-8` in the content-type map (plus a row in `FileWebAssets.test.ts`), so `/icons/LICENSE.md` displays instead of downloading (Task 29 review Minor).
+- Harness icon route pin: `openDeckViewHarness` records the icon file names its route fulfils on the returned session (`servedIcons`, per call, no module state); `gear-toggle-harness.spec.ts` renders a gear-up and a gear-down state and asserts both glyph files were served through the route (Chromium fetches CSS mask URLs lazily, so the assertion runs after both states rendered). Without the route the mask fetches fall through to the real 8429 server and still load (measured in Task 34), so the pin is the assertion, not a failure.
+- Shared spec helpers: `isInside` and `insetBox` move to `support/deckPage.ts` (with `boxOf` and `intersects`); `Surface`, `contrastOnTile` and `rgbStringOf` move to `support/contrast.ts`; `gear-toggle-harness.spec.ts` and `story-6-acceptance.spec.ts` import them (local copies removed) and the Story 7 specs reuse them.
+- `story-6-acceptance.spec.ts`: `readGearFace` reads the tile background from the slot element (like the offline report); the AC 1 checks assert `aria-hidden="true"` on the glyph and the motion marker; the reconnect test requires `previousRoot` to be non-null before asserting it is disconnected.
+- `gear-toggle-harness.spec.ts`: `sameSize` compares the box origin too (the art box equals the content box including x and y); the cold-start placeholder test drops the redundant third placeholder assertion.
+- Doc wording: the Story 6 design's harness-route sentences (bullets and feasibility risk) now say the route serves the masks from `dist/site/icons/` explicitly and that Task 34 measured no Local Network Access block, with Task 38 pinning it by the served-icons assertion; Task 38 also corrects the Task 35 notes file count and dependency wording.
+
+### Decisions and rejected alternatives
+
+- **Text state words + state-coloured ring and word, no CIG glyph** (Gemini confirmed): the icon set has one decouple glyph without a coupled counterpart, so a glyph-based tile would make colour carry the distinction alone; `COUPLED` / `DECOUPLED` are legible without colour and match QDRIVE's text style. Rejected: the gimbal glyph on both states (means "decouple"; needs a marker to separate the states), the glyph only in the decoupled state (asymmetric tiles), colour-only (fails colour-blind recognition).
+- **Coupled = nominal green `#00e6b0`, decoupled = amber `#fac848`** (Gemini confirmed): coupled is the nominal flight-assist default (same green as GEAR DEPLOYED); decoupled is the active drift override, called out in caution amber; slate-dim would read as off or broken and the shared cyan is neutral chrome and focus colour. Rejected: coupled cyan (blends with static chrome), coupled slate, decoupled slate (StarDeck's `off` look).
+- **`aria-label` on all three states** (Gemini confirmed): `DECOUPLE COUPLED`, `DECOUPLE DECOUPLED`, `DECOUPLE NO DATA` - uniform with GEAR, caption first (Label in Name), `NO DATA` instead of the em dash, one attribute write per state change without set/remove branching. Rejected: content-computed names only (the placeholder would read `DECOUPLE —`).
+- **Value colour scoped to `button-face-value`** (Gemini catch): `deck-button > button[data-state="coupled"] button-face-value { color: ... }` instead of overriding `--button-value-color` on the root, so a rule cannot leak onto QDRIVE or the offline banner; the ring stays `--button-accent` on the root.
+- **`NO_DATA_TEXT` in `ButtonFace.ts`** (rule of three, Gemini confirmed): the third display module triggers the extraction; alias exports keep existing imports and tests unchanged; the module stays free of top-level DOM access.
+- **Shared deck server list and multi-button pair 8435/8436** (Gemini confirmed): one pure `deckServers.ts` source for the config and the specs stops port sprawl and layout drift; `STARCONTROL_DEMO: ''` on offline entries closes the exported-env leak; slot indexes and placeholder ranges are derived from the exported layout so Stories 8/9 extend the pair instead of adding ports. Rejected: another single-button pair (two more ports for Story 8/9), leaving the duplicated `webServer` envelopes and the offline `STARCONTROL_DEMO` gap in place.
+- **Per-button state colour tokens** (`--decouple-coupled-color`, `--decouple-decoupled-color` with literal hex like the gear block) instead of a shared semantic palette: the nominal green and the amber repeat for the second button; a shared state palette is extracted when a third button repeats them (rule of three).
+- **Hygiene batch before the plugin (Task 38, after Task 37 because both edit `support/deckPage.ts`)** (Gemini catch): `.md` content type, icon-route pin, shared geometry and contrast helpers, the gear spec fixes and the notes wording are settled before the Story 7 specs reuse the helpers.
+- **Doc wording fix**: the Story 6 design's harness-route bullet, decision bullet and feasibility risk bullet are corrected as described above (the route is pinned by the served-icons assertion; no Local Network Access block was measured).
+- **Gemini review.** Submitted to the same session (https://gemini.google.com/app/e37ac042a8008ed7) in two turns and released ("Yes - build it this way", no Blocker/Major). Taken in from turn 2: the DOM-skip contract for a text-state plugin (identical snapshot zero records on root and content; a state change records on root and content with the same node mounted and focused, no zero-content claim as for gear); `DECOUPLED` width at 1080 x 490 named as a risk with fit assertions; `STARCONTROL_DEMO: ''` checked against `ServerConfig.readValue`; `deckServers.ts` free of Playwright imports and the config import (`./test/functional/support/deckServers.js`) verified with `npx playwright test --list` after wiring (the config loader resolves `.js` to `.ts`, probed with a TS config importing `./playwright.config.js`); `servedIcons` per harness session and asserted after both a gear-up and a gear-down state rendered; value colour selector anchored to `button-face-value`; Task 38 ordered after Task 37 because both edit `support/deckPage.ts`. Taken in from turn 1: words-only state + green/amber pairing; explicit `aria-label` on all three states; the shared 8435/8436 pair via `deckServers.ts` with layout-derived slot indexes and placeholder range; `NO_DATA_TEXT` in `ButtonFace.ts` with alias exports. Open (Nit, recorded as follow-ups): the physical-phone check of the DECOUPLE tile (fit of `DECOUPLED`, colour legibility); the real-game decouple tap and live `ListTriggerableActions` check for `v_ifcs_vector_decoupling_toggle`; the Story 8/9 Tab-order update when another interactive button joins the shared layout; the gear forced-colors limitation; the QDRIVE `GM` choice; the Story 8 seed reconciliation.
+
+### Feasibility
+
+Verdict: **feasible with caveats**.
+
+- No Blocker; no new dependency; no Core, codec, mapper, telemetry or server logic change (`ifcsCoupled` is already mapped and validated, `decouple-toggle` is already in `DeckCommands`). Changes outside the view: a `FileWebAssets` content-type entry, the Playwright config and the new test-support module.
+- Caveat: no real game is available here; the two states are exercised with the demo cycle (8435) and crafted harness snapshots. The live `ListTriggerableActions` check for `v_ifcs_vector_decoupling_toggle` and a real decouple tap remain manual (the local LIVE client's `actionmaps.xml` lists the action).
+- Caveat: the only assignment path is the `STARCONTROL_LAYOUT` seed until Story 8; the edit-mode precondition is a `test.skip` naming Story 8.
+- Risk: `DECOUPLED` (nine characters) is the widest value word on the deck; fit assertions at 1080 x 490 pin it, and only the shared `button-face-value` clamp values would move if it does not fit.
+- Risk: the Playwright config import from `test/functional/support/deckServers.js` relies on the config loader's `.js` -> `.ts` mapping (probed once; `npx playwright test --list` re-checks it in Task 37).
+- Risk: eight web servers under `workers: 4` - each still sees at most four `/state` sockets; suite time grows by server start-up and the cycle walk per viewport.
+- Accepted limitation (unchanged): the masked gear art is not visible in OS forced-colors mode; the DECOUPLE text states are unaffected.
 
 ## Task Breakdown
 
@@ -878,7 +987,15 @@ Verdict: **feasible with caveats**.
 - [x] [Task 32 — Gear real-page test servers](./Tasks/Task-32-GearTestServers.md) — depends on: Task 28 — size: S
 - [x] [Task 33 — Review follow-up hygiene and small doc fixes](./Tasks/Task-33-ReviewHygiene.md) — depends on: Task 28 — size: S
 - [x] [Task 35 — Fix Gear toggle cold-start placeholder and collapsed art box](./Tasks/Task-35-GearToggleDefectFix.md) — depends on: Task 31 — size: S
-- [x] [Task 34 — Story 6 acceptance tests](./Tasks/Task-34-Story6AcceptanceTests.md) — depends on: Task 31, Task 32, Task 33, Task 35 — size: M
+- [x] [Task 34 - Story 6 acceptance tests](./Tasks/Task-34-Story6AcceptanceTests.md) - depends on: Task 31, Task 32, Task 33, Task 35 - size: M
+
+### User Story 7 — Decouple toggle
+
+- [ ] [Task 36 — Shared no-data placeholder and Decouple display rules](./Tasks/Task-36-DecoupleDisplay.md) — depends on: Task 35 — size: S
+- [ ] [Task 37 — Shared deck server list, offline demo pin and the multi-button server pair](./Tasks/Task-37-SharedDeckServers.md) — depends on: Task 35 — size: S
+- [ ] [Task 38 — Review follow-up hygiene: manifest content type, icon route pin and shared spec helpers](./Tasks/Task-38-ReviewHygiene.md) — depends on: Task 37 — size: S
+- [ ] [Task 39 — Decouple toggle plugin, production registry, state styles and harness specs](./Tasks/Task-39-DecoupleTogglePlugin.md) — depends on: Task 36, Task 38 — size: M
+- [ ] [Task 40 — Story 7 acceptance tests](./Tasks/Task-40-Story7AcceptanceTests.md) — depends on: Task 37, Task 38, Task 39 — size: M
 
 ## Suggested Implementation Order
 
@@ -918,3 +1035,10 @@ Verdict: **feasible with caveats**.
 2. Task 31 builds the plugin on the assets and the display rules, adds its styles, registers it in the production registry and adds the harness specs; it runs after Task 33 because both touch `support/deckViewPage.ts` and the harness spec reuses the hygiene helpers.
 3. Task 35 next: it fixes the two Task 31 defects the acceptance spec surfaced (cold-start placeholder, collapsed art box) and pins them in `gear-toggle-harness.spec.ts`.
 4. Task 34 last: the AC-named acceptance spec at both viewports and the real-page checks on 8433 and 8434; it stays spec-only and depends on Task 35 for its green run.
+
+### User Story 7 — Decouple toggle
+
+1. Task 36 (shared placeholder constant and Decouple display rules) and Task 37 (shared deck server list with the 8435/8436 pair and the offline demo pin) are independent after Task 35 and can run in either order.
+2. Task 38 next: it closes the review follow-up hygiene; it runs after Task 37 because both edit `support/deckPage.ts`.
+3. Task 39 builds the Decouple plugin on the display rules (Task 36) and the shared spec helpers (Task 38), adds its state styles, registers it in the production registry and adds the harness specs.
+4. Task 40 last: the AC-named acceptance spec at both viewports and the real-page checks on the shared pair 8435/8436.
