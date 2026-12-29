@@ -154,13 +154,13 @@ src/
 | --- | --- | --- |
 | `DeckLayout` | Core | `columns = 5`, `rows = 3`, `slotCount = 15`, `isSlotIndex(index)`. The only place the grid size is defined. |
 | `ButtonTypeId` | Core | Type alias `string`; the key of a button type and of a registry entry. |
-| `DeckState` | Core | Open data object `{ revision: number; slots: SlotAssignment[] }`, `SlotAssignment = ButtonTypeId \| null`, `DeckStateListener`, `createEmptyDeckState()` (15 `null`, `revision` 0). |
-| `DeckStateStore` | Core | The central storage: `readState()`, `changeSlots(slots)` (validates the slot count, increments `revision`, notifies subscribers), `subscribe(listener)` returning an unsubscribe function. Pure in-memory, synchronous. |
+| `DeckState` | Core | Open data object `{ revision: number; slots: SlotAssignment[] }` as of Story 1 (Story 2 adds `game: GameState`; see the Story 2 design), `SlotAssignment = ButtonTypeId \| null`, `DeckStateListener`, `createEmptyDeckState()` (15 `null`, `revision` 0). |
+| `DeckStateStore` | Core | The central storage: `readState()`, `changeSlots(slots)` (validates the slot count, increments `revision`, notifies subscribers), `subscribe(listener)` returning an unsubscribe function; Story 2 adds `changeGame(game)` with `sameGameState` dedup. Pure in-memory, synchronous. |
 | `Core/Web/*` | Core | Port interfaces only, no I/O and no library types: `HttpRequest`, `HttpResponse`, `HttpRequestHandler`, `WebAssets`/`WebAsset`, `WebServer`, `StateSocket`, `StateSocketListener`, `StateStreamConnection`. |
 | `StateMessageCodec` | Application | Wire format `{ type: 'state', state: DeckState }`: `encode(state)`, `decode(text)` with strict validation, throws on invalid input. |
 | `DeckRequestRouter` | Application | Implements `HttpRequestHandler`: `GET /` -> `index.html`, `GET /<path>` -> asset, missing -> 404, any other method -> 405 with `Allow: GET`. |
 | `StateStreamHandler` | Application | Implements `StateSocketListener`: keeps the open sockets, sends the current snapshot when a socket opens, broadcasts one snapshot to every socket when the store changes. |
-| `DeckStateMirror` | Application | Browser-side mirror: `start()`, `readState(): DeckState \| undefined`, `subscribe(listener)`. Stores the decoded snapshot and notifies subscribers. |
+| `DeckStateMirror` | Application | Browser-side mirror (reworked in Story 2 Task 14): `constructor(codec)`, `receive(text)`, `readState(): DeckState \| undefined`, `subscribe(listener)`; decodes, stores and notifies subscribers (failure-isolated). The connection and reconnect live in `StateStreamConnection` / `StateStreamLink` (see the Story 2 design); Story 1 had `start()` on the mirror. |
 | `DeckPageView`, `DeckGridView`, `DeckSlotView`, `SettingsButtonView` | Application (View) | Custom elements `deck-page`, `deck-grid`, `deck-slot`, `deck-settings-button`. |
 | `ButtonPlugin`, `ButtonPluginInstance`, `ButtonPluginRegistry`, `SlotContent.resolveSlotContent` | Application (View) | The button plugin seam (see Data flow). |
 | `ServerConfig` | Infrastructure | Reads `STARCONTROL_HOST` (default `0.0.0.0`), `STARCONTROL_PORT` (default `8420`), `STARCONTROL_SITE_DIR` (default `dist/site`); throws on an invalid port. |
@@ -182,9 +182,9 @@ Server:
 Browser:
 
 1. `index.html` loads `deck.css` and `deck.js` (the webpack bundle of `BrowserMain.ts`).
-2. `BrowserMain` defines the custom elements leaf first, creates `BrowserStateConnection` with a URL built from `location.protocol` (`wss:` for https, otherwise `ws:`) and `location.host`, path `/state`, creates `StateMessageCodec` and `DeckStateMirror`, and calls `mirror.start()`.
+2. `BrowserMain` defines the custom elements leaf first, creates `StateMessageCodec`, `DeckStateMirror` and a single-use `BrowserStateConnection` with a URL built from `location.protocol` (`wss:` for https, otherwise `ws:`) and `location.host`, path `/state`; it wires the connection through `StateStreamLink` (`link.onMessage` calls `mirror.receive(text)`) and calls `link.start()` (Story 2 design, Task 14; Story 1 created the connection directly and called a since-removed `mirror.start()`).
 3. Snapshot: WebSocket text frame -> `BrowserStateConnection` -> `StateMessageCodec.decode` -> `DeckStateMirror` replaces its state and notifies subscribers. Every snapshot replaces the state completely; the mirror never compares `revision` values.
-4. In Story 1 the page renders 15 placeholders from `DeckLayout` independently of the state and nothing subscribes to the mirror yet, because no view shows a value and no button type exists. The first story that shows state subscribes the page to the mirror.
+4. In Story 1 the page renders 15 placeholders from `DeckLayout` independently of the state and nothing subscribes to the mirror yet, because no view shows a value and no button type exists. The first story that shows state subscribes the page to the mirror (Story 3 wires `mirror.subscribe` to `DeckPageView.showState` and renders the offline presentation; the first concrete plugin arrives in Story 5).
 
 Button plugin seam:
 
@@ -201,7 +201,7 @@ type SlotContent = { kind: 'placeholder' } | { kind: 'button'; plugin: ButtonPlu
 resolveSlotContent(assignment: SlotAssignment, registry: ButtonPluginRegistry): SlotContent
 ```
 
-`resolveSlotContent` returns `placeholder` for `null` and for a type without a registered plugin, otherwise the plugin. `ButtonPluginRegistry.register` throws on a duplicate type; `find` returns the plugin or `undefined`. In Story 1 the registry is empty and `DeckSlotView` renders only the placeholder; the first plugin story connects the slot view to the registry and adds the mount/update/destroy lifecycle.
+`resolveSlotContent` returns `placeholder` for `null` and for a type without a registered plugin, otherwise the plugin. `ButtonPluginRegistry.register` throws on a duplicate type; `find` returns the plugin or `undefined`. In Story 1 the registry is empty and `DeckSlotView` renders only the placeholder; Story 3 connects the slot view to the registry and adds the mount/update/destroy lifecycle (the registry stays empty in production until Story 5 registers the first plugin).
 
 ### Layout and accessibility (Story 1)
 
@@ -253,7 +253,7 @@ Story 2 connects the Node server to the game's gRPC Telemetry service, folds eac
 - browser reconnect with backoff and a single-use connection lifecycle;
 - a hardened Core purity gate and the corrected Toolchain wording of the Story 1 design.
 
-The view stays untouched: nothing subscribes to the mirror yet, because no button type exists; `DeckPageView` subscribes the mirror to the grid in the story that adds the first plugin (Story 5). The first story that reads `game` for a rendered value is Story 3 (offline banner) and Story 5 (first button).
+The view stays untouched in Story 2: nothing subscribes to the mirror yet, because no button type exists. Story 3 wires `mirror.subscribe` to `DeckPageView.showState` and renders the offline presentation (with an empty registry); the first concrete button arrives in Story 5.
 
 ### Mirrored state: `game` in `DeckState`
 
@@ -296,16 +296,17 @@ interface QuantumTravelState {
 | --- | --- | --- |
 | `Core/Deck/GameState.ts` | Core | `GameState` union, `OfflineGameState`, `OnlineGameState`, `offlineGameState()`, `onlineGameState(actor, vehicle)`, `sameGameState(a, b)` (exhaustive, `===` on numbers). |
 | `Core/Deck/ActorGameState.ts`, `Core/Deck/VehicleGameState.ts` | Core | `OperatorMode`, `GearDeployment`, `QuantumTravelPhase`, `QuantumTravelState`, `ActorGameState`, `VehicleGameState`. |
-| `Core/Telemetry/TelemetryClient.ts` | Core | Port: `TelemetryClient { connect(listener): TelemetrySession }`, `TelemetryListener { onGameState(state: OnlineGameState): void; onClosed(reason: TelemetryCloseReason): void }`, `TelemetrySession { close(): void }`, `TelemetryCloseReason = 'unauthorized' | 'unavailable' | 'rate-limited' | 'ended' | 'error'`. `onGameState` fires once per received frame with the online branch; `onClosed` fires once per session; after `session.close()` the listener is never called again. |
+| `Core/Telemetry/TelemetryClient.ts` | Core | Port: `TelemetryClient { connect(listener): TelemetrySession }`, `TelemetryListener { onGameState(state: OnlineGameState): void; onClosed(reason: TelemetryCloseReason): void }`, `TelemetrySession { close(): void }`, `TelemetryCloseReason = 'unauthorized' | 'unavailable' | 'rate-limited' | 'ended' | 'error'`. `onGameState` fires once per received frame with the online branch; `onClosed` fires once per session; after `session.close()` the listener is never called again. Session ownership: the consumer closes every session it drops - after a terminal `onClosed` as well as for a superseded or stopped attempt; `session.close()` is what releases the underlying gRPC client and channel, and a failing `close()` is ignored. |
 | `Core/Time/Scheduler.ts`, `Core/Time/ReconnectBackoff.ts` | Core | Port `Scheduler { schedule(delayMs, run): CancelScheduled }`; pure `ReconnectBackoff(initialDelayMs, maximumDelayMs)` with `delayFor(attempt)` = `min(maximum, initial * 2 ** attempt)`. |
 | `Application/Deck/Collector/TelemetryCollector.ts` | Application | Connect/backoff loop (see below). |
-| `Infrastructure/Telemetry/GrpcTelemetryClient/` | Infrastructure | `GrpcTelemetryClient` (+ `TelemetryFrameMapper`, pure) over `@grpc/grpc-js` and `@grpc/proto-loader`; vendored proto files. |
+| `Infrastructure/Telemetry/GrpcTelemetryClient/` | Infrastructure | `GrpcTelemetryClient` over `@grpc/grpc-js` and `@grpc/proto-loader`; vendored proto files. |
+| `Infrastructure/Telemetry/TelemetryFrameMapper/` | Infrastructure | Pure `mapTelemetryFrame(frame): OnlineGameState`; the sibling directory next to `GrpcTelemetryClient/`. |
 | `Infrastructure/Telemetry/DemoTelemetryClient/` | Infrastructure | The dummy `TelemetryClient`: deterministic scripted `OnlineGameState` steps (`STARCONTROL_DEMO=1`). |
 | `Infrastructure/Time/SystemScheduler/` | Infrastructure | `Scheduler` over the global `setTimeout`/`clearTimeout`; works in Node and in the browser bundle. |
 | `proto/sc/game/telemetry/v1/{api,types}.proto` | vendored | Telemetry schema from `cig-oss/starcitizen-sdk`, tag `sc-5.0.5` (game Alpha 5.0.0, schema `sc.game.telemetry.v1`); `proto/README.md` records repo, tag and license note. |
 | `Infrastructure/Config/ServerConfig.ts` | Infrastructure | Extended with the telemetry configuration (see Configuration). |
 
-**`GrpcTelemetryClient`.** Loads `sc/game/telemetry/v1/api.proto` from `STARCONTROL_TELEMETRY_PROTO_DIR` with `@grpc/proto-loader` options `{ keepCase: true, enums: 'String', longs: 'Number', defaults: false, oneofs: false }`; opens the game channel with `credentials.createInsecure()` to `host:port` (default `127.0.0.1:2942`); sends streaming `TelemetryStream` with metadata `authorization: Bearer <passphrase>`; maps every `data` frame through `TelemetryFrameMapper` to an `OnlineGameState`; maps the terminal status once to `onClosed`: gRPC 16 UNAUTHENTICATED -> `unauthorized`, 14 UNAVAILABLE -> `unavailable`, 8 RESOURCE_EXHAUSTED -> `rate-limited`, a normal stream end -> `ended`, anything else -> `error`. `session.close()` cancels the call, closes the gRPC client and silences the listener. The passphrase appears only in the metadata and in no log line or error text.
+**`GrpcTelemetryClient`.** Loads `sc/game/telemetry/v1/api.proto` from `STARCONTROL_TELEMETRY_PROTO_DIR` with `@grpc/proto-loader` options `{ keepCase: true, enums: String, longs: Number, defaults: false, oneofs: false, includeDirs: [protoDirectory] }` (the enum and long options are the constructors `String` and `Number`, not the string shorthand the loader docs abbreviate, and `includeDirs` lets protobufjs resolve the `types.proto` import from the absolute `api.proto` path); opens the game channel with `credentials.createInsecure()` to `host:port` (default `127.0.0.1:2942`); sends streaming `TelemetryStream` with metadata `authorization: Bearer <passphrase>`; maps every `data` frame through `TelemetryFrameMapper` to an `OnlineGameState`; maps the terminal status once to `onClosed`: gRPC 16 UNAUTHENTICATED -> `unauthorized`, 14 UNAVAILABLE -> `unavailable`, 8 RESOURCE_EXHAUSTED -> `rate-limited`, a normal stream end -> `ended`, anything else -> `error`. `session.close()` cancels the call, closes the gRPC client and silences the listener. The passphrase appears only in the metadata and in no log line or error text.
 
 **`TelemetryFrameMapper` (pure, Infrastructure).** Maps a decoded frame to the deck `OnlineGameState` using proto3 presence semantics per field:
 
@@ -329,7 +330,7 @@ Non-string enum values (an unknown numeric enum the loader did not resolve) map 
 - `start()`: marks running and begins the first attempt; `stop()`: stops the loop, cancels a pending retry, closes the current session.
 - Each attempt gets a generation id created **before** `client.connect(...)` is called, so a frame emitted synchronously inside `connect()` is handled and late callbacks of a superseded session are ignored; when `connect()` returns for an attempt that was already superseded or stopped, the returned session is closed at once.
 - `onGameState(state)`: resets the backoff attempt counter (proof of health), calls `store.changeGame(state)` and reports the transition `online` once.
-- `onClosed(reason)`: calls `store.changeGame(offlineGameState())`, reports the transition `offline` + reason once (a reason that repeats on later retries is not reported again), schedules the next attempt with `scheduler.schedule(backoff.delayFor(attempt++), connect)`.
+- `onClosed(reason)`: calls `store.changeGame(offlineGameState())`, reports the transition `offline` + reason once (a reason that repeats on later retries is not reported again), closes the ended session through the same `session.close()` path as superseded and stopped attempts (one place owns every session the collector drops, and a failing `close()` is ignored; `GrpcTelemetrySession.close()` is what releases the gRPC client and channel before the next attempt dials - Task 12 review fix), then schedules the next attempt with `scheduler.schedule(backoff.delayFor(attempt++), connect)`.
 - Status transitions go to an `onStatusChange` callback supplied by `ServerMain`, which prints `StarControl telemetry: online` or `StarControl telemetry: offline (<reason>)` - transition-only logging, so a sleeping game or a wrong passphrase does not flood stdout.
 - Backoff: telemetry `ReconnectBackoff(500, 5000)`; browser `ReconnectBackoff(250, 2000)`.
 
@@ -395,6 +396,93 @@ Verdict: **feasible with caveats**.
 - Risk: the game closes the stream with `UNAUTHENTICATED` when the player changes the passphrase. The collector treats it as any other close (offline, retry with the configured passphrase); the player restarts the server with the new passphrase. Documented in the README.
 - Risk: a wrong passphrase retries every 5 s at the backoff cap; the README explains the logged reason `offline (unauthorized)`.
 
+## Technical Design — User Story 3: Offline state
+
+### Scope and how the story is sliced
+
+Story 3 renders the connection flag Story 2 already mirrors: while `game.connection === 'offline'`, every slot that holds a button shows the OFFLINE banner, is dimmed and shows no value; an empty placeholder stays a placeholder; a reconnect clears the banners and the buttons show live values again without a reload. Two facts shape the slicing:
+
+- **No button type and no assignment path exist in production yet.** Button types arrive in Stories 5-9 and edit mode with slot assignment in Story 8, so the production page still shows 15 placeholders whatever the state says. Story 3 therefore wires the deck view to the mirror and delivers the offline presentation as a property of the slot shell, and verifies it with the production view classes plus a stub plugin in a second test-only page (the deck-view harness), as Story 2 did for its AC2.
+- **The offline presentation is shared, not per plugin.** The slot shell owns it: while offline the slot destroys the mounted plugin instance and renders only the banner. A plugin never receives an offline `DeckState`, so no button type can show a stale value, needs its own offline look or keeps a dormant offline state.
+
+Delivered: the deck view binding (`DeckStateMirror` -> `DeckPageView.showState` -> `DeckGridView.showState` -> 15 `DeckSlotView.showState` -> `resolveSlotContent` -> plugin mount/update/destroy); the shared offline presentation (`data-state="offline"`, `<deck-offline-banner>`, dimmed tile); the narrowed plugin contract `ButtonPluginInstance.update(state: OnlineDeckState)` with the Core guard `isOnlineDeckState`; the deck-view harness and the Story 3 acceptance tests; the hand-over fixes of the Story 2/Story 1 design text. No server, codec or Core state change: `game.connection: 'offline'` with a cleared actor and vehicle already arrives in the snapshot.
+
+Where each acceptance criterion (or half) is covered:
+
+| AC | Coverage |
+| --- | --- |
+| 1 - offline button: banner, dimmed, no value | Story 3: deck-view harness with the production view classes and a stub plugin (online -> offline and cold-start-offline cases). Real assigned button: Story 5 (plugin) + Story 8 (assignment). |
+| 2 - tap sends no action | Story 3: the offline slot contains no plugin DOM and nothing focusable, so a tap, click or focus move cannot reach a plugin (tap assertions in the harness). The action dispatch itself is Story 4, whose AC repeats the offline gate: it must refuse to send while `game.connection === 'offline'`. |
+| 3 - placeholder never shows a banner | Story 3: harness (null and unregistered type, online and offline) and the real 8430 offline page. |
+| 4 - edit mode assignment works offline | Story 8. Story 3 gates nothing on the connection except the button's interactive content; the settings button and the future edit mode do not read `connection`. |
+| 5 - reconnect clears banners, live values again, no reload | Story 3: harness (offline -> online snapshot over the mocked `/state`, fresh mount + `update`, no-reload marker). Real plugin: Story 5. |
+| 6 - no STALE, no death tint | Story 3: only three slot states exist, the view owns no timers or time-based state and no death handling; static-state observation test. |
+
+### Slot states (the 2 x 2 matrix)
+
+| `resolveSlotContent` | `game.connection` | `data-state` | children of `deck-slot` | plugin instance |
+| --- | --- | --- | --- | --- |
+| placeholder (`null` or unregistered type) | online or offline | `empty` | none | none |
+| button (registered plugin) | online | `button` | `<deck-button>` host, plugin content inside | mounted: `create(host)` once per plugin object, `update(state)` per snapshot |
+| button (registered plugin) | offline | `offline` | `<deck-offline-banner>` with the text `OFFLINE` | destroyed; `create` is never called while offline |
+
+- `deck-slot[data-state="empty"]` keeps its Story 1 look (`opacity: var(--slot-empty-opacity)`); `deck-slot[data-state="button"]` is the undimmed tile; `deck-slot[data-state="offline"]` is the dimmed tile (`opacity: var(--slot-offline-opacity)`) showing only the banner.
+- DOM contract: `deck-button` is the host element passed to `plugin.create(host)`; `deck-offline-banner` exists only while the slot is offline, so presence and absence are assertable.
+- The placeholder branch comes first: a `null` or unregistered assignment is a placeholder in both connection states and never shows a banner.
+
+### View binding and plugin lifecycle
+
+- `BrowserMain`: creates the registry (`new ButtonPluginRegistry()`, empty until Story 5 registers plugins), gets the `deck-page` element, calls `page.useButtonPlugins(registry)`, subscribes `mirror.subscribe((state) => page.showState(state))`, then `link.start()` - in that order, because `showState` throws when no registry was set. The module still runs the wiring on load; its default export becomes the main entry function (clears an old nit).
+- `DeckPageView`: `useButtonPlugins(registry)` stores the registry and forwards it to its `deck-grid`; `showState(state)` forwards to `deck-grid`; both fail fast with a named error when the child element is missing or of the wrong class.
+- `DeckGridView`: `useButtonPlugins(registry)` stores the registry and forwards it to the current `deck-slot` children (so the call works regardless of custom-element upgrade timing); `showState(state)` calls `slot.showState(state, index)` for each `deck-slot` child in order and throws a named error unless there are exactly `DeckLayout.slotCount` slot views.
+- `DeckSlotView`: `useButtonPlugins(registry)`; `showState(state, slotIndex)`:
+  1. `const content = resolveSlotContent(state.slots[slotIndex] ?? null, registry)`; `registry` unset -> named error (fail fast; a silent default to an empty registry would hide a missing wiring call).
+  2. placeholder -> destroy any mounted instance, `replaceChildren()`, `data-state="empty"`.
+  3. button + `isOnlineDeckState(state)` -> when the mounted plugin is not the same plugin object (`mounted.plugin !== content.plugin`) destroy the old instance, clear the slot and mount again: create the `<deck-button>` host, append it, `plugin.create(host)`, then `update(state)`; the same plugin object only gets `update(state)` (no remount per snapshot). Then `data-state="button"`.
+  4. button + offline -> destroy the instance, clear the slot, append `<deck-offline-banner>` (`textContent = 'OFFLINE'`), `data-state="offline"`; no `create`, no `update`.
+- Safeguards: a throw from the synchronous `plugin.create(host)` or the first `update(state)` destroys the instance and clears the slot (no orphan host, no half-rendered slot) and rethrows. The shell clears the host itself after `destroy()`; plugins do not need to empty their host.
+- Contract statement: the shell calls `create(host)` only while the game connection is online and always calls `update(state)` synchronously right after it; `update` takes `OnlineDeckState` (Core: `type OnlineDeckState = DeckState & { readonly game: OnlineGameState }`, `isOnlineDeckState(state): state is OnlineDeckState`); `destroy()` is called when the connection goes offline, when the assignment changes to another plugin or to a placeholder.
+
+### Offline presentation, tap inertness and reconnect
+
+- CSS adds only: the offline tile rule, the banner layout and the variables `--slot-offline-opacity`, `--offline-color`; `deck-button` fills the slot (`inline-size`/`block-size: 100%`). No hiding rules are needed: the plugin DOM is not in the slot while offline.
+- Banner: `<deck-offline-banner>` holds the text `OFFLINE`, centred, bold, with a `clamp()` font size that keeps it WCAG large text (>= 18.66 px computed bold) at both 2700 x 1224 and 1080 x 490, without wrapping. No `role="status"` and no `aria-live` (a disconnect would announce OFFLINE up to 15 times at once); the accessible content of an offline slot is the banner text. The dimmed opacity also dims the banner text, so the acceptance spec alpha-composites the banner colour and tile background against the page backdrop and asserts >= 3:1 (large bold text) at both viewports; if a variable has to move, only `deck.css` changes. Whether an offline slot should additionally name its button (caption) needs a caption in the plugin contract and is left to Story 5's accessibility follow-up.
+- Tap inertness: while offline a slot contains no plugin DOM at all - no `<button>`, nothing focusable, no click listener on the slot - so a tap, click, Enter/Space or Tab cannot reach a plugin and nothing is sent. Tapping a non-interactive slot may move focus to `document.body`; the spec asserts focus is not inside the slot. The offline gate on the dispatch side arrives with Story 4; edit mode (Story 8) attaches to the slot/settings surface, not to the plugin host, and works regardless of the connection.
+- Reconnect: the next online snapshot runs `showState` with the same assignment -> the slot mounts a fresh instance (`create`), calls `update(state)` with the current values and removes the banner by replacing its children; no page reload is involved.
+- No STALE, no death tint: the slot state is derived only from the latest snapshot; the view owns no timers, no last-frame time and no death events. The only `data-state` values are `empty`, `button`, `offline`.
+- A drop of the browser's own `/state` link is not part of this: the mirror keeps its last snapshot while `StateStreamLink` reconnects, and the slots show what that snapshot says.
+
+### Test strategy within the no-button constraint
+
+- Core unit test: `isOnlineDeckState` narrows online states and rejects offline.
+- Deck-view harness: `test/functional/fixtures/deckViewHarness.ts` plus `stubProbePlugin.ts`, a second entry of the webpack `harness` config (`deck-view-harness.js`, still emitted to `build/harness/` only, never `dist/site/`). It defines the production elements, renders `<deck-page><deck-grid><deck-settings-button>` plus `output[data-probe]` counters, registers two stub plugins (`stub-probe`, `stub-other`) in a real `ButtonPluginRegistry`, and wires the production browser stack (`page.useButtonPlugins(registry)`, `mirror.subscribe(page.showState)`, `StateStreamLink` -> `DeckStateMirror`). The spec serves the page on the 8429 origin with `page.route` and the same file-level Chromium flag as the Story 2 harness spec (`--disable-features=LocalNetworkAccessChecksWebSockets`) and mocks `page.routeWebSocket('**/state')`, so each test pushes exactly the offline/online snapshots it needs: no server state, no `maxStateClients` slot, full control of the order (including offline as the very first snapshot).
+- `test/functional/support/stateSnapshots.ts`: pure snapshot builders (no DOM, no Node, no Playwright imports) shared by the specs and the harness bundle; they produce strictly valid wire snapshots for `StateMessageCodec` (online snapshots carry `actor` and `vehicle`).
+- Specs: `deck-view-harness.spec.ts` (online lifecycle), `story-3-acceptance.spec.ts` (AC-named tests at both viewports), `deck-offline.spec.ts` extended for the real page (waits for the first snapshot, then asserts no banner, no host and 15 `empty` slots on the 8430 offline server, and no banner on the 8429 demo page). Deferred halves appear as `test.skip` entries named after their owning story: Story 4 (action-path half of AC2) and Story 8 (AC4).
+
+### Decisions and rejected alternatives
+
+- **The slot shell owns the offline presentation; plugins never render offline.** Rejected: passing the offline state to `update(state: DeckState)` and letting every plugin blank its own value (offline handling duplicated in every button type, stale-value bugs); keeping the plugin mounted under a CSS overlay or a `hidden`/`inert` host (stale DOM stays in the page, focus and assistive-tech coordination across slots, plugin timers stay alive during long outages). Gemini confirmed: unmounting turns the ACs into structural guarantees.
+- **Unmount on offline, fresh mount on reconnect.** Cost: plugin instances are re-created across a connection transition (up to 15 cheap element plugins; a disconnect drops ephemeral plugin-local UI state, which is intended).
+- **`update(state: OnlineDeckState)` narrowing** (Gemini): the type makes reading offline data inside a plugin impossible; `isOnlineDeckState` narrows in the slot. Rejected: keeping `update(state: DeckState)` with a convention that the shell only calls it online.
+- **Slot states `empty` / `button` / `offline` on `data-state`, banner as a real child element** (`deck-offline-banner`, only while offline). Rejected: banner text via a CSS pseudo-element `content` (weak assistive-tech support, not assertable as DOM text).
+- **No live region on the banner; no per-slot accessible name for the offline button in Story 3** (the shell has no caption; captions belong to plugins, Story 5 follow-up).
+- **Fail fast on a missing registry and missing slots** (named errors) rather than defaulting to an empty registry.
+- **Wiring in `BrowserMain` in the order `useButtonPlugins`, `mirror.subscribe(page.showState)`, `link.start()`.** Rejected: the page subscribing to the mirror itself (view depending on the adapter).
+- **Stub-plugin harness with mocked `routeWebSocket` snapshots** instead of a debug button type or test hook in the production bundle. Rejected: a built-in demo button (product scope belongs to Stories 5-9).
+- **Hand-over design fixes in this round**: the session-release rule after `onClosed` in the Story 2 design (`TelemetryClient` row and collector bullet: the collector closes every session it drops, `session.close()` releases the gRPC client and channel, a failing `close()` is ignored); Story 1 `DeckStateMirror` rows and forward references rewritten to the post-Task-14 shape (`constructor(codec)`, `receive(text)`, `StateStreamLink`); Story 2 loader options corrected to `enums: String`, `longs: Number` plus `includeDirs`, and `TelemetryFrameMapper` listed as the sibling directory of `GrpcTelemetryClient/`; Toolchain wording re-checked against the five tsconfigs (unchanged, consistent).
+- **Gemini review.** Submitted to the same session (https://gemini.google.com/app/e37ac042a8008ed7) and released ("Yes - build it this way", no Blocker/Major). Taken in: unmount-and-remount over hidden/inert; the contract note that the shell always calls `update(state)` synchronously after `create(host)` and never calls `create` while offline; explicit `replaceChildren` after `destroy`; remount by plugin identity, not type alone; named fail-fast errors kept over the proposed empty-registry default; guard so a throwing `create`/first `update` leaves no orphan instance; `useButtonPlugins` stored on page and grid as well as forwarded; `stateSnapshots.ts` kept free of Node, DOM and Playwright imports; the module still runs its wiring on load when the default export changes; composited contrast check at both viewports with the banner as large bold text; wait for the first snapshot in the real-page specs; cold-start-offline case; focus assertion on the inert tap; MutationObserver check for the static period. Open (Nit, recorded as follow-ups): real assigned-button offline checks (Story 5 + 8), the action-path offline gate (Story 4), and an accessible offline button name (Story 5).
+
+### Feasibility
+
+Verdict: **feasible with caveats**.
+
+- No Blocker; no new dependency; no server, codec, Core state or protocol change.
+- Caveat: the production page cannot display a button in Story 3 (no plugin type, no assignment). AC1 and AC5 are proven with the production view classes and a stub plugin in the deck-view harness; the real page is proven to stay placeholder-only with no banner offline. Real assigned-button checks arrive with Story 5 and Story 8.
+- Caveat: the action-path half of AC2 is Story 4 and AC4 is Story 8; both are recorded as `test.skip` entries naming the owning story and as follow-ups.
+- Caveat: no real phone here; the harness specs run Chromium at 2700 x 1224 and 1080 x 490, and the contrast check is computed from the CSS values, not from a camera image of the device.
+- Risk: the dimmed slot opacity also dims the banner text; the banner is pinned as large bold text and the composited contrast (>= 3:1) is asserted at both viewports; only `deck.css` variables need to move if it fails.
+- Risk: plugins are created and destroyed on every connection transition; Stories 5-9 plugins must keep `create` and `destroy` cheap and idempotent (stated in the contract).
+
 ## Task Breakdown
 
 ### User Story 1 — Deck page and slot grid
@@ -419,6 +507,11 @@ Verdict: **feasible with caveats**.
 - [x] [Task 15 — Story 2 functional tests and fixture rework](./Tasks/Task-15-Story2FunctionalTests.md) — depends on: Task 12, Task 13, Task 14 — size: M
 - [x] [Task 16 — Test-only live-state harness](./Tasks/Task-16-LiveStateHarness.md) — depends on: Task 15 — size: M
 
+### User Story 3 — Offline state
+
+- [ ] [Task 17 — Deck view binding, online slot lifecycle and deck-view harness](./Tasks/Task-17-DeckViewBinding.md) — depends on: Task 16 — size: L
+- [ ] [Task 18 — Offline slot presentation, reconnect and Story 3 acceptance tests](./Tasks/Task-18-OfflinePresentation.md) — depends on: Task 17 — size: M
+
 ## Suggested Implementation Order
 
 1. Task 1 first: it fixes the tsconfig set (five configs by Task 8) and the npm scripts every other task relies on.
@@ -433,3 +526,8 @@ Verdict: **feasible with caveats**.
 2. Task 10 then Task 11: config, telemetry port and mapper before the gRPC client, whose fake-server tests use the vendored protos.
 3. Task 12 wires demo source, collector and `ServerMain`; Task 14 (browser reconnect) follows and reuses the `Core/Time` types from Task 12.
 4. Task 15 after Tasks 12-14, because the Playwright config needs demo mode and the reconnect; Task 16 last, because its harness reuses the reworked fixtures.
+
+### User Story 3 — Offline state
+
+1. Task 17 first: it narrows the plugin contract (`OnlineDeckState`), wires the view to the mirror and adds the deck-view harness with the online lifecycle tests.
+2. Task 18 builds on it: the offline branch in the slot, the banner CSS and the Story 3 acceptance tests plus the real-page offline checks.
