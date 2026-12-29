@@ -1,3 +1,4 @@
+import type CommandWord from '../../../../Core/Actions/CommandWord.js';
 import type ButtonTypeId from '../../../../Core/Deck/ButtonTypeId.js';
 import type { OnlineDeckState } from '../../../../Core/Deck/DeckState.js';
 
@@ -8,5 +9,6 @@ export interface ButtonPluginInstance {
 
 export default interface ButtonPlugin {
   readonly type: ButtonTypeId;
+  readonly command: CommandWord | null;
   create(host: HTMLElement): ButtonPluginInstance;
 }

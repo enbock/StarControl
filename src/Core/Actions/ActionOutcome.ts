@@ -1,6 +1,16 @@
-export type GameActionRefusal = 'unknown-action' | 'not-available' | 'blocked' | 'rate-limited' | 'failed';
+export const GAME_ACTION_REFUSALS = [
+  'unknown-action',
+  'not-available',
+  'blocked',
+  'rate-limited',
+  'failed',
+] as const;
 
-export type ActionRefusal = GameActionRefusal | 'unknown-command' | 'offline';
+export type GameActionRefusal = (typeof GAME_ACTION_REFUSALS)[number];
+
+export const ACTION_REFUSALS = [...GAME_ACTION_REFUSALS, 'unknown-command', 'offline'] as const;
+
+export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
 
 export type GameActionOutcome =
   | { readonly status: 'accepted' }

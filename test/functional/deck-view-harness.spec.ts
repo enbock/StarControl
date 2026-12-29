@@ -238,7 +238,7 @@ test('fails fast with named errors for a missing registry, a wrong slot count an
   }, SLOT_COUNT);
 
   expect(errors).toEqual([
-    'DeckSlotView requires button plugins before showState',
+    'DeckSlotView requires deck services before showState',
     `<deck-grid> requires exactly ${SLOT_COUNT} <deck-slot> views, found 0`,
     '<deck-page> requires a <deck-grid> DeckGridView child element',
   ]);

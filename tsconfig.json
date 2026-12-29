@@ -9,6 +9,7 @@
   "include": ["src"],
   "exclude": [
     "src/Application/Deck/View/**",
+    "src/Infrastructure/Deck/BrowserActionTransport/**",
     "src/Infrastructure/Deck/BrowserStateConnection/**",
     "src/CompositionRoot/BrowserMain.ts"
   ]

@@ -8,6 +8,7 @@
   "include": [
     "src/Core/**/*.ts",
     "src/Application/**/*.ts",
+    "src/Infrastructure/Deck/BrowserActionTransport/**/*.ts",
     "src/Infrastructure/Deck/BrowserStateConnection/**/*.ts",
     "src/Infrastructure/Time/**/*.ts",
     "src/CompositionRoot/BrowserMain.ts",

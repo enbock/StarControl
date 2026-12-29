@@ -6,15 +6,15 @@ import ActionMessageCodec from './ActionMessageCodec.js';
 
 const codec = new ActionMessageCodec();
 
-const actionRefusals: readonly ActionRefusal[] = [
-  'unknown-action',
-  'not-available',
-  'blocked',
-  'rate-limited',
-  'failed',
-  'unknown-command',
-  'offline',
-];
+const actionRefusals: Record<ActionRefusal, true> = {
+  'unknown-action': true,
+  'not-available': true,
+  blocked: true,
+  'rate-limited': true,
+  failed: true,
+  'unknown-command': true,
+  offline: true,
+};
 
 const acceptedOutcome: ActionOutcome = { status: 'accepted' };
 
@@ -73,7 +73,7 @@ test('round trips both outcome variants', () => {
 });
 
 test('accepts every refusal reason', () => {
-  for (const reason of actionRefusals) {
+  for (const reason of Object.keys(actionRefusals) as ActionRefusal[]) {
     const outcome: ActionOutcome = { status: 'refused', reason };
     assert.deepEqual(codec.parseOutcome(codec.encodeOutcome(outcome)), outcome, reason);
   }

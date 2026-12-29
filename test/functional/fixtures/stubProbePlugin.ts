@@ -1,5 +1,6 @@
 import type ButtonPlugin from '../../../src/Application/Deck/View/Buttons/ButtonPlugin.js';
 import type { ButtonPluginInstance } from '../../../src/Application/Deck/View/Buttons/ButtonPlugin.js';
+import type CommandWord from '../../../src/Core/Actions/CommandWord.js';
 import type ButtonTypeId from '../../../src/Core/Deck/ButtonTypeId.js';
 import type { OnlineDeckState } from '../../../src/Core/Deck/DeckState.js';
 
@@ -44,10 +45,12 @@ export function createStubCounters(): StubCounters {
 export function createStubPlugin(
   type: ButtonTypeId,
   caption: string,
+  command: CommandWord | null,
   counters: StubCounters,
 ): ButtonPlugin {
   return {
     type,
+    command,
     create(host: HTMLElement): ButtonPluginInstance {
       counters.increment('creates');
       const value = createValueSpan();
@@ -76,6 +79,7 @@ export function createFailingStubPlugin(
 ): ButtonPlugin {
   return {
     type,
+    command: null,
     create(host: HTMLElement): ButtonPluginInstance {
       counters.increment('creates');
       if (failure === 'create') {

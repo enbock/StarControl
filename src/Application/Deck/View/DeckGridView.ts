@@ -1,13 +1,11 @@
 import DeckLayout from '../../../Core/Deck/DeckLayout.js';
 import type DeckState from '../../../Core/Deck/DeckState.js';
-import type ButtonPluginRegistry from './Buttons/ButtonPluginRegistry.js';
 import DeckSlotView, { DECK_SLOT_TAG_NAME, EMPTY_SLOT_STATE, SLOT_STATE_ATTRIBUTE } from './DeckSlotView.js';
+import type DeckViewServices from './DeckViewServices.js';
 
 export const DECK_GRID_TAG_NAME = 'deck-grid';
 
 export default class DeckGridView extends HTMLElement {
-  private registry: ButtonPluginRegistry | undefined;
-
   connectedCallback(): void {
     if (this.childElementCount > 0) {
       return;
@@ -19,10 +17,9 @@ export default class DeckGridView extends HTMLElement {
     this.append(slots);
   }
 
-  useButtonPlugins(registry: ButtonPluginRegistry): void {
-    this.registry = registry;
+  useDeckServices(services: DeckViewServices): void {
     for (const slot of this.slotViews()) {
-      slot.useButtonPlugins(registry);
+      slot.useDeckServices(services);
     }
   }
 

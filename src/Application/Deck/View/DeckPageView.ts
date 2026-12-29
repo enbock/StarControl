@@ -1,21 +1,18 @@
 import type DeckState from '../../../Core/Deck/DeckState.js';
-import type ButtonPluginRegistry from './Buttons/ButtonPluginRegistry.js';
 import DeckGridView, { DECK_GRID_TAG_NAME } from './DeckGridView.js';
+import type DeckViewServices from './DeckViewServices.js';
 import { DECK_SETTINGS_BUTTON_TAG_NAME } from './SettingsButtonView.js';
 
 export const DECK_PAGE_TAG_NAME = 'deck-page';
 
 export default class DeckPageView extends HTMLElement {
-  private registry: ButtonPluginRegistry | undefined;
-
   connectedCallback(): void {
     requireDirectChild(this, DECK_GRID_TAG_NAME);
     requireDirectChild(this, DECK_SETTINGS_BUTTON_TAG_NAME);
   }
 
-  useButtonPlugins(registry: ButtonPluginRegistry): void {
-    this.registry = registry;
-    this.gridView().useButtonPlugins(registry);
+  useDeckServices(services: DeckViewServices): void {
+    this.gridView().useDeckServices(services);
   }
 
   showState(state: DeckState): void {

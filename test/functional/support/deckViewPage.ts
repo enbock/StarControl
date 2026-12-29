@@ -9,6 +9,26 @@ export interface DeckViewProbeCounts {
   readonly clicks: number;
 }
 
+export interface ActionRequestRecord {
+  readonly method: string;
+  readonly contentType: string;
+  readonly body: string;
+}
+
+export interface ActionAnswer {
+  readonly status?: number;
+  readonly body: string;
+}
+
+export type ActionResponder = (request: ActionRequestRecord) => ActionAnswer | Promise<ActionAnswer>;
+
+export interface ActionEndpointMock {
+  readonly requests: readonly ActionRequestRecord[];
+  count(): number;
+}
+
+export const ACTION_ROUTE = '**/action';
+
 export interface DeckViewHarnessSession {
   readonly sentMessages: readonly string[];
   send(state: StateSnapshotMessage): Promise<void>;
@@ -69,6 +89,34 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
     async send(state: StateSnapshotMessage): Promise<void> {
       const socket = await connected.promise;
       socket.send(stateMessageText(state));
+    },
+  };
+}
+
+export async function mockActionEndpoint(
+  page: Page,
+  answer: ActionResponder,
+): Promise<ActionEndpointMock> {
+  const requests: ActionRequestRecord[] = [];
+  await page.route(ACTION_ROUTE, async (route) => {
+    const request = route.request();
+    const record: ActionRequestRecord = {
+      method: request.method(),
+      contentType: request.headers()['content-type'] ?? '',
+      body: request.postData() ?? '',
+    };
+    requests.push(record);
+    const response = await answer(record);
+    await route.fulfill({
+      status: response.status ?? 200,
+      contentType: 'application/json',
+      body: response.body,
+    });
+  });
+  return {
+    requests,
+    count(): number {
+      return requests.length;
     },
   };
 }

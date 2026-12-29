@@ -1,16 +1,7 @@
+import { ACTION_REFUSALS } from '../../../Core/Actions/ActionOutcome.js';
 import type ActionOutcome from '../../../Core/Actions/ActionOutcome.js';
 import type { ActionRefusal } from '../../../Core/Actions/ActionOutcome.js';
 import type CommandWord from '../../../Core/Actions/CommandWord.js';
-
-const actionRefusals: readonly ActionRefusal[] = [
-  'unknown-action',
-  'not-available',
-  'blocked',
-  'rate-limited',
-  'failed',
-  'unknown-command',
-  'offline',
-];
 
 export default class ActionMessageCodec {
   encodeRequest(command: CommandWord): string {
@@ -51,7 +42,7 @@ export default class ActionMessageCodec {
 }
 
 function parseRefusal(value: unknown): ActionRefusal {
-  if (isOneOf(value, actionRefusals)) {
+  if (isOneOf(value, ACTION_REFUSALS)) {
     return value;
   }
   throw new Error('Action outcome field "reason" is not a known refusal reason.');

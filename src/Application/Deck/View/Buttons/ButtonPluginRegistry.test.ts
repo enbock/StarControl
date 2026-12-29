@@ -6,6 +6,7 @@ import type ButtonPlugin from './ButtonPlugin.js';
 function fakePlugin(type: string): ButtonPlugin {
   return {
     type,
+    command: null,
     create() {
       return { update() {}, destroy() {} };
     },
