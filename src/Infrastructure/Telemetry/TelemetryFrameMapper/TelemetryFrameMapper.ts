@@ -5,54 +5,8 @@ import type { GearDeployment, QuantumTravelPhase, QuantumTravelState } from '../
 import { onlineGameState, type OnlineGameState } from '../../../Core/Deck/GameState.js';
 
 export interface RawTelemetryFrame {
-  readonly actor?: RawActorFrame | null;
-  readonly vehicle?: RawVehicleFrame | null;
-}
-
-export interface RawActorFrame {
-  readonly state?: RawActorStateFrame | null;
-}
-
-export interface RawActorStateFrame {
-  readonly operator_mode?: unknown;
-}
-
-export interface RawVehicleFrame {
-  readonly state?: RawVehicleStateFrame | null;
-}
-
-export interface RawVehicleStateFrame {
-  readonly flight?: RawFlightFrame | null;
-  readonly quantum_travel?: RawQuantumTravelFrame | null;
-}
-
-export interface RawFlightFrame {
-  readonly state?: RawFlightStateFrame | null;
-  readonly settings?: RawFlightSettingsFrame | null;
-  readonly instruments?: RawFlightInstrumentsFrame | null;
-}
-
-export interface RawFlightStateFrame {
-  readonly gear?: unknown;
-}
-
-export interface RawFlightSettingsFrame {
-  readonly ifcs_coupled?: RawIfcsCoupledFrame | null;
-}
-
-export interface RawIfcsCoupledFrame {
-  readonly active?: unknown;
-}
-
-export interface RawFlightInstrumentsFrame {
-  readonly hydrogen_fuel?: unknown;
-  readonly quantum_fuel?: unknown;
-}
-
-export interface RawQuantumTravelFrame {
-  readonly state?: unknown;
-  readonly eta_seconds?: unknown;
-  readonly remaining_distance_m?: unknown;
+  readonly actor?: unknown;
+  readonly vehicle?: unknown;
 }
 
 const gearDeployments = new Map<string, GearDeployment>([
@@ -83,41 +37,42 @@ const operatorModes = new Map<string, OperatorMode>([
 ]);
 
 export default function mapTelemetryFrame(frame: RawTelemetryFrame): OnlineGameState {
+  if (!isRecord(frame)) {
+    return onlineGameState(null, null);
+  }
   return onlineGameState(mapActor(frame.actor), mapVehicle(frame.vehicle));
 }
 
 function mapActor(actor: unknown): ActorGameState | null {
-  const actorFrame = readRecord(actor);
-  if (actorFrame === null) {
+  if (!isRecord(actor)) {
     return null;
   }
-  const state = readRecord(actorFrame.state);
+  const state = readRecordField(actor, 'state');
   return { operatorMode: state === null ? null : mapOperatorMode(state.operator_mode) };
 }
 
 function mapVehicle(vehicle: unknown): VehicleGameState | null {
-  const vehicleFrame = readRecord(vehicle);
-  if (vehicleFrame === null) {
+  if (!isRecord(vehicle)) {
     return null;
   }
-  const state = readRecord(vehicleFrame.state);
-  const flight = readRecord(state?.flight);
+  const state = readRecordField(vehicle, 'state');
+  const flight = readRecordField(state, 'flight');
   return {
     gear: mapGear(flight),
     ifcsCoupled: mapIfcsCoupled(flight),
     hydrogenFuel: mapHydrogenFuel(flight),
     quantumFuel: mapQuantumFuel(flight),
-    quantumTravel: mapQuantumTravel(state?.quantum_travel),
+    quantumTravel: mapQuantumTravel(readRecordField(state, 'quantum_travel')),
   };
 }
 
 function mapGear(flight: Record<string, unknown> | null): GearDeployment | null {
-  const flightState = readRecord(flight?.state);
+  const flightState = readRecordField(flight, 'state');
   return flightState === null ? null : mapEnumName(flightState.gear, gearDeployments);
 }
 
 function mapIfcsCoupled(flight: Record<string, unknown> | null): boolean | null {
-  const coupled = readRecord(readRecord(flight?.settings)?.ifcs_coupled);
+  const coupled = readRecordField(readRecordField(flight, 'settings'), 'ifcs_coupled');
   return coupled === null ? null : mapActiveFlag(coupled.active);
 }
 
@@ -129,7 +84,7 @@ function mapActiveFlag(active: unknown): boolean | null {
 }
 
 function mapHydrogenFuel(flight: Record<string, unknown> | null): number | null {
-  const instruments = readRecord(flight?.instruments);
+  const instruments = readRecordField(flight, 'instruments');
   if (instruments === null) {
     return null;
   }
@@ -141,19 +96,18 @@ function mapHydrogenFuel(flight: Record<string, unknown> | null): number | null 
 }
 
 function mapQuantumFuel(flight: Record<string, unknown> | null): number | null {
-  const instruments = readRecord(flight?.instruments);
+  const instruments = readRecordField(flight, 'instruments');
   return instruments === null ? null : mapFiniteNumber(instruments.quantum_fuel);
 }
 
 function mapQuantumTravel(quantumTravel: unknown): QuantumTravelState | null {
-  const travel = readRecord(quantumTravel);
-  if (travel === null) {
+  if (!isRecord(quantumTravel)) {
     return null;
   }
   return {
-    phase: mapEnumName(travel.state, quantumTravelPhases),
-    etaSeconds: mapFiniteNumber(travel.eta_seconds),
-    remainingDistanceM: mapFiniteNumber(travel.remaining_distance_m),
+    phase: mapEnumName(quantumTravel.state, quantumTravelPhases),
+    etaSeconds: mapFiniteNumber(quantumTravel.eta_seconds),
+    remainingDistanceM: mapFiniteNumber(quantumTravel.remaining_distance_m),
   };
 }
 
@@ -172,7 +126,11 @@ function mapEnumName<T extends string>(value: unknown, names: ReadonlyMap<string
   return names.get(value) ?? null;
 }
 
-function readRecord(value: unknown): Record<string, unknown> | null {
+function readRecordField(
+  record: Record<string, unknown> | null,
+  field: string,
+): Record<string, unknown> | null {
+  const value = record === null ? undefined : record[field];
   return isRecord(value) ? value : null;
 }
 

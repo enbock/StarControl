@@ -8,8 +8,8 @@ import type { OperatorMode } from '../../../Core/Deck/ActorGameState.js';
 import type { GearDeployment, QuantumTravelPhase, QuantumTravelState } from '../../../Core/Deck/VehicleGameState.js';
 import type VehicleGameState from '../../../Core/Deck/VehicleGameState.js';
 
-function mapFrame(frame: unknown): OnlineGameState {
-  return mapTelemetryFrame(frame as RawTelemetryFrame);
+function mapFrame(frame: RawTelemetryFrame): OnlineGameState {
+  return mapTelemetryFrame(frame);
 }
 
 function mapActor(actor: unknown): OnlineGameState {
@@ -56,6 +56,12 @@ test('maps an empty frame to an online state without actor or vehicle', () => {
 test('maps non-object actor and vehicle frames to null', () => {
   assert.deepEqual(mapFrame({ actor: 'actor', vehicle: 7 }), onlineGameState(null, null));
   assert.deepEqual(mapFrame({ actor: [], vehicle: [] }), onlineGameState(null, null));
+});
+
+test('maps non-object root frames to an online state without actor or vehicle', () => {
+  for (const frame of [null, undefined, 'frame', 7, []]) {
+    assert.deepEqual(mapTelemetryFrame(frame as RawTelemetryFrame), onlineGameState(null, null), String(frame));
+  }
 });
 
 test('maps a complete frame with actor and vehicle', () => {

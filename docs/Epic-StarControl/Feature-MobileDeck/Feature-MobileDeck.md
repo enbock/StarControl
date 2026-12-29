@@ -411,7 +411,7 @@ Verdict: **feasible with caveats**.
 
 - [x] [Task 9 — Mirrored game state, codec validation and Core import gate](./Tasks/Task-09-GameStateAndCoreGate.md) — depends on: Task 8 — size: M
 - [x] [Task 10 — Game connection config, telemetry port and frame mapper](./Tasks/Task-10-TelemetryPortAndMapper.md) — depends on: Task 9 — size: M
-- [ ] [Task 11 — gRPC telemetry client and vendored protos](./Tasks/Task-11-GrpcTelemetryClient.md) — depends on: Task 10 — size: L
+- [x] [Task 11 — gRPC telemetry client and vendored protos](./Tasks/Task-11-GrpcTelemetryClient.md) — depends on: Task 10 — size: L
 - [ ] [Task 12 — Reconnect timing, demo telemetry source and collector](./Tasks/Task-12-CollectorAndDemoSource.md) — depends on: Task 9, Task 10, Task 11 — size: M
 - [x] [Task 13 — `/state` hardening](./Tasks/Task-13-StateStreamHardening.md) — depends on: Task 9 — size: S
 - [ ] [Task 14 — Browser stream reconnect and mirror rework](./Tasks/Task-14-BrowserReconnect.md) — depends on: Task 9, Task 12 — size: M
