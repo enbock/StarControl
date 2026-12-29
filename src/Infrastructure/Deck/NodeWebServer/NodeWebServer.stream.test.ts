@@ -11,6 +11,7 @@ import StateMessageCodec from '../../../Application/Deck/StateMessageCodec/State
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
 import { createEmptyDeckState, type SlotAssignment } from '../../../Core/Deck/DeckState.js';
 import { offlineGameState } from '../../../Core/Deck/GameState.js';
+import type HttpRequestHandler from '../../../Core/Web/HttpRequestHandler.js';
 import type StateSocket from '../../../Core/Web/StateSocket.js';
 import type StateSocketListener from '../../../Core/Web/StateSocketListener.js';
 import FileWebAssets from '../FileWebAssets/FileWebAssets.js';
@@ -149,12 +150,16 @@ function settleWaiters(waiters: ClosedWaiter[], closedCount: number): void {
   }
 }
 
+const UNUSED_ACTION_ENDPOINT: HttpRequestHandler = {
+  handle: async () => ({ status: 405, headers: { Allow: 'POST' }, body: 'Method not allowed' }),
+};
+
 async function startStreamServer(t: TestContext, options: StreamServerOptions = {}): Promise<StreamServer> {
   const siteDirectory = await mkdtemp(join(tmpdir(), 'starcontrol-stream-'));
   await writeFile(join(siteDirectory, 'index.html'), INDEX_HTML, 'utf8');
   const store = new DeckStateStore();
   const codec = new StateMessageCodec();
-  const requestHandler = new DeckRequestRouter(new FileWebAssets(siteDirectory));
+  const requestHandler = new DeckRequestRouter(new FileWebAssets(siteDirectory), UNUSED_ACTION_ENDPOINT);
   const socketListener = new ClosedSocketCounter(new StateStreamHandler(store, codec));
   const server = new NodeWebServer({
     host: TEST_HOST,

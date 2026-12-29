@@ -4,6 +4,8 @@ import type HttpResponse from '../../../Core/Web/HttpResponse.js';
 import type WebAssets from '../../../Core/Web/WebAssets.js';
 
 const INDEX_ASSET_PATH = 'index.html';
+const ACTION_PATH = '/action';
+const ACTION_METHOD = 'POST';
 const TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
 const ALLOWED_METHOD = 'GET';
 const NOT_FOUND_STATUS = 404;
@@ -12,12 +14,17 @@ const OK_STATUS = 200;
 
 export default class DeckRequestRouter implements HttpRequestHandler {
   private readonly assets: WebAssets;
+  private readonly actionEndpoint: HttpRequestHandler;
 
-  constructor(assets: WebAssets) {
+  constructor(assets: WebAssets, actionEndpoint: HttpRequestHandler) {
     this.assets = assets;
+    this.actionEndpoint = actionEndpoint;
   }
 
   async handle(request: HttpRequest): Promise<HttpResponse> {
+    if (request.path === ACTION_PATH) {
+      return this.handleAction(request);
+    }
     if (request.method !== ALLOWED_METHOD) {
       return textResponse(METHOD_NOT_ALLOWED_STATUS, { Allow: ALLOWED_METHOD }, 'Method not allowed');
     }
@@ -26,6 +33,13 @@ export default class DeckRequestRouter implements HttpRequestHandler {
       return textResponse(NOT_FOUND_STATUS, {}, 'Not found');
     }
     return { status: OK_STATUS, headers: { 'Content-Type': asset.contentType }, body: asset.body };
+  }
+
+  private async handleAction(request: HttpRequest): Promise<HttpResponse> {
+    if (request.method === ACTION_METHOD) {
+      return this.actionEndpoint.handle(request);
+    }
+    return textResponse(METHOD_NOT_ALLOWED_STATUS, { Allow: ACTION_METHOD }, 'Method not allowed');
   }
 }
 

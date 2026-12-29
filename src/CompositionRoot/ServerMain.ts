@@ -1,8 +1,12 @@
 import TelemetryCollector from '../Application/Deck/Collector/TelemetryCollector.js';
 import type { TelemetryStatus } from '../Application/Deck/Collector/TelemetryCollector.js';
+import CommandDispatcher from '../Application/Deck/CommandDispatcher/CommandDispatcher.js';
+import ActionEndpoint from '../Application/Deck/Controller/ActionEndpoint.js';
 import DeckRequestRouter from '../Application/Deck/Controller/DeckRequestRouter.js';
 import StateStreamHandler from '../Application/Deck/Controller/StateStreamHandler.js';
 import StateMessageCodec from '../Application/Deck/StateMessageCodec/StateMessageCodec.js';
+import CommandCatalog from '../Core/Actions/CommandCatalog.js';
+import DECK_COMMANDS from '../Core/Actions/DeckCommands.js';
 import DeckStateStore from '../Core/Deck/DeckStateStore.js';
 import type TelemetryClient from '../Core/Telemetry/TelemetryClient.js';
 import ReconnectBackoff from '../Core/Time/ReconnectBackoff.js';
@@ -25,15 +29,18 @@ async function main(): Promise<void> {
   const store = new DeckStateStore();
   const codec = new StateMessageCodec();
   const socketListener = new StateStreamHandler(store, codec);
-  const requestHandler = new DeckRequestRouter(new FileWebAssets(config.siteDirectory));
+  const scheduler = new SystemScheduler();
+  const telemetryClient = createTelemetryClient(config.telemetry, scheduler);
+  const catalog = new CommandCatalog(DECK_COMMANDS);
+  const commandDispatcher = new CommandDispatcher(catalog, store, telemetryClient);
+  const actionEndpoint = new ActionEndpoint(commandDispatcher);
+  const requestHandler = new DeckRequestRouter(new FileWebAssets(config.siteDirectory), actionEndpoint);
   const server = new NodeWebServer({
     host: config.host,
     port: config.port,
     requestHandler,
     socketListener,
   });
-  const scheduler = new SystemScheduler();
-  const telemetryClient = createTelemetryClient(config.telemetry, scheduler);
   console.log(telemetryStartupLine(config.telemetry));
   const collector = new TelemetryCollector(
     telemetryClient,

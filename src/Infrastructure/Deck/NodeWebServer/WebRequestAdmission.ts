@@ -12,9 +12,9 @@ interface HeaderLookup {
   readonly value: string | undefined;
 }
 
-const ACCEPTED_ORIGIN_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
+const HTTP_PROTOCOL = 'http:';
+const HOST_AUTHORITY_PREFIX = 'http://';
 const HTTP_DEFAULT_PORT = 80;
-const HTTPS_DEFAULT_PORT = 443;
 
 export default function isAdmittedWebRequest(request: WebRequestHeaders): boolean {
   const hostUrl = admittedHostUrl(request);
@@ -33,8 +33,8 @@ function admittedHostUrl(request: WebRequestHeaders): URL | undefined {
   if (host.value === undefined) {
     return undefined;
   }
-  const url = parseUrl(`http://${host.value}`);
-  if (url === undefined || !isAuthorityOnly(url) || !matchesRawHost(host.value, url)) {
+  const url = parseUrl(`${HOST_AUTHORITY_PREFIX}${host.value}`);
+  if (url === undefined || url.protocol !== HTTP_PROTOCOL || !isAuthorityOnly(url) || !matchesRawHost(host.value, url)) {
     return undefined;
   }
   return isLocalHostname(url.hostname) ? url : undefined;
@@ -92,17 +92,14 @@ function stripIpv6Brackets(hostname: string): string {
 
 function isAcceptedOrigin(originValue: string, hostUrl: URL): boolean {
   const url = parseUrl(originValue);
-  if (url === undefined || !ACCEPTED_ORIGIN_PROTOCOLS.has(url.protocol)) {
+  if (url === undefined || url.protocol !== hostUrl.protocol) {
     return false;
   }
   return url.origin === originValue && url.hostname === hostUrl.hostname && effectivePort(url) === effectivePort(hostUrl);
 }
 
 function effectivePort(url: URL): number {
-  if (url.port !== '') {
-    return Number(url.port);
-  }
-  return url.protocol === 'https:' ? HTTPS_DEFAULT_PORT : HTTP_DEFAULT_PORT;
+  return url.port === '' ? HTTP_DEFAULT_PORT : Number(url.port);
 }
 
 function parseUrl(text: string): URL | undefined {

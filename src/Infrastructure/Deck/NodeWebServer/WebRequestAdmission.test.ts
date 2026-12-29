@@ -77,6 +77,12 @@ test('accepts an Origin whose host matches the Host header', () => {
   assert.equal(isAdmittedWebRequest(withHostAndOrigin('localhost', 'http://localhost')), true);
 });
 
+test('rejects an https Origin with the same host and port', () => {
+  assert.equal(isAdmittedWebRequest(withHostAndOrigin('127.0.0.1:8420', 'https://127.0.0.1:8420')), false);
+  assert.equal(isAdmittedWebRequest(withHostAndOrigin('localhost:8420', 'https://localhost:8420')), false);
+  assert.equal(isAdmittedWebRequest(withHostAndOrigin('127.0.0.1', 'https://127.0.0.1')), false);
+});
+
 test('rejects an Origin whose host differs from the Host header', () => {
   assert.equal(isAdmittedWebRequest(withHostAndOrigin(LOCAL_HOST, 'http://127.0.0.1:9999')), false);
   assert.equal(isAdmittedWebRequest(withHostAndOrigin(LOCAL_HOST, 'http://evil.example:8420')), false);
