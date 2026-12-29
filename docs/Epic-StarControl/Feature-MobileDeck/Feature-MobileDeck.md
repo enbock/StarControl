@@ -859,7 +859,7 @@ Verdict: **feasible with caveats**.
 
 ### User Story 6 — Gear toggle
 
-- [ ] [Task 29 — Gear state art assets, licence notices and site copy](./Tasks/Task-29-GearIconAssets.md) — depends on: Task 28 — size: S
+- [x] [Task 29 — Gear state art assets, licence notices and site copy](./Tasks/Task-29-GearIconAssets.md) — depends on: Task 28 — size: S
 - [ ] [Task 30 — Gear display rules](./Tasks/Task-30-GearDisplay.md) — depends on: Task 28 — size: S
 - [ ] [Task 31 — Gear toggle plugin, production registry, face styles and harness specs](./Tasks/Task-31-GearTogglePlugin.md) — depends on: Task 29, Task 30, Task 33 — size: M
 - [ ] [Task 32 — Gear real-page test servers](./Tasks/Task-32-GearTestServers.md) — depends on: Task 28 — size: S

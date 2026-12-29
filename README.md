@@ -54,6 +54,14 @@ Telemetry stays on your local network and is never stored.
 
 Open the deck through `http://<pc-ip>:8420/` or `http://localhost:8420/`. A request whose `Host` header is a hostname other than `localhost` is refused; only `localhost` and IP addresses are accepted, which protects the state stream and the action endpoint against DNS rebinding. Do not expose port 8420 beyond the LAN.
 
+## Assets
+
+The landing-gear icons under `src/Application/Deck/View/Icons/` come from `cig-oss/sc-stardeck-plugin` and are used under the CIG Assets permission for non-commercial Star Citizen use. The notice and the provenance of both files are in `src/Application/Deck/View/Icons/LICENSE.md`, which the server ships next to the icons as `/icons/LICENSE.md`.
+
+The settings button's glyph is the Material Design "settings" icon, licensed under the Apache License 2.0 (`LICENSES/Apache-2.0.txt`).
+
+StarControl is an unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
+
 ## Test
 
 Unit tests run on Node:
