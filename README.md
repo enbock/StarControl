@@ -33,6 +33,19 @@ The server listens on port 8420 and logs the deck addresses. Open `http://<pc-ip
 | `STARCONTROL_HOST` | `0.0.0.0` | Address the server binds to. |
 | `STARCONTROL_PORT` | `8420` | Port the server listens on (integer from 1 to 65535). |
 | `STARCONTROL_SITE_DIR` | `dist/site` | Directory holding the built deck site. |
+| `STARCONTROL_DEMO` | unset | `1` selects the demo telemetry source; unset or empty selects the game connection; any other value stops the server at startup. |
+| `STARCONTROL_GAME_HOST` | `127.0.0.1` | Host of the game's telemetry service. |
+| `STARCONTROL_GAME_PORT` | `2942` | Port of the game's telemetry service (integer from 1 to 65535). |
+| `STARCONTROL_GAME_PASSPHRASE` | - | Telemetry passphrase from the game; required unless `STARCONTROL_DEMO=1`; never logged. |
+| `STARCONTROL_TELEMETRY_PROTO_DIR` | `proto` | Directory holding the vendored telemetry proto files, resolved against the working directory. |
+
+## Game telemetry
+
+Enable Game Telemetry and Game Telemetry Actions in the game under `Options > Comms, FOIP, VR & Head Tracking`, and copy the passphrase shown there into `STARCONTROL_GAME_PASSPHRASE`. The passphrase is never logged and never shown in error messages. The game's telemetry service listens on `127.0.0.1:2942` by default; `STARCONTROL_GAME_HOST` and `STARCONTROL_GAME_PORT` change the address. Changing the passphrase in the game requires a restart of the StarControl server with the new passphrase.
+
+With `STARCONTROL_DEMO=1` the server serves a scripted demo without the game.
+
+Telemetry stays on your local network and is never stored.
 
 ## Test
 

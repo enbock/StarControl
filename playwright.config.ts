@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './test/functional',
   fullyParallel: true,
+  workers: 4,
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:8429',
@@ -23,6 +24,7 @@ export default defineConfig({
       STARCONTROL_HOST: '127.0.0.1',
       STARCONTROL_PORT: '8429',
       STARCONTROL_SITE_DIR: 'dist/site',
+      STARCONTROL_DEMO: '1',
     },
     reuseExistingServer: false,
     timeout: 30000,
