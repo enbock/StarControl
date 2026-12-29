@@ -208,10 +208,10 @@ for (const viewport of VIEWPORTS) {
       await harness.send(onlineSnapshotFor(SECOND_SLOT_INDEX, STUB_DISPLAY_TYPE));
       const slot = slotAt(page, SECOND_SLOT_INDEX);
       await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
-      await expect(slot.locator('button')).toContainText(STUB_DISPLAY_CAPTION);
+      await expect(slot.locator('button-face')).toContainText(STUB_DISPLAY_CAPTION);
       const countsBefore = await readProbeCounts(page);
 
-      await slot.locator('button').tap();
+      await slot.locator('button-face').tap();
       await expect.poll(async () => (await readProbeCounts(page)).clicks).toBe(1);
       await page.waitForTimeout(NEGATIVE_SETTLE_MS);
 

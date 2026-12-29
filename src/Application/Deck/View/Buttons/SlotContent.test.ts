@@ -7,6 +7,7 @@ import resolveSlotContent from './SlotContent.js';
 function fakePlugin(type: string): ButtonPlugin {
   return {
     type,
+    caption: 'CAPTION',
     command: null,
     create() {
       return { update() {}, destroy() {} };

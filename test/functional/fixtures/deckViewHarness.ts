@@ -14,7 +14,12 @@ import ReconnectBackoff from '../../../src/Core/Time/ReconnectBackoff.js';
 import BrowserActionTransport from '../../../src/Infrastructure/Deck/BrowserActionTransport/BrowserActionTransport.js';
 import BrowserStateConnection from '../../../src/Infrastructure/Deck/BrowserStateConnection/BrowserStateConnection.js';
 import SystemScheduler from '../../../src/Infrastructure/Time/SystemScheduler/SystemScheduler.js';
-import { createFailingStubPlugin, createStubCounters, createStubPlugin } from './stubProbePlugin.js';
+import {
+  createExposedHostStubPlugin,
+  createFailingStubPlugin,
+  createStubCounters,
+  createStubPlugin,
+} from './stubProbePlugin.js';
 
 const RECONNECT_INITIAL_DELAY_MS = 250;
 const RECONNECT_MAXIMUM_DELAY_MS = 2000;
@@ -27,6 +32,8 @@ const STUB_OTHER_CAPTION = 'OTHER';
 const STUB_OTHER_COMMAND = 'decouple-toggle';
 const STUB_DISPLAY_TYPE = 'stub-display';
 const STUB_DISPLAY_CAPTION = 'DISPLAY';
+const STUB_EXPOSED_HOST_TYPE = 'stub-exposed-host';
+const STUB_EXPOSED_HOST_CAPTION = 'EXPOSED';
 const STUB_FAIL_CREATE_TYPE = 'stub-fail-create';
 const STUB_FAIL_UPDATE_TYPE = 'stub-fail-update';
 const STUB_FAIL_DESTROY_TYPE = 'stub-fail-destroy';
@@ -71,6 +78,14 @@ function createRegistry(): ButtonPluginRegistry {
   registry.register(createStubPlugin(STUB_PROBE_TYPE, STUB_PROBE_CAPTION, STUB_PROBE_COMMAND, counters));
   registry.register(createStubPlugin(STUB_OTHER_TYPE, STUB_OTHER_CAPTION, STUB_OTHER_COMMAND, counters));
   registry.register(createStubPlugin(STUB_DISPLAY_TYPE, STUB_DISPLAY_CAPTION, null, counters));
+  registry.register(
+    createExposedHostStubPlugin(
+      STUB_EXPOSED_HOST_TYPE,
+      STUB_EXPOSED_HOST_CAPTION,
+      STUB_PROBE_COMMAND,
+      counters,
+    ),
+  );
   registry.register(createFailingStubPlugin(STUB_FAIL_CREATE_TYPE, 'create', counters));
   registry.register(createFailingStubPlugin(STUB_FAIL_UPDATE_TYPE, 'first-update', counters));
   registry.register(createFailingStubPlugin(STUB_FAIL_DESTROY_TYPE, 'destroy', counters));

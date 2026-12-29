@@ -7,6 +7,7 @@ import {
   readProbeCounts,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
+import { VIEWPORTS } from './support/deckPage.js';
 import {
   emptySlots,
   offlineStateSnapshot,
@@ -19,6 +20,7 @@ const STUB_PROBE_TYPE = 'stub-probe';
 const STUB_PROBE_COMMAND = 'gear-toggle';
 const STUB_DISPLAY_TYPE = 'stub-display';
 const STUB_DISPLAY_CAPTION = 'DISPLAY';
+const STUB_EXPOSED_HOST_TYPE = 'stub-exposed-host';
 const FIRST_SLOT_INDEX = 0;
 const SECOND_SLOT_INDEX = 1;
 const DATA_STATE_ATTRIBUTE = 'data-state';
@@ -243,20 +245,53 @@ test('ignores a synthetic click dispatched from script', async ({ page }) => {
   expect(endpoint.count()).toBe(1);
 });
 
-test('ignores a trusted click on the plugin host outside its button', async ({ page }) => {
-  const endpoint = await mockActionEndpoint(page, () => ({ body: ACCEPTED_OUTCOME_BODY }));
-  const harness = await openDeckViewHarness(page);
-  await harness.send(onlineSnapshotFor(FIRST_SLOT_INDEX, STUB_PROBE_TYPE));
-  const slot = slotAt(page, FIRST_SLOT_INDEX);
-  await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+for (const viewport of VIEWPORTS) {
+  test.describe(viewport.name, () => {
+    test.use({ viewport: viewport.size });
 
-  await clickHostEdge(page, FIRST_SLOT_INDEX);
-  await page.waitForTimeout(NEGATIVE_SETTLE_MS);
+    test('ignores a trusted click on the plugin host outside its button', async ({ page }) => {
+      const endpoint = await mockActionEndpoint(page, () => ({ body: ACCEPTED_OUTCOME_BODY }));
+      const harness = await openDeckViewHarness(page);
+      await harness.send(onlineSnapshotFor(FIRST_SLOT_INDEX, STUB_EXPOSED_HOST_TYPE));
+      const slot = slotAt(page, FIRST_SLOT_INDEX);
+      await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
 
-  expect(endpoint.count()).toBe(0);
-  expect(await readProbeCounts(page)).toEqual({ creates: 1, updates: 1, destroys: 0, clicks: 0 });
-  await expectNoWarning(slot.locator(ACTION_WARNING_TAG));
-});
+      await clickHostInlineEndEdge(page, FIRST_SLOT_INDEX);
+      await page.waitForTimeout(NEGATIVE_SETTLE_MS);
+
+      expect(endpoint.count()).toBe(0);
+      expect(await readProbeCounts(page)).toEqual({ creates: 1, updates: 1, destroys: 0, clicks: 0 });
+      await expectNoWarning(slot.locator(ACTION_WARNING_TAG));
+    });
+
+    test('sends the command for the exposed-host button and for a click inside a compliant face', async ({
+      page,
+    }) => {
+      const endpoint = await mockActionEndpoint(page, () => ({ body: ACCEPTED_OUTCOME_BODY }));
+      const harness = await openDeckViewHarness(page);
+      const slots = emptySlots();
+      slots[FIRST_SLOT_INDEX] = STUB_EXPOSED_HOST_TYPE;
+      slots[SECOND_SLOT_INDEX] = STUB_PROBE_TYPE;
+      await harness.send(onlineStateSnapshot({ revision: 1, slots }));
+      const exposedSlot = slotAt(page, FIRST_SLOT_INDEX);
+      const compliantSlot = slotAt(page, SECOND_SLOT_INDEX);
+      await expect(exposedSlot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+      await expect(compliantSlot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+
+      await tapAndAwaitResponse(page, FIRST_SLOT_INDEX);
+      expect(endpoint.requests).toEqual([stubCommandRequest()]);
+
+      const response = page.waitForResponse(ACTION_ROUTE);
+      await clickCompliantHostInlineEndEdge(page, SECOND_SLOT_INDEX);
+      await response;
+      await page.waitForTimeout(RESPONSE_SETTLE_MS);
+
+      expect(endpoint.requests).toEqual([stubCommandRequest(), stubCommandRequest()]);
+      expect(await readProbeCounts(page)).toEqual({ creates: 2, updates: 2, destroys: 0, clicks: 2 });
+      await expectNoWarning(page.locator(ACTION_WARNING_TAG));
+    });
+  });
+}
 
 test('sends nothing and shows no warning for a display-only button', async ({ page }) => {
   const endpoint = await mockActionEndpoint(page, () => ({ body: ACCEPTED_OUTCOME_BODY }));
@@ -264,10 +299,10 @@ test('sends nothing and shows no warning for a display-only button', async ({ pa
   await harness.send(onlineSnapshotFor(FIRST_SLOT_INDEX, STUB_DISPLAY_TYPE));
   const slot = slotAt(page, FIRST_SLOT_INDEX);
   await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
-  const button = slot.locator('button');
-  await expect(button).toContainText(STUB_DISPLAY_CAPTION);
+  const face = slot.locator('button-face');
+  await expect(face).toContainText(STUB_DISPLAY_CAPTION);
 
-  await button.click();
+  await face.click();
   await expect.poll(async () => (await readProbeCounts(page)).clicks).toBe(1);
   await page.waitForTimeout(NEGATIVE_SETTLE_MS);
 
@@ -384,16 +419,43 @@ async function tapAndAwaitResponse(page: Page, slotIndex: number): Promise<void>
   await page.waitForTimeout(RESPONSE_SETTLE_MS);
 }
 
-async function clickHostEdge(page: Page, slotIndex: number): Promise<void> {
+async function clickHostInlineEndEdge(page: Page, slotIndex: number): Promise<void> {
+  const host = slotAt(page, slotIndex).locator('deck-button');
+  const point = await inlineEndEdgePoint(page, slotIndex);
+  const hitsHost = await host.evaluate(
+    (element, clickPoint) => document.elementFromPoint(clickPoint.x, clickPoint.y) === element,
+    point,
+  );
+  expect(hitsHost).toBe(true);
+  await page.mouse.click(point.x, point.y);
+}
+
+async function clickCompliantHostInlineEndEdge(page: Page, slotIndex: number): Promise<void> {
+  const button = slotAt(page, slotIndex).locator('deck-button > button');
+  const point = await inlineEndEdgePoint(page, slotIndex);
+  const hitsButton = await button.evaluate(
+    (element, clickPoint) => document.elementFromPoint(clickPoint.x, clickPoint.y) === element,
+    point,
+  );
+  expect(hitsButton).toBe(true);
+  await page.mouse.click(point.x, point.y);
+}
+
+async function inlineEndEdgePoint(page: Page, slotIndex: number): Promise<{ x: number; y: number }> {
   const host = slotAt(page, slotIndex).locator('deck-button');
   const box = await host.boundingBox();
   if (box === null) {
     throw new Error('The stub host has no bounding box.');
   }
-  await page.mouse.click(
-    box.x + box.width - HOST_EDGE_MARGIN_PX,
-    box.y + box.height - HOST_EDGE_MARGIN_PX,
-  );
+  return { x: box.x + box.width - HOST_EDGE_MARGIN_PX, y: box.y + box.height / 2 };
+}
+
+function stubCommandRequest(): { method: string; contentType: string; body: string } {
+  return {
+    method: 'POST',
+    contentType: 'application/json',
+    body: `{"command":"${STUB_PROBE_COMMAND}"}`,
+  };
 }
 
 function onlineSnapshotFor(

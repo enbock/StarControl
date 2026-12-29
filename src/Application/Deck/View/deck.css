@@ -6,6 +6,10 @@
   --slot-empty-opacity: 0.4;
   --slot-offline-opacity: 0.55;
   --offline-color: #dfe7ef;
+  --button-accent: #4db8ff;
+  --button-value-color: #e8eef5;
+  --button-caption-color: #9fb0c2;
+  --button-muted-color: #7d8b99;
   --gear-color: #c7d3e0;
   --focus-color: #4db8ff;
   --action-warning-bg: #ffb020;
@@ -73,15 +77,76 @@ deck-button {
   display: block;
   inline-size: 100%;
   block-size: 100%;
+  border-radius: inherit;
+}
+
+deck-button > button,
+button-face {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: clamp(0.35rem, 1.3vmin, 0.85rem);
+  border: 0;
+  border-radius: inherit;
+  background: var(--slot-bg);
+  box-shadow: inset 0 0 0 2px var(--button-accent);
+  color: var(--button-value-color);
+  font: inherit;
+  appearance: none;
+}
+
+deck-button > button[data-state="unavailable"],
+deck-button > button-face[data-state="unavailable"] {
+  --button-accent: var(--slot-edge);
+  --button-value-color: var(--button-muted-color);
+}
+
+button-face-caption {
+  display: block;
+  color: var(--button-caption-color);
+  font-weight: 700;
+  font-size: clamp(0.65rem, 1.6vmin, 0.95rem);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+button-face-content {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+button-face-value {
+  display: block;
+  font-weight: 700;
+  font-size: clamp(1.1rem, 4vmin, 2rem);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.15;
 }
 
 deck-offline-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  box-sizing: border-box;
   inline-size: 100%;
   block-size: 100%;
+  padding: clamp(0.35rem, 1.3vmin, 0.85rem);
   color: var(--offline-color);
+}
+
+deck-offline-banner > button-face-caption {
+  color: var(--offline-color);
+}
+
+deck-offline-banner > button-face-value {
+  display: block;
+  justify-self: center;
+  align-self: center;
   font-weight: 700;
   font-size: clamp(1.2rem, 4.4vmin, 2rem);
   letter-spacing: 0.08em;

@@ -3,9 +3,10 @@ import test from 'node:test';
 import ButtonPluginRegistry from './ButtonPluginRegistry.js';
 import type ButtonPlugin from './ButtonPlugin.js';
 
-function fakePlugin(type: string): ButtonPlugin {
+function fakePlugin(type: string, caption = 'CAPTION'): ButtonPlugin {
   return {
     type,
+    caption,
     command: null,
     create() {
       return { update() {}, destroy() {} };
@@ -37,4 +38,17 @@ test('registering the same type twice throws naming the type and keeps the first
     (error: unknown) => error instanceof Error && error.message.includes('gear'),
   );
   assert.equal(registry.find('gear'), first);
+});
+
+test('registering an empty or blank caption throws naming the type and keeps the registry empty', () => {
+  const registry = new ButtonPluginRegistry();
+  for (const caption of ['', '   ']) {
+    assert.throws(
+      () => registry.register(fakePlugin('gear', caption)),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.message === 'Button plugin type "gear" needs a non-empty caption.',
+    );
+  }
+  assert.equal(registry.find('gear'), undefined);
 });

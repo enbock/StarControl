@@ -5,6 +5,10 @@ import type DeckState from '../../../Core/Deck/DeckState.js';
 import { isOnlineDeckState, type OnlineDeckState } from '../../../Core/Deck/DeckState.js';
 import type Scheduler from '../../../Core/Time/Scheduler.js';
 import type { CancelScheduled } from '../../../Core/Time/Scheduler.js';
+import {
+  BUTTON_FACE_CAPTION_TAG_NAME,
+  BUTTON_FACE_VALUE_TAG_NAME,
+} from './Buttons/ButtonFace/ButtonFace.js';
 import type ButtonPlugin from './Buttons/ButtonPlugin.js';
 import type { ButtonPluginInstance } from './Buttons/ButtonPlugin.js';
 import resolveSlotContent from './Buttons/SlotContent.js';
@@ -26,6 +30,7 @@ export const ACTION_WARNING_DURATION_MS = 2000;
 const ACTION_WARNING_ROLE = 'status';
 const VISUALLY_HIDDEN_CLASS = 'visually-hidden';
 const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
+const FACE_TEXT_SEPARATOR = ' ';
 
 interface MountedPlugin {
   readonly plugin: ButtonPlugin;
@@ -57,7 +62,7 @@ export default class DeckSlotView extends HTMLElement {
       return;
     }
     if (!isOnlineDeckState(state)) {
-      this.showOfflineBanner();
+      this.showOfflineBanner(content.plugin);
       return;
     }
     this.mountOrUpdate(content.plugin, state);
@@ -120,11 +125,15 @@ export default class DeckSlotView extends HTMLElement {
     if (button === null || !host.contains(button)) {
       return;
     }
-    void this.sendCommand(command, instance);
+    const services = this.requireServices();
+    void this.sendCommand(services, command, instance);
   }
 
-  private async sendCommand(command: CommandWord, instance: ButtonPluginInstance): Promise<void> {
-    const services = this.requireServices();
+  private async sendCommand(
+    services: DeckViewServices,
+    command: CommandWord,
+    instance: ButtonPluginInstance,
+  ): Promise<void> {
     let outcome: ActionOutcome;
     try {
       outcome = await services.actionClient.sendAction(command);
@@ -150,10 +159,14 @@ export default class DeckSlotView extends HTMLElement {
     this.querySelector(`:scope > ${DECK_ACTION_WARNING_TAG_NAME}`)?.remove();
   }
 
-  private showOfflineBanner(): void {
+  private showOfflineBanner(plugin: ButtonPlugin): void {
     this.clearSlot();
     const banner = document.createElement(DECK_OFFLINE_BANNER_TAG_NAME);
-    banner.textContent = OFFLINE_BANNER_TEXT;
+    const caption = document.createElement(BUTTON_FACE_CAPTION_TAG_NAME);
+    caption.textContent = plugin.caption;
+    const word = document.createElement(BUTTON_FACE_VALUE_TAG_NAME);
+    word.textContent = OFFLINE_BANNER_TEXT;
+    banner.append(caption, FACE_TEXT_SEPARATOR, word);
     this.append(banner);
     this.setAttribute(SLOT_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
   }

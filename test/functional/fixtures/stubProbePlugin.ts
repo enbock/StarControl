@@ -1,3 +1,4 @@
+import createButtonFace from '../../../src/Application/Deck/View/Buttons/ButtonFace/ButtonFace.js';
 import type ButtonPlugin from '../../../src/Application/Deck/View/Buttons/ButtonPlugin.js';
 import type { ButtonPluginInstance } from '../../../src/Application/Deck/View/Buttons/ButtonPlugin.js';
 import type CommandWord from '../../../src/Core/Actions/CommandWord.js';
@@ -27,6 +28,7 @@ interface StubProbeElements {
 
 const NO_VALUE_TEXT = '-';
 const STUB_VALUE_ATTRIBUTE = 'data-stub-value';
+const FAILING_CAPTION = 'FAILING';
 
 export function createStubCounters(): StubCounters {
   const elements = findProbeElements();
@@ -48,17 +50,53 @@ export function createStubPlugin(
   command: CommandWord | null,
   counters: StubCounters,
 ): ButtonPlugin {
+  return createFaceStubPlugin(type, caption, command, counters, (host, root) => {
+    host.append(root);
+    return () => {
+      root.remove();
+    };
+  });
+}
+
+export function createExposedHostStubPlugin(
+  type: ButtonTypeId,
+  caption: string,
+  command: CommandWord,
+  counters: StubCounters,
+): ButtonPlugin {
+  return createFaceStubPlugin(type, caption, command, counters, (host, root) => {
+    const wrapper = document.createElement('span');
+    wrapper.style.display = 'inline-block';
+    wrapper.style.inlineSize = 'fit-content';
+    wrapper.style.blockSize = 'fit-content';
+    wrapper.style.justifySelf = 'start';
+    wrapper.style.alignSelf = 'start';
+    wrapper.append(root);
+    host.append(wrapper);
+    return () => {
+      wrapper.remove();
+    };
+  });
+}
+
+function createFaceStubPlugin(
+  type: ButtonTypeId,
+  caption: string,
+  command: CommandWord | null,
+  counters: StubCounters,
+  mountRoot: (host: HTMLElement, root: HTMLElement) => () => void,
+): ButtonPlugin {
   return {
     type,
+    caption,
     command,
     create(host: HTMLElement): ButtonPluginInstance {
       counters.increment('creates');
+      const face = createButtonFace({ caption, interactive: command !== null });
+      const removeRoot = mountRoot(host, face.root);
       const value = createValueSpan();
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.append(caption, ' ', value);
-      button.addEventListener('click', () => counters.increment('clicks'));
-      host.append(button);
+      face.content.append(value);
+      face.root.addEventListener('click', () => counters.increment('clicks'));
       return {
         update(state: OnlineDeckState): void {
           counters.increment('updates');
@@ -66,6 +104,7 @@ export function createStubPlugin(
         },
         destroy(): void {
           counters.increment('destroys');
+          removeRoot();
         },
       };
     },
@@ -79,17 +118,17 @@ export function createFailingStubPlugin(
 ): ButtonPlugin {
   return {
     type,
+    caption: FAILING_CAPTION,
     command: null,
     create(host: HTMLElement): ButtonPluginInstance {
       counters.increment('creates');
       if (failure === 'create') {
         throw new Error(STUB_PLUGIN_FAILURE_MESSAGES.create);
       }
+      const face = createButtonFace({ caption: FAILING_CAPTION, interactive: false });
+      host.append(face.root);
       const value = createValueSpan();
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.append('FAILING', ' ', value);
-      host.append(button);
+      face.content.append(value);
       let updateCount = 0;
       return {
         update(state: OnlineDeckState): void {
@@ -105,6 +144,7 @@ export function createFailingStubPlugin(
           if (failure === 'destroy') {
             throw new Error(STUB_PLUGIN_FAILURE_MESSAGES.destroy);
           }
+          face.root.remove();
         },
       };
     },

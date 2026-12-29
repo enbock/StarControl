@@ -20,7 +20,11 @@ const EMPTY_SLOT_STATE = 'empty';
 const BUTTON_SLOT_STATE = 'button';
 const OFFLINE_SLOT_STATE = 'offline';
 const OFFLINE_BANNER_TAG = 'deck-offline-banner';
-const OFFLINE_BANNER_TEXT = 'OFFLINE';
+const FACE_CAPTION_TAG = 'button-face-caption';
+const FACE_VALUE_TAG = 'button-face-value';
+const STUB_PROBE_CAPTION = 'STUB';
+const OFFLINE_BANNER_WORD = 'OFFLINE';
+const OFFLINE_BANNER_TEXT = `${STUB_PROBE_CAPTION} ${OFFLINE_BANNER_WORD}`;
 const ACTION_WARNING_TAG = 'deck-action-warning';
 const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
 const NEGATIVE_SETTLE_MS = 200;
@@ -31,17 +35,24 @@ const LOW_HYDROGEN_FUEL = 0.5;
 const MIN_BANNER_FONT_PX = 18.66;
 const MIN_BANNER_FONT_WEIGHT = 700;
 const MIN_BANNER_CONTRAST = 3;
+const MIN_CAPTION_CONTRAST = 4.5;
 const MUTATION_QUIET_MS = 700;
 const DECK_MARKER = 'alive';
 const SLOT_STATE_VALUES = [EMPTY_SLOT_STATE, BUTTON_SLOT_STATE, OFFLINE_SLOT_STATE];
 
-interface BannerReport {
+interface BannerTextReport {
+  readonly text: string;
   readonly fontSizePx: number;
   readonly fontWeight: number;
   readonly whiteSpace: string;
   readonly lineCount: number;
   readonly textInsideSlot: boolean;
   readonly color: string;
+}
+
+interface BannerReport {
+  readonly word: BannerTextReport;
+  readonly caption: BannerTextReport;
   readonly slotOpacity: number;
   readonly slotBackground: string;
   readonly pageBackground: string;
@@ -81,10 +92,10 @@ for (const viewport of VIEWPORTS) {
       await harness.send(offlineStateSnapshot({ revision: 2, slots }));
 
       await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
-      await expect(slot.locator(OFFLINE_BANNER_TAG)).toHaveCount(1);
-      await expect(slot.locator(OFFLINE_BANNER_TAG)).toHaveText(OFFLINE_BANNER_TEXT);
+      await expectOfflineBanner(slot);
       await expect(slot.locator('deck-button')).toHaveCount(0);
-      expect(await slot.innerText()).toBe(OFFLINE_BANNER_TEXT);
+      await expect(slot).toContainText(OFFLINE_BANNER_TEXT);
+      await expect(slot).not.toContainText(String(HIGH_HYDROGEN_FUEL));
       const dimmed = await readSlotOpacity(slot);
       expect(dimmed.opacity).toBeLessThan(1);
       expect(dimmed.opacity).toBeCloseTo(dimmed.offlineOpacityVariable, 5);
@@ -112,7 +123,7 @@ for (const viewport of VIEWPORTS) {
       const slot = slotAt(page, FIRST_SLOT_INDEX);
       await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
       await expect(slot.locator(OFFLINE_BANNER_TAG)).toBeVisible();
-      await expect(slot.locator(OFFLINE_BANNER_TAG)).toHaveText(OFFLINE_BANNER_TEXT);
+      await expectOfflineBanner(slot);
       await expect(slot.locator('deck-button')).toHaveCount(0);
       expect(await readProbeCounts(page)).toEqual({ creates: 0, updates: 0, destroys: 0, clicks: 0 });
 
@@ -125,7 +136,7 @@ for (const viewport of VIEWPORTS) {
       expect(await readProbeCounts(page)).toEqual({ creates: 1, updates: 1, destroys: 0, clicks: 0 });
     });
 
-    test('AC 1: the OFFLINE banner is large bold single-line text with a composited contrast of at least 3:1', async ({
+    test('AC 1: the OFFLINE word is large bold single-line text at 3:1 contrast and the caption reaches 4.5:1', async ({
       page,
     }) => {
       const harness = await openDeckViewHarness(page);
@@ -136,22 +147,20 @@ for (const viewport of VIEWPORTS) {
       await expect(slot.locator(OFFLINE_BANNER_TAG)).toBeVisible();
 
       const report = await readBannerReport(slot);
-      expect(report.fontSizePx).toBeGreaterThanOrEqual(MIN_BANNER_FONT_PX);
-      expect(report.fontWeight).toBeGreaterThanOrEqual(MIN_BANNER_FONT_WEIGHT);
-      expect(report.whiteSpace).toBe('nowrap');
-      expect(report.lineCount).toBe(1);
-      expect(report.textInsideSlot).toBe(true);
+      expect(report.word.fontSizePx).toBeGreaterThanOrEqual(MIN_BANNER_FONT_PX);
+      expect(report.word.fontWeight).toBeGreaterThanOrEqual(MIN_BANNER_FONT_WEIGHT);
+      expect(report.word.whiteSpace).toBe('nowrap');
+      expect(report.word.lineCount).toBe(1);
+      expect(report.word.textInsideSlot).toBe(true);
+      expect(compositedContrast(report.word.color, report)).toBeGreaterThanOrEqual(
+        MIN_BANNER_CONTRAST,
+      );
 
-      const pageBackground = parseRgbColor(report.pageBackground);
-      const tileOverPage = compositeOver(
-        withOpacity(parseRgbColor(report.slotBackground), report.slotOpacity),
-        pageBackground,
+      expect(report.caption.text).toBe(STUB_PROBE_CAPTION);
+      expect(report.caption.textInsideSlot).toBe(true);
+      expect(compositedContrast(report.caption.color, report)).toBeGreaterThanOrEqual(
+        MIN_CAPTION_CONTRAST,
       );
-      const textOverTile = compositeOver(
-        withOpacity(parseRgbColor(report.color), report.slotOpacity),
-        tileOverPage,
-      );
-      expect(contrastRatio(textOverTile, tileOverPage)).toBeGreaterThanOrEqual(MIN_BANNER_CONTRAST);
     });
 
     test('AC 2: tapping or clicking an offline slot sends nothing and moves no focus into a slot', async ({
@@ -368,33 +377,65 @@ function readBannerReport(slot: Locator): Promise<BannerReport> {
     if (!(banner instanceof HTMLElement)) {
       throw new Error('The slot has no <deck-offline-banner> element.');
     }
-    const bannerStyle = getComputedStyle(banner);
     const slotStyle = getComputedStyle(slotElement);
     const pageStyle = getComputedStyle(document.body);
-    const range = document.createRange();
-    range.selectNodeContents(banner);
-    const lineCount = range.getClientRects().length;
-    const textRect = range.getBoundingClientRect();
     const slotRect = slotElement.getBoundingClientRect();
-    const tolerance = 0.5;
-    const textInsideSlot =
-      lineCount > 0 &&
-      textRect.left >= slotRect.left - tolerance &&
-      textRect.right <= slotRect.right + tolerance &&
-      textRect.top >= slotRect.top - tolerance &&
-      textRect.bottom <= slotRect.bottom + tolerance;
+    const readText = (selector: string): BannerTextReport => {
+      const element = banner.querySelector(selector);
+      if (!(element instanceof HTMLElement)) {
+        throw new Error(`The offline banner has no ${selector} element.`);
+      }
+      const style = getComputedStyle(element);
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lineCount = range.getClientRects().length;
+      const textRect = range.getBoundingClientRect();
+      const tolerance = 0.5;
+      const textInsideSlot =
+        lineCount > 0 &&
+        textRect.left >= slotRect.left - tolerance &&
+        textRect.right <= slotRect.right + tolerance &&
+        textRect.top >= slotRect.top - tolerance &&
+        textRect.bottom <= slotRect.bottom + tolerance;
+      return {
+        text: element.textContent ?? '',
+        fontSizePx: Number.parseFloat(style.fontSize),
+        fontWeight: Number(style.fontWeight),
+        whiteSpace: style.whiteSpace,
+        lineCount,
+        textInsideSlot,
+        color: style.color,
+      };
+    };
     return {
-      fontSizePx: Number.parseFloat(bannerStyle.fontSize),
-      fontWeight: Number(bannerStyle.fontWeight),
-      whiteSpace: bannerStyle.whiteSpace,
-      lineCount,
-      textInsideSlot,
-      color: bannerStyle.color,
+      word: readText('button-face-value'),
+      caption: readText('button-face-caption'),
       slotOpacity: Number(slotStyle.opacity),
       slotBackground: slotStyle.backgroundColor,
       pageBackground: pageStyle.backgroundColor,
     };
   });
+}
+
+function compositedContrast(color: string, report: BannerReport): number {
+  const pageBackground = parseRgbColor(report.pageBackground);
+  const tileOverPage = compositeOver(
+    withOpacity(parseRgbColor(report.slotBackground), report.slotOpacity),
+    pageBackground,
+  );
+  const textOverTile = compositeOver(
+    withOpacity(parseRgbColor(color), report.slotOpacity),
+    tileOverPage,
+  );
+  return contrastRatio(textOverTile, tileOverPage);
+}
+
+async function expectOfflineBanner(slot: Locator): Promise<void> {
+  const banner = slot.locator(OFFLINE_BANNER_TAG);
+  await expect(banner).toHaveCount(1);
+  await expect(banner).toHaveText(OFFLINE_BANNER_TEXT);
+  await expect(banner.locator(FACE_CAPTION_TAG)).toHaveText(STUB_PROBE_CAPTION);
+  await expect(banner.locator(FACE_VALUE_TAG)).toHaveText(OFFLINE_BANNER_WORD);
 }
 
 async function expectPlaceholderSlot(page: Page, slotIndex: number): Promise<void> {
