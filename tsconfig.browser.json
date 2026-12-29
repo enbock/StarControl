@@ -10,7 +10,8 @@
     "src/Application/**/*.ts",
     "src/Infrastructure/Deck/BrowserStateConnection/**/*.ts",
     "src/Infrastructure/Time/**/*.ts",
-    "src/CompositionRoot/BrowserMain.ts"
+    "src/CompositionRoot/BrowserMain.ts",
+    "test/functional/fixtures/**/*.ts"
   ],
   "exclude": ["src/**/*.test.ts"]
 }
