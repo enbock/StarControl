@@ -1,5 +1,6 @@
-import { expect, test as base } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { openDeck, SLOT_COUNT, test, VIEWPORTS } from './deckPage.js';
 
 interface Box {
   x: number;
@@ -8,49 +9,12 @@ interface Box {
   height: number;
 }
 
-interface Viewport {
-  name: string;
-  size: { width: number; height: number };
-}
-
 const BOX_TOLERANCE_PX = 0.5;
-const SLOT_COUNT = 15;
 const GRID_COLUMN_COUNT = 5;
 const GRID_ROW_COUNT = 3;
 const MIN_SETTINGS_BUTTON_SIZE_PX = 44;
 const SETTINGS_MIN_CENTRE_X_RATIO = 0.75;
 const SETTINGS_MIN_CENTRE_Y_RATIO = 0.85;
-
-const VIEWPORTS: Viewport[] = [
-  { name: 'landscape 2700 x 1224', size: { width: 2700, height: 1224 } },
-  { name: 'phone landscape 1080 x 490', size: { width: 1080, height: 490 } },
-];
-
-const test = base.extend<{ pageErrors: string[] }>({
-  pageErrors: [
-    async ({ page }, use) => {
-      const pageErrors: string[] = [];
-      page.on('console', (message) => {
-        if (message.type() === 'error') {
-          pageErrors.push(`console error: ${message.text()}`);
-        }
-      });
-      page.on('pageerror', (error) => {
-        pageErrors.push(`page error: ${error.message}`);
-      });
-      await use(pageErrors);
-      expect(pageErrors).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
-
-async function openDeck(page: Page): Promise<void> {
-  const response = await page.goto('/');
-  expect(response?.status()).toBe(200);
-  await expect(page.locator('deck-page')).toBeVisible();
-  await expect(page.locator('deck-slot')).toHaveCount(SLOT_COUNT);
-}
 
 async function boundingBoxOf(locator: Locator): Promise<Box> {
   const box = await locator.boundingBox();
