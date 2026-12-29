@@ -179,12 +179,12 @@ async function startStreamServer(t: TestContext, options: StreamServerOptions = 
   };
 }
 
-function wsClientFor(stateUrl: string, origin?: string): WsClient {
-  return origin === undefined ? new WsClient(stateUrl) : new WsClient(stateUrl, { headers: { origin } });
+function wsClientFor(stateUrl: string, headers?: Record<string, string>): WsClient {
+  return headers === undefined ? new WsClient(stateUrl) : new WsClient(stateUrl, { headers });
 }
 
-function upgradeStatusCode(stateUrl: string, origin?: string): Promise<number> {
-  const client = wsClientFor(stateUrl, origin);
+function upgradeStatusCode(stateUrl: string, headers?: Record<string, string>): Promise<number> {
+  const client = wsClientFor(stateUrl, headers);
   return new Promise<number>((resolve, reject) => {
     client.on('error', () => undefined);
     client.once('unexpected-response', (_request, response) => {
@@ -195,13 +195,13 @@ function upgradeStatusCode(stateUrl: string, origin?: string): Promise<number> {
     });
     client.once('open', () => {
       client.terminate();
-      reject(new Error(`Unexpected upgrade acceptance for origin ${String(origin)}.`));
+      reject(new Error(`Unexpected upgrade acceptance for headers ${JSON.stringify(headers)}.`));
     });
   });
 }
 
-async function connectWsClient(stateUrl: string, origin?: string): Promise<{ client: WsClient; firstMessage: Promise<string> }> {
-  const client = wsClientFor(stateUrl, origin);
+async function connectWsClient(stateUrl: string, headers?: Record<string, string>): Promise<{ client: WsClient; firstMessage: Promise<string> }> {
+  const client = wsClientFor(stateUrl, headers);
   const firstMessage = new Promise<string>((resolve) => {
     client.once('message', (data) => resolve(data.toString()));
   });
@@ -331,17 +331,33 @@ test('stop closes connected clients', TEST_TIMEOUT, async (t) => {
 
 test('a matching Origin connects to the state stream and receives the snapshot', TEST_TIMEOUT, async (t) => {
   const { baseUrl, stateUrl, codec } = await startStreamServer(t);
-  const { client, firstMessage } = await connectWsClient(stateUrl, baseUrl);
+  const { client, firstMessage } = await connectWsClient(stateUrl, { origin: baseUrl });
   t.after(() => client.terminate());
 
   assert.deepEqual(codec.decode(await firstMessage), { type: 'state', state: createEmptyDeckState() });
+});
+
+test('a matching localhost Host connects to the state stream and receives the snapshot', TEST_TIMEOUT, async (t) => {
+  const { baseUrl, stateUrl, codec } = await startStreamServer(t);
+  const port = new URL(baseUrl).port;
+  const { client, firstMessage } = await connectWsClient(stateUrl, { host: `localhost:${port}` });
+  t.after(() => client.terminate());
+
+  assert.deepEqual(codec.decode(await firstMessage), { type: 'state', state: createEmptyDeckState() });
+});
+
+test('an upgrade with a foreign Host header is answered with 403', TEST_TIMEOUT, async (t) => {
+  const { baseUrl, stateUrl } = await startStreamServer(t);
+  const port = new URL(baseUrl).port;
+
+  assert.equal(await upgradeStatusCode(stateUrl, { host: `evil.example:${port}` }), FORBIDDEN_STATUS);
 });
 
 test('a mismatched Origin is answered with 403', TEST_TIMEOUT, async (t) => {
   const { stateUrl } = await startStreamServer(t);
 
   for (const origin of ['http://evil.example', 'http://127.0.0.1:9999', 'null']) {
-    assert.equal(await upgradeStatusCode(stateUrl, origin), FORBIDDEN_STATUS, `origin ${origin}`);
+    assert.equal(await upgradeStatusCode(stateUrl, { origin }), FORBIDDEN_STATUS, `origin ${origin}`);
   }
 });
 
@@ -350,7 +366,7 @@ test('an Origin with credentials, a path or a trailing slash is answered with 40
   const port = new URL(baseUrl).port;
 
   for (const origin of [`http://user@${TEST_HOST}:${port}`, `${baseUrl}/x`, `${baseUrl}/`]) {
-    assert.equal(await upgradeStatusCode(stateUrl, origin), FORBIDDEN_STATUS, `origin ${origin}`);
+    assert.equal(await upgradeStatusCode(stateUrl, { origin }), FORBIDDEN_STATUS, `origin ${origin}`);
   }
 });
 

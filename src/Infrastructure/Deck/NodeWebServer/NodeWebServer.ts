@@ -1,5 +1,5 @@
 import http from 'node:http';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
@@ -9,6 +9,7 @@ import type HttpResponse from '../../../Core/Web/HttpResponse.js';
 import type StateSocketListener from '../../../Core/Web/StateSocketListener.js';
 import type WebServer from '../../../Core/Web/WebServer.js';
 import NodeStateSocket from './NodeStateSocket.js';
+import isAdmittedWebRequest from './WebRequestAdmission.js';
 
 export interface NodeWebServerOptions {
   readonly host: string;
@@ -18,13 +19,23 @@ export interface NodeWebServerOptions {
   readonly maxStateClients?: number;
 }
 
+type RequestBodyRead =
+  | { readonly kind: 'complete'; readonly body: string }
+  | { readonly kind: 'too-large' }
+  | { readonly kind: 'aborted' };
+
 const REQUEST_BASE = 'http://localhost';
 const STATE_STREAM_PATH = '/state';
+const TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
+const FORBIDDEN_STATUS = 403;
+const FORBIDDEN_BODY = 'Forbidden';
+const PAYLOAD_TOO_LARGE_STATUS = 413;
+const PAYLOAD_TOO_LARGE_BODY = 'Payload Too Large';
 const INTERNAL_ERROR_STATUS = 500;
 const INTERNAL_ERROR_BODY = 'Internal error';
+const MAX_REQUEST_BODY_BYTES = 1024;
 const STATE_MAX_PAYLOAD_BYTES = 1024;
 const DEFAULT_MAX_STATE_CLIENTS = 8;
-const ACCEPTED_ORIGIN_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
 const FORBIDDEN_RESPONSE = 'HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n';
 const SERVICE_UNAVAILABLE_RESPONSE = 'HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n';
 
@@ -102,7 +113,7 @@ export default class NodeWebServer implements WebServer {
       socket.destroy();
       return;
     }
-    if (!isAcceptedOrigin(request)) {
+    if (!isAdmittedWebRequest(request)) {
       socket.end(FORBIDDEN_RESPONSE);
       return;
     }
@@ -124,20 +135,33 @@ export default class NodeWebServer implements WebServer {
   }
 
   private answer(request: IncomingMessage, response: ServerResponse): void {
-    this.createAnswer(request)
-      .then((answer) => {
-        writeAnswer(response, answer);
-      })
-      .catch(() => {
-        response.destroy();
-      });
+    this.respond(request, response).catch(() => {
+      response.destroy();
+    });
   }
 
-  private async createAnswer(request: IncomingMessage): Promise<HttpResponse> {
+  private async respond(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (!isAdmittedWebRequest(request)) {
+      writeAnswer(response, textAnswer(FORBIDDEN_STATUS, FORBIDDEN_BODY));
+      return;
+    }
+    const requestBody = await readRequestBody(request);
+    if (requestBody.kind === 'too-large') {
+      writeAnswer(response, payloadTooLargeAnswer(), () => request.destroy());
+      return;
+    }
+    if (requestBody.kind === 'aborted') {
+      response.destroy();
+      return;
+    }
+    writeAnswer(response, await this.createAnswer(request, requestBody.body));
+  }
+
+  private async createAnswer(request: IncomingMessage, body: string): Promise<HttpResponse> {
     try {
-      return await this.options.requestHandler.handle(toHttpRequest(request));
+      return await this.options.requestHandler.handle(toHttpRequest(request, body));
     } catch {
-      return internalErrorAnswer();
+      return textAnswer(INTERNAL_ERROR_STATUS, INTERNAL_ERROR_BODY);
     }
   }
 }
@@ -160,49 +184,84 @@ function pathnameOf(url: string | undefined): string | undefined {
   }
 }
 
-function isAcceptedOrigin(request: IncomingMessage): boolean {
-  const origin = request.headers.origin;
-  if (origin === undefined) {
-    return true;
-  }
-  if (typeof origin !== 'string') {
-    return false;
-  }
-  const url = parseUrl(origin);
-  if (url === undefined || !ACCEPTED_ORIGIN_PROTOCOLS.has(url.protocol)) {
-    return false;
-  }
-  return url.origin === origin && url.host === String(request.headers.host).toLowerCase();
-}
-
-function parseUrl(text: string): URL | undefined {
-  try {
-    return new URL(text);
-  } catch {
-    return undefined;
-  }
-}
-
 function isPositiveInteger(value: number): boolean {
   return Number.isInteger(value) && value > 0;
 }
 
-function toHttpRequest(request: IncomingMessage): HttpRequest {
+function readRequestBody(request: IncomingMessage): Promise<RequestBodyRead> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let settled = false;
+    const settle = (result: RequestBodyRead): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      request.off('data', handleData);
+      request.off('end', handleEnd);
+      request.off('error', handleAborted);
+      request.off('close', handleAborted);
+      resolve(result);
+    };
+    const handleData = (chunk: Buffer): void => {
+      totalBytes += chunk.byteLength;
+      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+        settle({ kind: 'too-large' });
+        return;
+      }
+      chunks.push(chunk);
+    };
+    const handleEnd = (): void => {
+      settle({ kind: 'complete', body: Buffer.concat(chunks).toString('utf8') });
+    };
+    const handleAborted = (): void => {
+      settle({ kind: 'aborted' });
+    };
+    request.on('data', handleData);
+    request.on('end', handleEnd);
+    request.on('error', handleAborted);
+    request.on('close', handleAborted);
+  });
+}
+
+function toHttpRequest(request: IncomingMessage, body: string): HttpRequest {
   return {
     method: request.method ?? '',
     path: new URL(request.url ?? '/', REQUEST_BASE).pathname,
+    headers: stringHeaders(request.headers),
+    body,
   };
 }
 
-function internalErrorAnswer(): HttpResponse {
+function stringHeaders(headers: IncomingHttpHeaders): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (typeof value === 'string') {
+      result[name.toLowerCase()] = value;
+    }
+  }
+  return result;
+}
+
+function textAnswer(status: number, body: string): HttpResponse {
   return {
-    status: INTERNAL_ERROR_STATUS,
-    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    body: INTERNAL_ERROR_BODY,
+    status,
+    headers: { 'Content-Type': TEXT_CONTENT_TYPE },
+    body,
   };
 }
 
-function writeAnswer(response: ServerResponse, answer: HttpResponse): void {
+function payloadTooLargeAnswer(): HttpResponse {
+  return {
+    status: PAYLOAD_TOO_LARGE_STATUS,
+    headers: { 'Content-Type': TEXT_CONTENT_TYPE, Connection: 'close' },
+    body: PAYLOAD_TOO_LARGE_BODY,
+  };
+}
+
+function writeAnswer(response: ServerResponse, answer: HttpResponse, afterWrite?: () => void): void {
   response.writeHead(answer.status, { ...answer.headers });
-  response.end(typeof answer.body === 'string' ? Buffer.from(answer.body, 'utf8') : answer.body);
+  const body = typeof answer.body === 'string' ? Buffer.from(answer.body, 'utf8') : answer.body;
+  response.end(body, afterWrite);
 }

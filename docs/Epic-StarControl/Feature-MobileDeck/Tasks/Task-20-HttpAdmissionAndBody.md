@@ -10,7 +10,7 @@ M
 
 ## Progress
 
-- [ ] Not started
+- [x] Done (2026-12-29)
 
 ## Goal
 
@@ -78,3 +78,63 @@ Under Configuration/Game telemetry add a short note: open the deck through `http
 
 - `npm run typecheck` green; `npm test` green.
 - Mutation checks: remove the host check -> hostname/missing-Host tests fail; raise the body cap to the `ws` default or trust `Content-Length` -> the 413 test fails.
+
+## Implementation Notes
+
+Implemented 2026-12-29 as specified; the differences and extra cases are listed below.
+
+- `src/Core/Web/HttpRequest.ts`: adds `headers: Readonly<Record<string, string>>` and `body: string`; stays pure TypeScript (Core import gate and `tsconfig.core.json` green).
+- `src/Infrastructure/Deck/NodeWebServer/WebRequestAdmission.ts` (new): named export `WebRequestHeaders { rawHeaders: readonly string[]; headers: Readonly<Record<string, string | string[] | undefined>> }`, default export `isAdmittedWebRequest(request): boolean`. Header lookup counts occurrences in `rawHeaders` (pairs, name compared lower-case) and reads the value from `headers[name]`: a header is absent only when neither side has it; when present it needs exactly one raw occurrence and a `string` value (fail closed for a duplicate, an array value or a header that exists on one side only). Host: `http://<raw host>` must parse with no credentials, path other than `/`, query or hash; the raw host must equal `url.host`, or `url.hostname + ':80'` when `url.port === ''` (default port); hostname must be `localhost` or pass `net.isIP` after stripping IPv6 brackets. Origin (only when present): a single string, `http:`/`https:`, equal to its own `url.origin`, with the Host's hostname and effective port (missing port 80 for `http:`, 443 for `https:`; the Host URL is parsed as `http:`).
+- `NodeWebServer.ts`: `respond(request, response)` checks admission first (403 `text/plain; charset=utf-8`, body `Forbidden`, before any body read), then reads the body for every method through `readRequestBody` (sums `chunk.byteLength`, independent of `Content-Length`; keeps the chunks and decodes UTF-8 when the cap holds). Over `MAX_REQUEST_BODY_BYTES = 1024` it settles `too-large`, answers 413 (`Content-Type: text/plain; charset=utf-8`, `Connection: close`, body `Payload Too Large`) and destroys the request stream in the response end callback; the handler is not called. Successful reads pass `headers` (string values of `request.headers` under lower-case names; array-valued headers are dropped) and `body` into `HttpRequest`. The `/state` upgrade replaces the Task 13 origin-only guard with `isAdmittedWebRequest(request)`; order and raw `HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n` line stay. Probed: destroying the request before the response is flushed makes the client see a reset instead of the 413; destroying it in `res.end`'s callback delivers 413 + body + closed connection to `fetch`, `node:http` and raw socket clients alike.
+- Extra behaviour not in the task: a client aborting mid-body (`error`/`close` without `end`; probed order `data`, `aborted`, `error ECONNRESET`, `close`) settles `aborted` and destroys the response instead of waiting forever.
+- Tests: `WebRequestAdmission.test.ts` (new, 11 tests) covers every listed case plus raw-header name case-insensitivity, duplicate Host in the same case, array-valued Host/Origin, hash in Host, trailing slash, upper-case host (raw must equal parsed `url.host`), upper-case scheme in Origin, default-port Origin matches (`127.0.0.1:80` with `Origin: http://127.0.0.1`, `localhost` with `http://localhost`), and an Origin that exists only in `rawHeaders`. `NodeWebServer.test.ts` (7 -> 17 tests): method/path/headers/empty body; lower-case headers and UTF-8 body text (`grüße`); a body of exactly 1024 bytes reaches the handler; 1025-byte POST over a raw socket answers 413 with `Connection: close`, `Payload Too Large` and a closed connection, handler not called; a 1200-byte chunked body without `Content-Length` answers 413 (pins the Content-Length independence); oversized GET body answers 413; `Host: evil.example:<port>` -> 403; `localhost:<port>`, `[::1]:<port>` and the default `127.0.0.1:<port>` accepted; missing Host -> 403; mismatching Origin (`http://evil.example`, `http://127.0.0.1:9999`, `null`) -> 403; matching Origin -> 200. `NodeWebServer.stream.test.ts` (12 -> 14 tests): helpers take a headers object; the existing origin tests are unchanged in substance; added an upgrade with `Host: localhost:<port>` (accepted, first snapshot received) and `Host: evil.example:<port>` (403 raw line); the `ws` client sends only the supplied `Host` header (probed). `DeckRequestRouter.test.ts`: literals replaced by a `request(method, path)` helper with `headers: {}`, `body: ''`.
+- Deviation: the missing-Host HTTP test uses a raw `GET / HTTP/1.0\r\n\r\n` over `node:net` instead of `setHost: false`, because Node's HTTP/1.1 parser answers `400 Bad Request` to a request without `Host` before the server handler runs (probed: `setHost: false` -> 400, raw HTTP/1.1 without Host -> 400, HTTP/1.0 without Host reaches the handler and now gets 403 `Forbidden`).
+- `README.md`: the hostname/port note added under `## Game telemetry`.
+
+Verification evidence (2026-12-29, Node v24.15.0, TypeScript 7.1.2, Playwright 1.66.1):
+
+- `npm run typecheck` -> exit 0 (Core import gate + five tsconfigs).
+- `npm test` -> exit 0; 254 tests, 254 pass, 0 fail (Task 19 was implemented in the same working tree; Task 20 adds 23 tests: 11 admission, 10 `NodeWebServer`, 2 stream).
+- `npm run test:functional` -> exit 0; 70 passed, 4 skipped (74 tests, 11.1 s), unchanged from the baseline.
+- Mutation checks (each restored afterwards): (1) host check removed (`const hostUrl = parseUrl('http://localhost')`) -> 7 of 28 `WebRequestAdmission.test.js` + `NodeWebServer.test.js` tests fail (foreign-Host and missing-Host rejections, plus the origin-match acceptances that relied on the real Host); (2) `MAX_REQUEST_BODY_BYTES = 104857600` (the `ws` default) -> 3 of 17 `NodeWebServer.test.js` tests fail (raw 1025-byte POST, chunked 1200-byte POST, GET 1025 bytes: 200 instead of 413, the raw ones after the server's 5 s keep-alive close). The "trust `Content-Length`" variant is covered by the chunked test: a cap that only reads the header would accept the 1200 bytes without a `Content-Length`.
+
+## Review
+
+- Verdict: approved with recommendations
+- Commit: released
+- Scope reviewed: `src/Core/Web/HttpRequest.ts`, `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts`, `NodeWebServer.test.ts`, `NodeWebServer.stream.test.ts`, new `WebRequestAdmission.ts` and `WebRequestAdmission.test.ts`, `src/Application/Deck/Controller/DeckRequestRouter.test.ts`, `README.md` (Task 20 hunks only; uncommitted change set against `HEAD` `db073df`, excluding the Task 19 files `src/Core/Actions/**`, `TelemetryClient`, gRPC/Demo clients).
+- Verification (run 2026-12-29 against the working tree, Node v24.15.0):
+  - `npm run typecheck` -> exit 0 (Core import gate + five tsconfigs).
+  - `npm test` -> exit 0; 254 tests, 254 pass, 0 fail (first invocation hit a transient `ENOTEMPTY` on `build/` from the parallel Task 19 review; retry green).
+  - targeted `node --test` on the three `NodeWebServer`/`WebRequestAdmission` test files -> 42 pass, 0 fail in 375 ms (11 admission, 17 server, 14 stream).
+  - `npm run build` -> exit 0 (server + site).
+  - `npm run test:functional` -> first run 4 failures with `ENOENT` on `test-results/.playwright-artifacts-*` (parallel review colliding on `test-results/`); retry exit 0, 70 passed / 4 skipped in 11.2 s, matching the baseline.
+  - Independent probes of the built `WebRequestAdmission` (default-port forms, IPv6, numeric/hex IPv4 host forms, uppercase host and scheme, port mismatches) and of the live `NodeWebServer` (duplicate `Host` in one request with mixed case -> 403, 403 with an unread 5000-byte declared body -> handler not called, absolute-form Request-URI, HEAD with oversized body -> 413) matched the documented behaviour.
+  - Mutation checks were not re-run by this review (temporarily editing production code is out of scope); the tests were inspected and do assert each rejection (403/413 status, handler not called, `false` per admission reject case), so the stated mutations would fail them.
+
+### Architecture
+- Compliant. `Core/Web/HttpRequest.ts` stays a pure type (no Node/DOM); the admission rule and body reader live in `Infrastructure/Deck/NodeWebServer/` (Node-specific: `rawHeaders`, `IncomingMessage.headers`, `net.isIP`) and depend only on Node built-ins and the Core `HttpRequest` type. `DeckRequestRouter.test.ts` only gained the `headers`/`body` fields. No Core import gate violation, no layer depends inwards, no Task-class added, default export per file (`isAdmittedWebRequest`, `HttpRequest`), no comments in new code, tests colocated and F.I.R.S.T. (pure admission suite, integration suites own server on port 0).
+- Behaviour matches the Story 4 design and the Task instructions: admission checked before any body read for HTTP (403 `text/plain; charset=utf-8`, `Forbidden`) and in `/state` upgrade order path -> admission -> client cap -> `handleUpgrade` with the unchanged raw 403 line; body read for every method by `chunk.byteLength`, independent of `Content-Length`; over `1024` bytes -> 413 `Payload Too Large` + `Connection: close`, request destroyed, handler not called; `HttpRequest.headers` lower-case string values and UTF-8 `body`; README hostname/port note under `## Game telemetry`.
+- Documentation cross-check: Implementation Notes match the code (test counts 11 / 17 / 14, helper shapes, deviation for the HTTP/1.0 missing-Host probe, array-valued headers dropped, destroy in the `end` callback); Feature Task Breakdown shows Task 20 checked; README wording matches the implemented rule.
+
+### Findings
+| # | Severity | Area | Location | Issue | Recommendation |
+|---|----------|------|----------|-------|----------------|
+| 1 | Minor | Security hardening | `src/Infrastructure/Deck/NodeWebServer/WebRequestAdmission.ts:93-106` | `isAcceptedOrigin` compares hostname and effective port only, not the scheme: `Origin: https://127.0.0.1:8420` is admitted for `Host: 127.0.0.1:8420` (probed). This follows the task/design wording and is not exploitable with the plain-HTTP server (no HTTPS listener can share that port), but Task 21's write path will rely on this guard and a genuine same-origin request from this server can only carry `http:`. | Also require the origin scheme to equal the Host scheme (`http:`), or record in the design that `https:` origins on the same host:port are deliberately accepted. |
+| 2 | Nit | Clean code | `src/Infrastructure/Deck/NodeWebServer/WebRequestAdmission.ts:10-13, 43-53` | `HeaderLookup` encodes three states (absent / unusable / value) as `present: boolean` plus `value: string \| undefined`, and `present` is unused by the Host lookup (`admittedHostUrl` only reads `value`). | Optional: model the lookup as a small union or `string \| null \| undefined`. |
+| 3 | Nit | Clean code | `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts:191-226` | `settle` closes over `handleData`/`handleEnd`/`handleAborted`, which are declared below it (works, reads out of order). | Optional: declare the handlers before `settle`. |
+| 4 | Nit | Best practices | `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts:237-245` | `stringHeaders` lower-cases keys that `IncomingHttpHeaders` already guarantees to be lower-case. | Harmless; keep as explicit contract or drop the call. |
+
+### Risks
+- Dropping array-valued headers in `stringHeaders` hides any duplicated header from the endpoint; acceptable for Task 21's single `Content-Type` check, but a future handler that needs repeated headers (or `Set-Cookie`-style pairs) must revisit it. Low likelihood, low impact.
+- The HTTP 403 path answers without consuming the request body; Node discards the remaining body itself, and the default request timeout bounds a slow client, so a slowloris-style hold is possible only up to that timeout. Low risk on the LAN; sending `Connection: close` on a 403 with a body would remove it if it ever matters.
+- The raw-socket 413 tests carry a 10 s test timeout; the server answers within milliseconds (probed), and all three test runs were stable, so no flakiness was observed.
+
+### Recommended actions
+- Nothing blocking; Task 20 is released for commit with Task 19 in the shared tree.
+- Track finding 1 as a follow-up (one-line scheme comparison or a design note) before or with Task 21, which depends on this admission rule.
+- Findings 2-4 are optional clean-up nits.
+
+### Open questions
+- None that block the verdict.
+

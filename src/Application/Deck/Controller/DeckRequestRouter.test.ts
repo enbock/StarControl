@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type HttpRequest from '../../../Core/Web/HttpRequest.js';
 import type WebAssets from '../../../Core/Web/WebAssets.js';
 import type { WebAsset } from '../../../Core/Web/WebAssets.js';
 import DeckRequestRouter from './DeckRequestRouter.js';
@@ -16,6 +17,10 @@ class FakeWebAssets implements WebAssets {
     this.requestedPaths.push(path);
     return this.assets.get(path);
   }
+}
+
+function request(method: string, path: string): HttpRequest {
+  return { method, path, headers: {}, body: '' };
 }
 
 function createAsset(contentType: string, content: string): WebAsset {
@@ -37,7 +42,7 @@ function createRouter(): { router: DeckRequestRouter; assets: FakeWebAssets; ind
 test('serves the index asset for the root path with its content type', async () => {
   const { router, assets, indexAsset } = createRouter();
 
-  const response = await router.handle({ method: 'GET', path: '/' });
+  const response = await router.handle(request('GET', '/'));
 
   assert.equal(response.status, 200);
   assert.equal(response.headers['Content-Type'], 'text/html; charset=utf-8');
@@ -48,7 +53,7 @@ test('serves the index asset for the root path with its content type', async () 
 test('serves a named asset without the leading slash', async () => {
   const { router, assets } = createRouter();
 
-  const response = await router.handle({ method: 'GET', path: '/deck.js' });
+  const response = await router.handle(request('GET', '/deck.js'));
 
   assert.equal(response.status, 200);
   assert.equal(response.headers['Content-Type'], 'text/javascript; charset=utf-8');
@@ -58,7 +63,7 @@ test('serves a named asset without the leading slash', async () => {
 test('answers 404 as plain text for a missing asset', async () => {
   const { router, assets } = createRouter();
 
-  const response = await router.handle({ method: 'GET', path: '/missing.js' });
+  const response = await router.handle(request('GET', '/missing.js'));
 
   assert.equal(response.status, 404);
   assert.equal(response.headers['Content-Type'], 'text/plain; charset=utf-8');
@@ -69,7 +74,7 @@ test('answers 404 as plain text for a missing asset', async () => {
 test('answers 405 with Allow GET for a non-GET method', async () => {
   const { router, assets } = createRouter();
 
-  const response = await router.handle({ method: 'POST', path: '/' });
+  const response = await router.handle(request('POST', '/'));
 
   assert.equal(response.status, 405);
   assert.equal(response.headers['Content-Type'], 'text/plain; charset=utf-8');

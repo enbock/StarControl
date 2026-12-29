@@ -47,6 +47,8 @@ With `STARCONTROL_DEMO=1` the server serves a scripted demo without the game.
 
 Telemetry stays on your local network and is never stored.
 
+Open the deck through `http://<pc-ip>:8420/` or `http://localhost:8420/`. A request whose `Host` header is a hostname other than `localhost` is refused; only `localhost` and IP addresses are accepted, which protects the state stream and the action endpoint against DNS rebinding. Do not expose port 8420 beyond the LAN.
+
 ## Test
 
 Unit tests run on Node:
