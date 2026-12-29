@@ -10,7 +10,7 @@ M
 
 ## Progress
 
-- [ ] Not started
+- [x] Done (2026-12-29)
 
 ## Goal
 
@@ -92,3 +92,65 @@ Unit tests (all through `npm test`):
 - `LocalAddresses.test.ts`: selects only non-internal IPv4 addresses, sorted, no duplicates.
 - `NodeWebServer.test.ts` (integration, port `0`, real `fetch` to `127.0.0.1:<readPort()>`): the request handler receives method and path; status, headers and body arrive; a handler that throws yields 500 `Internal error`; `stop()` ends the server.
 - `npm start` on a machine with a built `dist/site` serves `index.html`; without `dist/site` it answers 404 (expected until Task 5) and the log lists the LAN address.
+
+## Implementation Notes
+
+Implemented as designed; no design changes and no dependencies added (`package.json` only gained the `start` script; `package-lock.json` untouched).
+
+- `src/Core/Web/`: `HttpRequest`, `HttpResponse`, `HttpRequestHandler`, `WebServer` default-export interfaces; `WebAssets` default-export interface plus named `WebAsset`. Pure types, no Node/DOM/`ws` imports; `tsc -p tsconfig.core.json` stays green.
+- `src/Application/Deck/Controller/DeckRequestRouter.ts`: `GET /` reads `index.html`, `GET /<path>` reads `<path>` without the leading slash; missing asset `404` `Not found`; any other method `405` with `Allow: GET` and `Method not allowed`, both `text/plain; charset=utf-8`.
+- `src/Infrastructure/Config/ServerConfig.ts`: default-export `loadServerConfig`, named `ServerConfig`. Defaults `0.0.0.0`, `8420`, `dist/site` resolved against `process.cwd()`; blank values count as unset; the port must match `/^\d+$/` and lie in 1..65535, otherwise it throws.
+- `src/Infrastructure/Network/LocalAddresses/LocalAddresses.ts`: `selectLocalIpv4` (non-internal IPv4, `Set` + `sort`), default-export `listLocalIpv4Addresses` over `os.networkInterfaces()`; `undefined` interface entries are skipped.
+- `src/Infrastructure/Deck/FileWebAssets/FileWebAssets.ts`: decodes with `decodeURIComponent` (malformed → `undefined`), rejects null byte and absolute path, resolves against the resolved root and requires `resolved === root || resolved.startsWith(root + path.sep)`, reads only regular files (`stat` + `isFile`), maps only the listed file errors (`ENOENT`, `EISDIR`, `ENOTDIR`, `ENAMETOOLONG`, `ELOOP`) to `undefined` and rethrows any other error; content types via a `Map` on the lower-cased extension, fallback `application/octet-stream`.
+- `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts`: options `NodeWebServerOptions { host, port, requestHandler }`; `path` from `new URL(request.url ?? '/', 'http://localhost').pathname`; handler or URL failure answers `500` `text/plain; charset=utf-8` `Internal error`; listen errors reject `start()` and reset the server; `readPort()` throws when not listening; `stop()` closes, calls `closeAllConnections()` and resolves, safe twice and before start. `socketListener` and the `/state` upgrade stay for Task 4.
+- `src/CompositionRoot/ServerMain.ts`: default-export `main`, runs on load; wires config → `FileWebAssets` → `DeckRequestRouter` → `NodeWebServer`, logs `http://localhost:<port>/` and one line per `listLocalIpv4Addresses()` entry, `SIGINT`/`SIGTERM` stop the server, a config or start failure prints the error message and sets exit code 1.
+- `README.md` created; `package.json` gained `"start": "node build/CompositionRoot/ServerMain.js"`.
+
+Verification evidence:
+
+- `npm run typecheck` → exit 0 (all three configs).
+- `npm test` → 44 tests, 44 pass, 0 fail (20 new Task 3 tests: router 4, config 4, file assets 4, local addresses 2, node web server 6; Task 1 and Task 2 tests also present in the shared tree).
+- Spawned `node build/CompositionRoot/ServerMain.js` with `STARCONTROL_HOST=127.0.0.1`, `STARCONTROL_PORT=8431`, `STARCONTROL_SITE_DIR=<temp site with index.html>`: `GET /` → `200`, `text/html; charset=utf-8`, body `<!doctype html>…`; log printed `StarControl deck: http://localhost:8431/` and `StarControl deck: http://192.168.15.230:8431/`.
+- Same command with `STARCONTROL_SITE_DIR=does-not-exist`: `GET /` → `404`, `text/plain; charset=utf-8`, body `Not found`; log still listed localhost and the LAN address.
+- `STARCONTROL_PORT=abc` → exit code 1, stderr `STARCONTROL_PORT must be an integer from 1 to 65535, got "abc"`.
+- Second server on an occupied port `8433` → exit code 1, stderr `listen EADDRINUSE: address already in use 127.0.0.1:8433`.
+- Note: `SIGINT`/`SIGTERM` delivery via Ctrl+C cannot be exercised from the automated spawn on Windows (process kill terminates the process); the registered handlers call `server.stop()` only.
+
+## Review
+
+- Verdict: approved with recommendations
+- Commit: released
+- Scope reviewed: working tree against `HEAD` (`9219670`), Task 3 deliverables only: `src/Core/Web/HttpRequest.ts`, `HttpResponse.ts`, `HttpRequestHandler.ts`, `WebAssets.ts`, `WebServer.ts`; `src/Application/Deck/Controller/DeckRequestRouter.ts` + `.test.ts`; `src/Infrastructure/Config/ServerConfig.ts` + `.test.ts`; `src/Infrastructure/Network/LocalAddresses/LocalAddresses.ts` + `.test.ts`; `src/Infrastructure/Deck/FileWebAssets/FileWebAssets.ts` + `.test.ts`; `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts` + `.test.ts`; `src/CompositionRoot/ServerMain.ts`; `README.md`; `package.json` (`start` script). Task 2 files (`src/Core/Deck/**`, `src/Application/Deck/StateMessageCodec/**`) were not reviewed; nothing in Task 3 imports or touches them and their tests stay green.
+- Verification:
+  - `npm run typecheck` → exit 0 (server, core purity gate, browser config).
+  - `npm test` → exit 0, 44 tests, 44 pass, 0 fail (20 Task 3 tests: router 4, config 4, file assets 4, local addresses 2, node web server 6; Task 1 and Task 2 tests unchanged and green).
+  - `npm audit` → 0 vulnerabilities; `package.json` gained only the `start` script, `package-lock.json` untouched, no new dependency.
+  - `node build/CompositionRoot/ServerMain.js` with `STARCONTROL_HOST=127.0.0.1`, `STARCONTROL_PORT=8455`, temp site dir: log lines `StarControl deck: http://localhost:8455/` and `StarControl deck: http://192.168.15.230:8455/`; `GET /` → 200 `text/html; charset=utf-8` with the file body; `GET /deck.js` → 200 `text/javascript; charset=utf-8`; `GET /missing.js` → 404 `text/plain; charset=utf-8` `Not found`; `POST /` → 405 `Allow: GET` `Method not allowed`; `HEAD /` → 405; `GET /..%2f..%2fWindows%2fwin.ini` → 404.
+  - Same start with `STARCONTROL_SITE_DIR=does-not-exist`: `GET /` → 404 `Not found`, log still lists localhost and the LAN address.
+  - `STARCONTROL_PORT=abc` → exit code 1, stderr `STARCONTROL_PORT must be an integer from 1 to 65535, got "abc"`; second instance on the occupied port → exit code 1, stderr `listen EADDRINUSE: address already in use 127.0.0.1:8456`.
+  - `SIGINT` path exercised with a throw-away script importing `ServerMain` and calling `process.emit('SIGINT')`: subsequent `fetch` fails with `ECONNREFUSED` and the process exits with code 0 (real Ctrl+C delivery on Windows remains unverifiable, as the developer noted).
+  - Grep over `src/**/*.ts` for comments (`//`, `/*`): none found.
+
+### Architecture
+- Compliant. Core/Web holds ports only (`HttpRequest`, `HttpResponse`, `HttpRequestHandler`, `WebAssets`/`WebAsset`, `WebServer`); no `node:*`, DOM or `ws` imports and `tsc -p tsconfig.core.json` stays green. Dependency direction is correct: `DeckRequestRouter` (Application) imports only Core; `ServerConfig`, `LocalAddresses`, `FileWebAssets`, `NodeWebServer` (Infrastructure) import only Core and Node built-ins; concrete classes are wired only in `src/CompositionRoot/ServerMain.ts` through the Core ports (`HttpRequestHandler`, `WebAssets`, `WebServer`). File placement and DDD names match the Task document and the Feature `## Technical Design`. Each file default-exports its main element; no Task-class was extracted, so no Task ownership issue. Tests are colocated and use fake ports (`FakeWebAssets`) or real port `0` servers with `t.after` cleanup; no comments; no magic numbers (named constants in `DeckRequestRouter`, `FileWebAssets`, `NodeWebServer`, `ServerConfig`).
+
+### Findings
+| # | Severity | Area | Location | Issue | Recommendation |
+|---|----------|------|----------|-------|----------------|
+| 1 | Minor | Documentation | `README.md:18` vs `package.json:9-14` | The README's Build section instructs `npm run build`, but the script does not exist yet (it arrives with Task 5). Anyone following the README today gets `Missing script: "build"`. The README content itself is what Task 3 prescribes, so this is a transient state mismatch, not a deviation. | Track as a Task 5 follow-up: Task 5 adds `build`; confirm the README builds after it lands, or state in the README that the site build ships with Task 5. |
+| 2 | Nit | Correctness / UX of the startup log | `src/CompositionRoot/ServerMain.ts:15-17` | The log lists every non-internal IPv4 address unconditionally. Observed with `STARCONTROL_HOST=127.0.0.1`: an unreachable `http://192.168.15.230:<port>/` line is printed. This matches the Task 3 instruction literally, so it is not counted against the implementation. | Optional future task: when `STARCONTROL_HOST` is a specific address instead of `0.0.0.0`/`::`, log only the matching address (or a note). |
+| 3 | Nit | Test coverage | `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.test.ts` | `start()` rejecting on a listen error is verified only manually (developer evidence), not by a test. | Add a test that starts two servers on the same port and asserts the second `start()` rejects. |
+| 4 | Nit | Error handling | `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts:73-81` | `.catch(() => { response.destroy(); })` swallows any write error silently (practically unreachable, since `createAnswer` already maps failures to a 500). | Optional: keep `response.destroy()` and leave a hook for a diagnostic, or narrow the catch to the write step. |
+| 5 | Nit | Security hardening | `src/Infrastructure/Deck/FileWebAssets/FileWebAssets.ts:59-63` | Symlinks inside the site directory are followed (`stat`, not `lstat`/`realpath`). The site directory is generated by the build and the traversal guard already blocks path-based escapes. | Optional: resolve with `realpath` before the root check if the threat model ever changes. |
+| 6 | Nit | Implementation notes wording | `Task-03-HttpServing.md` Implementation Notes, ServerConfig bullet | "blank values count as unset" is true for `STARCONTROL_HOST` and `STARCONTROL_SITE_DIR`, but `STARCONTROL_PORT=''` throws (as the test asserts and the port rule requires). | Clarify the wording when touching the notes next. |
+| 7 | Nit | File placement convention | `src/Infrastructure/Config/ServerConfig.ts` | `ServerConfig` is a file under `Config/`, while the other Infrastructure classes use a per-class directory (`Deck/FileWebAssets/FileWebAssets.ts`). The Task document prescribes this exact path. | Design-level nit only; no change required for Task 3. |
+
+### Risks
+- `SIGINT`/`SIGTERM` delivery cannot be exercised end-to-end on Windows from an automated spawn — low likelihood, low impact; the handler path was verified in-process (server stops, process exits 0), and the Task 5 Playwright `webServer` uses process termination anyway.
+- No cache headers and one `readFile` per request — negligible on a LAN for a static page of a few files; acceptable until measured.
+
+### Recommended actions
+- None needed before commit. Tracked follow-ups for later tasks: README/build consistency when Task 5 lands (finding 1), and optionally the nits 2–5 in the Tasks that own them.
+
+### Open questions
+- None blocking.

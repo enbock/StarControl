@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.core.json && tsc -p tsconfig.browser.json",
+    "start": "node build/CompositionRoot/ServerMain.js",
     "build:server": "node -e \"require('node:fs').rmSync('build',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "test": "npm run build:server && node --test \"build/**/*.test.js\""
   },
