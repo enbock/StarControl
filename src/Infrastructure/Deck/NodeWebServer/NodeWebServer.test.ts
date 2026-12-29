@@ -107,6 +107,19 @@ test('throws when the port is read before the server listens', () => {
   assert.throws(() => server.readPort(), Error);
 });
 
+test('throws when maxStateClients is not a positive integer', () => {
+  const requestHandler = answering(async () => ({ status: 200, headers: {}, body: '' }));
+  const socketListener = new IgnoringSocketListener();
+
+  for (const maxStateClients of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(
+      () => new NodeWebServer({ host: TEST_HOST, port: 0, requestHandler, socketListener, maxStateClients }),
+      Error,
+      `maxStateClients ${maxStateClients}`,
+    );
+  }
+});
+
 test('stop ends the server and is safe to call twice', async (t) => {
   const { server, baseUrl } = await startServer(t, answering(async () => ({ status: 200, headers: {}, body: 'ok' })));
 

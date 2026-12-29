@@ -11,9 +11,22 @@ const slotCount = 15;
 
 class RecordingSocket implements StateSocket {
   readonly sentTexts: string[] = [];
+  closeCount = 0;
+  failSends = false;
+  failClose = false;
 
   send(text: string): void {
+    if (this.failSends) {
+      throw new Error('send failed');
+    }
     this.sentTexts.push(text);
+  }
+
+  close(): void {
+    this.closeCount += 1;
+    if (this.failClose) {
+      throw new Error('close failed');
+    }
   }
 }
 
@@ -105,6 +118,39 @@ test('a closed socket receives no further change while the other socket still do
   assert.deepEqual(decodedState(codec, staying), {
     revision: 1,
     slots: slotsWithFirst('gear'),
+    game: offlineGameState(),
+  });
+});
+
+test('a socket whose send throws is closed and skipped while the other sockets receive the snapshot', () => {
+  const { store, codec, handler } = createStream();
+  const failing = new RecordingSocket();
+  const staying = new RecordingSocket();
+  handler.opened(failing);
+  handler.opened(staying);
+  failing.failSends = true;
+  failing.failClose = true;
+
+  store.changeSlots(slotsWithFirst('gear'));
+
+  assert.equal(staying.sentTexts.length, 2);
+  assert.deepEqual(decodedState(codec, staying), {
+    revision: 1,
+    slots: slotsWithFirst('gear'),
+    game: offlineGameState(),
+  });
+  assert.equal(failing.sentTexts.length, 1);
+  assert.equal(failing.closeCount, 1);
+
+  handler.closed(failing);
+  store.changeSlots(slotsWithFirst('decouple'));
+
+  assert.equal(failing.sentTexts.length, 1);
+  assert.equal(failing.closeCount, 1);
+  assert.equal(staying.sentTexts.length, 3);
+  assert.deepEqual(decodedState(codec, staying), {
+    revision: 2,
+    slots: slotsWithFirst('decouple'),
     game: offlineGameState(),
   });
 });

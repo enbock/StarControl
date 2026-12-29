@@ -15,27 +15,38 @@ export interface NodeWebServerOptions {
   readonly port: number;
   readonly requestHandler: HttpRequestHandler;
   readonly socketListener: StateSocketListener;
+  readonly maxStateClients?: number;
 }
 
 const REQUEST_BASE = 'http://localhost';
 const STATE_STREAM_PATH = '/state';
 const INTERNAL_ERROR_STATUS = 500;
 const INTERNAL_ERROR_BODY = 'Internal error';
+const STATE_MAX_PAYLOAD_BYTES = 1024;
+const DEFAULT_MAX_STATE_CLIENTS = 8;
+const ACCEPTED_ORIGIN_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
+const FORBIDDEN_RESPONSE = 'HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n';
+const SERVICE_UNAVAILABLE_RESPONSE = 'HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n';
 
 export default class NodeWebServer implements WebServer {
   private readonly options: NodeWebServerOptions;
+  private readonly maxStateClients: number;
   private server: http.Server | undefined;
   private webSocketServer: WebSocketServer | undefined;
 
   constructor(options: NodeWebServerOptions) {
     this.options = options;
+    this.maxStateClients = options.maxStateClients ?? DEFAULT_MAX_STATE_CLIENTS;
+    if (!isPositiveInteger(this.maxStateClients)) {
+      throw new Error('maxStateClients must be a positive integer');
+    }
   }
 
   start(): Promise<void> {
     const server = http.createServer((request, response) => {
       this.answer(request, response);
     });
-    const webSocketServer = new WebSocketServer({ noServer: true });
+    const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: STATE_MAX_PAYLOAD_BYTES });
     server.on('upgrade', (request, socket, head) => {
       this.upgrade(webSocketServer, request, socket, head);
     });
@@ -91,6 +102,14 @@ export default class NodeWebServer implements WebServer {
       socket.destroy();
       return;
     }
+    if (!isAcceptedOrigin(request)) {
+      socket.end(FORBIDDEN_RESPONSE);
+      return;
+    }
+    if (webSocketServer.clients.size >= this.maxStateClients) {
+      socket.end(SERVICE_UNAVAILABLE_RESPONSE);
+      return;
+    }
     webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
       this.attachWebSocket(webSocket);
     });
@@ -139,6 +158,33 @@ function pathnameOf(url: string | undefined): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function isAcceptedOrigin(request: IncomingMessage): boolean {
+  const origin = request.headers.origin;
+  if (origin === undefined) {
+    return true;
+  }
+  if (typeof origin !== 'string') {
+    return false;
+  }
+  const url = parseUrl(origin);
+  if (url === undefined || !ACCEPTED_ORIGIN_PROTOCOLS.has(url.protocol)) {
+    return false;
+  }
+  return url.origin === origin && url.host === String(request.headers.host).toLowerCase();
+}
+
+function parseUrl(text: string): URL | undefined {
+  try {
+    return new URL(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function isPositiveInteger(value: number): boolean {
+  return Number.isInteger(value) && value > 0;
 }
 
 function toHttpRequest(request: IncomingMessage): HttpRequest {

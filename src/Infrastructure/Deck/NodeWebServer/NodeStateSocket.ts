@@ -15,6 +15,10 @@ export default class NodeStateSocket implements StateSocket {
       this.webSocket.send(text);
     }
   }
+
+  close(): void {
+    this.webSocket.terminate();
+  }
 }
 
 function ignoreSocketError(): void {}

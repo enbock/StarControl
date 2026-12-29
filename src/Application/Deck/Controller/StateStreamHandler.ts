@@ -17,7 +17,7 @@ export default class StateStreamHandler implements StateSocketListener {
 
   opened(socket: StateSocket): void {
     this.sockets.add(socket);
-    socket.send(this.codec.encode(this.store.readState()));
+    this.sendSnapshot(socket, this.codec.encode(this.store.readState()));
   }
 
   closed(socket: StateSocket): void {
@@ -26,8 +26,25 @@ export default class StateStreamHandler implements StateSocketListener {
 
   private broadcast(state: DeckState): void {
     const text = this.codec.encode(state);
-    for (const socket of this.sockets) {
+    for (const socket of [...this.sockets]) {
+      this.sendSnapshot(socket, text);
+    }
+  }
+
+  private sendSnapshot(socket: StateSocket, text: string): void {
+    try {
       socket.send(text);
+    } catch {
+      this.dropSocket(socket);
+    }
+  }
+
+  private dropSocket(socket: StateSocket): void {
+    this.sockets.delete(socket);
+    try {
+      socket.close();
+    } catch {
+      return;
     }
   }
 }

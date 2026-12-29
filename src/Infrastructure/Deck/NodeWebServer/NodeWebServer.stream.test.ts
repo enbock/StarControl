@@ -4,12 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import type { TestContext } from 'node:test';
+import { WebSocket as WsClient } from 'ws';
 import DeckRequestRouter from '../../../Application/Deck/Controller/DeckRequestRouter.js';
 import StateStreamHandler from '../../../Application/Deck/Controller/StateStreamHandler.js';
 import StateMessageCodec from '../../../Application/Deck/StateMessageCodec/StateMessageCodec.js';
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
 import { createEmptyDeckState, type SlotAssignment } from '../../../Core/Deck/DeckState.js';
 import { offlineGameState } from '../../../Core/Deck/GameState.js';
+import type StateSocket from '../../../Core/Web/StateSocket.js';
+import type StateSocketListener from '../../../Core/Web/StateSocketListener.js';
 import FileWebAssets from '../FileWebAssets/FileWebAssets.js';
 import NodeWebServer from './NodeWebServer.js';
 
@@ -17,6 +20,13 @@ const TEST_HOST = '127.0.0.1';
 const TEST_TIMEOUT = { timeout: 10_000 };
 const INDEX_HTML = '<!doctype html>';
 const SLOT_COUNT = 15;
+const STATE_MAX_PAYLOAD_BYTES = 1024;
+const FORBIDDEN_STATUS = 403;
+const SERVICE_UNAVAILABLE_STATUS = 503;
+
+interface StreamServerOptions {
+  readonly maxStateClients?: number;
+}
 
 interface StreamServer {
   readonly server: NodeWebServer;
@@ -24,6 +34,7 @@ interface StreamServer {
   readonly codec: StateMessageCodec;
   readonly baseUrl: string;
   readonly stateUrl: string;
+  waitForClosedSockets(count: number): Promise<void>;
 }
 
 interface MessageWaiter {
@@ -95,14 +106,63 @@ class StreamClient {
   }
 }
 
-async function startStreamServer(t: TestContext): Promise<StreamServer> {
+interface ClosedWaiter {
+  readonly count: number;
+  readonly resolve: () => void;
+}
+
+class ClosedSocketCounter implements StateSocketListener {
+  private readonly handler: StateSocketListener;
+  private closedCount = 0;
+  private readonly waiters: ClosedWaiter[] = [];
+
+  constructor(handler: StateSocketListener) {
+    this.handler = handler;
+  }
+
+  opened(socket: StateSocket): void {
+    this.handler.opened(socket);
+  }
+
+  closed(socket: StateSocket): void {
+    this.handler.closed(socket);
+    this.closedCount += 1;
+    settleWaiters(this.waiters, this.closedCount);
+  }
+
+  waitForClosed(count: number): Promise<void> {
+    if (this.closedCount >= count) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.waiters.push({ count, resolve });
+    });
+  }
+}
+
+function settleWaiters(waiters: ClosedWaiter[], closedCount: number): void {
+  for (const waiter of [...waiters]) {
+    if (closedCount >= waiter.count) {
+      waiters.splice(waiters.indexOf(waiter), 1);
+      waiter.resolve();
+    }
+  }
+}
+
+async function startStreamServer(t: TestContext, options: StreamServerOptions = {}): Promise<StreamServer> {
   const siteDirectory = await mkdtemp(join(tmpdir(), 'starcontrol-stream-'));
   await writeFile(join(siteDirectory, 'index.html'), INDEX_HTML, 'utf8');
   const store = new DeckStateStore();
   const codec = new StateMessageCodec();
   const requestHandler = new DeckRequestRouter(new FileWebAssets(siteDirectory));
-  const socketListener = new StateStreamHandler(store, codec);
-  const server = new NodeWebServer({ host: TEST_HOST, port: 0, requestHandler, socketListener });
+  const socketListener = new ClosedSocketCounter(new StateStreamHandler(store, codec));
+  const server = new NodeWebServer({
+    host: TEST_HOST,
+    port: 0,
+    requestHandler,
+    socketListener,
+    maxStateClients: options.maxStateClients,
+  });
   await server.start();
   t.after(async () => {
     await server.stop();
@@ -115,7 +175,41 @@ async function startStreamServer(t: TestContext): Promise<StreamServer> {
     codec,
     baseUrl: `http://${TEST_HOST}:${port}`,
     stateUrl: `ws://${TEST_HOST}:${port}/state`,
+    waitForClosedSockets: (count) => socketListener.waitForClosed(count),
   };
+}
+
+function wsClientFor(stateUrl: string, origin?: string): WsClient {
+  return origin === undefined ? new WsClient(stateUrl) : new WsClient(stateUrl, { headers: { origin } });
+}
+
+function upgradeStatusCode(stateUrl: string, origin?: string): Promise<number> {
+  const client = wsClientFor(stateUrl, origin);
+  return new Promise<number>((resolve, reject) => {
+    client.on('error', () => undefined);
+    client.once('unexpected-response', (_request, response) => {
+      response.resume();
+      const statusCode = response.statusCode ?? 0;
+      client.terminate();
+      resolve(statusCode);
+    });
+    client.once('open', () => {
+      client.terminate();
+      reject(new Error(`Unexpected upgrade acceptance for origin ${String(origin)}.`));
+    });
+  });
+}
+
+async function connectWsClient(stateUrl: string, origin?: string): Promise<{ client: WsClient; firstMessage: Promise<string> }> {
+  const client = wsClientFor(stateUrl, origin);
+  const firstMessage = new Promise<string>((resolve) => {
+    client.once('message', (data) => resolve(data.toString()));
+  });
+  await new Promise<void>((resolve, reject) => {
+    client.once('open', () => resolve());
+    client.once('error', reject);
+  });
+  return { client, firstMessage };
 }
 
 function slotsWithFirst(buttonTypeId: string): SlotAssignment[] {
@@ -233,4 +327,75 @@ test('stop closes connected clients', TEST_TIMEOUT, async (t) => {
   await client.waitForClose();
 
   assert.equal(client.receivedCount, 1);
+});
+
+test('a matching Origin connects to the state stream and receives the snapshot', TEST_TIMEOUT, async (t) => {
+  const { baseUrl, stateUrl, codec } = await startStreamServer(t);
+  const { client, firstMessage } = await connectWsClient(stateUrl, baseUrl);
+  t.after(() => client.terminate());
+
+  assert.deepEqual(codec.decode(await firstMessage), { type: 'state', state: createEmptyDeckState() });
+});
+
+test('a mismatched Origin is answered with 403', TEST_TIMEOUT, async (t) => {
+  const { stateUrl } = await startStreamServer(t);
+
+  for (const origin of ['http://evil.example', 'http://127.0.0.1:9999', 'null']) {
+    assert.equal(await upgradeStatusCode(stateUrl, origin), FORBIDDEN_STATUS, `origin ${origin}`);
+  }
+});
+
+test('an Origin with credentials, a path or a trailing slash is answered with 403', TEST_TIMEOUT, async (t) => {
+  const { baseUrl, stateUrl } = await startStreamServer(t);
+  const port = new URL(baseUrl).port;
+
+  for (const origin of [`http://user@${TEST_HOST}:${port}`, `${baseUrl}/x`, `${baseUrl}/`]) {
+    assert.equal(await upgradeStatusCode(stateUrl, origin), FORBIDDEN_STATUS, `origin ${origin}`);
+  }
+});
+
+test('a client without an Origin header connects to the state stream', TEST_TIMEOUT, async (t) => {
+  const { stateUrl, codec } = await startStreamServer(t);
+  const { client, firstMessage } = await connectWsClient(stateUrl);
+  t.after(() => client.terminate());
+
+  assert.deepEqual(codec.decode(await firstMessage), { type: 'state', state: createEmptyDeckState() });
+});
+
+test('a client beyond maxStateClients is answered with 503 and a freed slot admits a new client', TEST_TIMEOUT, async (t) => {
+  const { stateUrl, waitForClosedSockets } = await startStreamServer(t, { maxStateClients: 2 });
+  const first = await StreamClient.connect(stateUrl);
+  const second = await StreamClient.connect(stateUrl);
+  t.after(() => first.close());
+  t.after(() => second.close());
+  await first.waitForMessages(1);
+  await second.waitForMessages(1);
+
+  assert.equal(await upgradeStatusCode(stateUrl), SERVICE_UNAVAILABLE_STATUS);
+
+  first.close();
+  await first.waitForClose();
+  await waitForClosedSockets(1);
+
+  const replacement = await StreamClient.connect(stateUrl);
+  t.after(() => replacement.close());
+  await replacement.waitForMessages(1);
+
+  assert.equal(replacement.receivedCount, 1);
+});
+
+test('an inbound frame larger than 1024 bytes closes that client while the server keeps serving', TEST_TIMEOUT, async (t) => {
+  const { stateUrl, store, codec } = await startStreamServer(t);
+  const offender = await StreamClient.connect(stateUrl);
+  await offender.waitForMessages(1);
+
+  offender.send('x'.repeat(STATE_MAX_PAYLOAD_BYTES + 1));
+  await offender.waitForClose();
+
+  const next = await StreamClient.connect(stateUrl);
+  t.after(() => next.close());
+  await next.waitForMessages(1);
+  store.changeSlots(slotsWithFirst('gear'));
+
+  assert.equal(codec.decode(lastMessage(await next.waitForMessages(2))).state.revision, 1);
 });
