@@ -2,46 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type DeckState from '../../../Core/Deck/DeckState.js';
 import type { SlotAssignment, Unsubscribe } from '../../../Core/Deck/DeckState.js';
-import type StateStreamConnection from '../../../Core/Web/StateStreamConnection.js';
 import { offlineGameState } from '../../../Core/Deck/GameState.js';
 import StateMessageCodec from '../StateMessageCodec/StateMessageCodec.js';
 import DeckStateMirror from './DeckStateMirror.js';
 
 const SLOT_COUNT = 15;
 
-class FakeStateStreamConnection implements StateStreamConnection {
-  readonly calls: string[] = [];
-  private listener: ((text: string) => void) | undefined;
-
-  onMessage(listener: (text: string) => void): void {
-    this.calls.push('onMessage');
-    this.listener = listener;
-  }
-
-  connect(): void {
-    this.calls.push('connect');
-  }
-
-  close(): void {
-    this.calls.push('close');
-  }
-
-  deliver(text: string): void {
-    assert.ok(this.listener !== undefined, 'expected the mirror to register a message listener');
-    this.listener(text);
-  }
-}
-
 interface MirrorFixture {
-  readonly connection: FakeStateStreamConnection;
   readonly codec: StateMessageCodec;
   readonly mirror: DeckStateMirror;
 }
 
 function createMirror(): MirrorFixture {
-  const connection = new FakeStateStreamConnection();
   const codec = new StateMessageCodec();
-  return { connection, codec, mirror: new DeckStateMirror(connection, codec) };
+  return { codec, mirror: new DeckStateMirror(codec) };
 }
 
 function emptySlots(): SlotAssignment[] {
@@ -54,70 +28,74 @@ function slotsWithFirst(buttonTypeId: string): SlotAssignment[] {
   return slots;
 }
 
-test('start registers the message listener before it connects', () => {
-  const { connection, mirror } = createMirror();
+function snapshotText(codec: StateMessageCodec, revision: number, slots: SlotAssignment[]): string {
+  return codec.encode({ revision, slots, game: offlineGameState() });
+}
 
-  mirror.start();
+function captureThrown(run: () => void): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
 
-  assert.deepEqual(connection.calls, ['onMessage', 'connect']);
-});
-
-test('readState is undefined before the first message', () => {
+test('readState is undefined before the first received message', () => {
   const { mirror } = createMirror();
-
-  mirror.start();
 
   assert.equal(mirror.readState(), undefined);
 });
 
-test('a snapshot text stores the decoded state and notifies a subscriber, a second snapshot replaces it', () => {
-  const { connection, codec, mirror } = createMirror();
+test('receive stores the decoded state and notifies a subscriber', () => {
+  const { codec, mirror } = createMirror();
   const received: DeckState[] = [];
   mirror.subscribe((state) => received.push(state));
 
-  mirror.start();
-  connection.deliver(codec.encode({ revision: 0, slots: emptySlots(), game: offlineGameState() }));
+  mirror.receive(snapshotText(codec, 0, emptySlots()));
 
   assert.deepEqual(mirror.readState(), { revision: 0, slots: emptySlots(), game: offlineGameState() });
   assert.deepEqual(received, [{ revision: 0, slots: emptySlots(), game: offlineGameState() }]);
-
-  connection.deliver(codec.encode({ revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() }));
-
-  assert.deepEqual(mirror.readState(), { revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() });
-  assert.deepEqual(received, [
-    { revision: 0, slots: emptySlots(), game: offlineGameState() },
-    { revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() },
-  ]);
 });
 
-test('a lower revision still replaces the state and notifies', () => {
-  const { connection, codec, mirror } = createMirror();
+test('a second snapshot replaces the stored state and notifies again', () => {
+  const { codec, mirror } = createMirror();
   const received: number[] = [];
   mirror.subscribe((state) => received.push(state.revision));
 
-  mirror.start();
-  connection.deliver(codec.encode({ revision: 5, slots: slotsWithFirst('gear'), game: offlineGameState() }));
-  connection.deliver(codec.encode({ revision: 0, slots: emptySlots(), game: offlineGameState() }));
+  mirror.receive(snapshotText(codec, 0, emptySlots()));
+  mirror.receive(snapshotText(codec, 1, slotsWithFirst('gear')));
+
+  assert.deepEqual(mirror.readState(), { revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() });
+  assert.deepEqual(received, [0, 1]);
+});
+
+test('a lower revision still replaces the stored state and notifies', () => {
+  const { codec, mirror } = createMirror();
+  const received: number[] = [];
+  mirror.subscribe((state) => received.push(state.revision));
+
+  mirror.receive(snapshotText(codec, 5, slotsWithFirst('gear')));
+  mirror.receive(snapshotText(codec, 0, emptySlots()));
 
   assert.deepEqual(mirror.readState(), { revision: 0, slots: emptySlots(), game: offlineGameState() });
   assert.deepEqual(received, [5, 0]);
 });
 
 test('the returned unsubscribe stops further notifications', () => {
-  const { connection, codec, mirror } = createMirror();
+  const { codec, mirror } = createMirror();
   const received: number[] = [];
   const unsubscribe = mirror.subscribe((state) => received.push(state.revision));
 
-  mirror.start();
-  connection.deliver(codec.encode({ revision: 0, slots: emptySlots(), game: offlineGameState() }));
+  mirror.receive(snapshotText(codec, 0, emptySlots()));
   unsubscribe();
-  connection.deliver(codec.encode({ revision: 1, slots: emptySlots(), game: offlineGameState() }));
+  mirror.receive(snapshotText(codec, 1, emptySlots()));
 
   assert.deepEqual(received, [0]);
 });
 
-test('unsubscribing one listener inside a notification does not stop the other listener', () => {
-  const { connection, codec, mirror } = createMirror();
+test('a listener that unsubscribes itself inside a notification does not stop the other listener', () => {
+  const { codec, mirror } = createMirror();
   const received: string[] = [];
   let unsubscribeSelf: Unsubscribe = () => undefined;
   unsubscribeSelf = mirror.subscribe((state) => {
@@ -126,15 +104,38 @@ test('unsubscribing one listener inside a notification does not stop the other l
   });
   mirror.subscribe((state) => received.push(`other:${state.revision}`));
 
-  mirror.start();
-  connection.deliver(codec.encode({ revision: 0, slots: emptySlots(), game: offlineGameState() }));
-  connection.deliver(codec.encode({ revision: 1, slots: slotsWithFirst('gear'), game: offlineGameState() }));
+  mirror.receive(snapshotText(codec, 0, emptySlots()));
+  mirror.receive(snapshotText(codec, 1, slotsWithFirst('gear')));
 
   assert.deepEqual(received, ['self:0', 'other:0', 'other:1']);
 });
 
-test('an invalid payload makes the message listener throw', () => {
-  const codec = new StateMessageCodec();
+test('a throwing listener does not stop the others and receive throws one AggregateError after all ran', () => {
+  const { codec, mirror } = createMirror();
+  const received: number[] = [];
+  const firstError = new Error('first listener failed');
+  const secondError = new Error('second listener failed');
+  mirror.subscribe(() => {
+    throw firstError;
+  });
+  mirror.subscribe((state) => received.push(state.revision));
+  mirror.subscribe(() => {
+    throw secondError;
+  });
+
+  const thrown = captureThrown(() => mirror.receive(snapshotText(codec, 1, emptySlots())));
+
+  assert.ok(thrown instanceof AggregateError);
+  assert.deepEqual(thrown.errors, [firstError, secondError]);
+  assert.deepEqual(received, [1]);
+  assert.equal(mirror.readState()?.revision, 1);
+});
+
+test('invalid payloads throw and leave the previous state and the subscribers untouched', () => {
+  const { codec, mirror } = createMirror();
+  const received: number[] = [];
+  mirror.subscribe((state) => received.push(state.revision));
+  mirror.receive(snapshotText(codec, 3, slotsWithFirst('gear')));
   const invalidTexts = [
     '{not json',
     JSON.stringify({ type: 'other', state: { revision: 0, slots: emptySlots(), game: offlineGameState() } }),
@@ -142,10 +143,9 @@ test('an invalid payload makes the message listener throw', () => {
   ];
 
   for (const text of invalidTexts) {
-    const connection = new FakeStateStreamConnection();
-    const mirror = new DeckStateMirror(connection, codec);
-    mirror.start();
-
-    assert.throws(() => connection.deliver(text), Error);
+    assert.throws(() => mirror.receive(text), Error);
   }
+
+  assert.deepEqual(mirror.readState(), { revision: 3, slots: slotsWithFirst('gear'), game: offlineGameState() });
+  assert.deepEqual(received, [3]);
 });
