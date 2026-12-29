@@ -1,3 +1,4 @@
+import type { GameActionOutcome } from '../../../Core/Actions/ActionOutcome.js';
 import type { OnlineGameState } from '../../../Core/Deck/GameState.js';
 import { onlineGameState } from '../../../Core/Deck/GameState.js';
 import type { QuantumTravelPhase, QuantumTravelState } from '../../../Core/Deck/VehicleGameState.js';
@@ -135,6 +136,10 @@ export default class DemoTelemetryClient implements TelemetryClient {
 
   connect(listener: TelemetryListener): TelemetrySession {
     return new DemoTelemetrySession(this.scheduler, this.stepIntervalMs, listener);
+  }
+
+  triggerAction(): Promise<GameActionOutcome> {
+    return Promise.resolve({ status: 'accepted' });
   }
 }
 

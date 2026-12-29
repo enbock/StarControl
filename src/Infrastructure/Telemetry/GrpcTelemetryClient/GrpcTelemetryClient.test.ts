@@ -8,6 +8,8 @@ import test from 'node:test';
 import type { TestContext } from 'node:test';
 import { loadPackageDefinition, Server, ServerCredentials, status } from '@grpc/grpc-js';
 import type {
+  sendUnaryData,
+  ServerUnaryCall,
   ServerWritableStream,
   ServiceClientConstructor,
   ServiceDefinition,
@@ -16,6 +18,7 @@ import type {
 import { loadSync } from '@grpc/proto-loader';
 import type { Options as ProtoLoaderOptions, PackageDefinition } from '@grpc/proto-loader';
 import GrpcTelemetryClient from './GrpcTelemetryClient.js';
+import type { GameActionOutcome } from '../../../Core/Actions/ActionOutcome.js';
 import { onlineGameState } from '../../../Core/Deck/GameState.js';
 import type { OnlineGameState } from '../../../Core/Deck/GameState.js';
 import type {
@@ -37,6 +40,7 @@ const PROTO_LOADER_OPTIONS: ProtoLoaderOptions = {
 const SERVICE_NAME = 'GameTelemetryService';
 const PASSPHRASE = 'correct-horse-battery-passphrase';
 const TEST_TIMEOUT_MS = 15000;
+const UNREACHABLE_BUDGET_MS = 1500;
 
 interface FakeTelemetryFrame {
   readonly vehicle?: {
@@ -62,6 +66,32 @@ interface FakeTelemetryFrame {
 
 type FakeStreamCall = ServerWritableStream<Record<string, never>, FakeTelemetryFrame>;
 type FakeStreamHandler = (call: FakeStreamCall) => void | Promise<void>;
+
+interface TriggerActionCall {
+  readonly action_name: unknown;
+  readonly hold_ms: unknown;
+  readonly authorization: unknown;
+}
+
+type TriggerActionReply =
+  | { readonly status?: string | number }
+  | { readonly grpcErrorCode: status };
+
+type FakeTriggerHandler = (call: TriggerActionCall) => TriggerActionReply;
+
+const ACCEPTED_OUTCOME: GameActionOutcome = { status: 'accepted' };
+const FAILED_OUTCOME: GameActionOutcome = { status: 'refused', reason: 'failed' };
+
+const TRIGGER_STATUS_OUTCOMES: readonly (readonly [string, GameActionOutcome])[] = [
+  ['TRIGGER_GAME_ACTION_STATUS_OK', ACCEPTED_OUTCOME],
+  ['TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION', { status: 'refused', reason: 'unknown-action' }],
+  ['TRIGGER_GAME_ACTION_STATUS_MAP_INACTIVE', { status: 'refused', reason: 'not-available' }],
+  ['TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED', { status: 'refused', reason: 'rate-limited' }],
+  ['TRIGGER_GAME_ACTION_STATUS_FILTERED', { status: 'refused', reason: 'blocked' }],
+  ['TRIGGER_GAME_ACTION_STATUS_FAILED', FAILED_OUTCOME],
+  ['TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED', FAILED_OUTCOME],
+  ['TRIGGER_GAME_ACTION_STATUS_UNSPECIFIED', FAILED_OUTCOME],
+];
 
 interface FakeServer {
   readonly port: number;
@@ -114,14 +144,38 @@ function isServiceConstructor(value: unknown): value is ServiceClientConstructor
   return typeof value === 'function' && 'service' in value && isRecord(value.service);
 }
 
-async function startFakeServer(handleStream: FakeStreamHandler): Promise<FakeServer> {
+async function startFakeServer(
+  handleStream: FakeStreamHandler,
+  handleTrigger: FakeTriggerHandler = () => ({ status: 'TRIGGER_GAME_ACTION_STATUS_OK' }),
+): Promise<FakeServer> {
   const server = new Server();
-  const implementation: UntypedServiceImplementation = { telemetryStream: handleStream };
+  const implementation: UntypedServiceImplementation = {
+    telemetryStream: handleStream,
+    triggerGameAction: (
+      call: ServerUnaryCall<Record<string, unknown>, unknown>,
+      callback: sendUnaryData<Record<string, unknown>>,
+    ) => {
+      const reply = handleTrigger(recordTriggerAction(call));
+      if ('grpcErrorCode' in reply) {
+        callback({ code: reply.grpcErrorCode });
+        return;
+      }
+      callback(null, reply.status === undefined ? {} : { status: reply.status });
+    },
+  };
   server.addService(readServiceDefinition(), implementation);
   const port = await bindPort(server);
   return {
     port,
     stop: () => server.forceShutdown(),
+  };
+}
+
+function recordTriggerAction(call: ServerUnaryCall<Record<string, unknown>, unknown>): TriggerActionCall {
+  return {
+    action_name: call.request.action_name,
+    hold_ms: call.request.hold_ms,
+    authorization: call.metadata.get('authorization'),
   };
 }
 
@@ -375,3 +429,185 @@ test('fails at construction naming the proto directory', { timeout: TEST_TIMEOUT
     (error: unknown) => error instanceof Error && error.message.includes(protoDirectory),
   );
 });
+
+test('triggerAction sends one TriggerGameAction with the action name, bearer metadata and no hold_ms', { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  const calls: TriggerActionCall[] = [];
+  const server = await startFakeServer(
+    () => {},
+    (call) => {
+      calls.push(call);
+      return { status: 'TRIGGER_GAME_ACTION_STATUS_OK' };
+    },
+  );
+  t.after(() => server.stop());
+
+  const outcome = await createClient(server.port).triggerAction('v_toggle_landing_system');
+
+  assert.deepEqual(outcome, ACCEPTED_OUTCOME);
+  assert.deepEqual(calls, [
+    {
+      action_name: 'v_toggle_landing_system',
+      hold_ms: undefined,
+      authorization: [`Bearer ${PASSPHRASE}`],
+    },
+  ]);
+});
+
+test('maps every TriggerGameActionStatus name and refuses an absent, empty or unknown status', { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  let reply: TriggerActionReply = {};
+  const server = await startFakeServer(
+    () => {},
+    () => reply,
+  );
+  t.after(() => server.stop());
+  const client = createClient(server.port);
+
+  for (const [statusName, expected] of TRIGGER_STATUS_OUTCOMES) {
+    reply = { status: statusName };
+    assert.deepEqual(await client.triggerAction('v_toggle_landing_system'), expected, statusName);
+  }
+
+  const refusedReplies: readonly TriggerActionReply[] = [
+    {},
+    { status: '' },
+    { status: 'TRIGGER_GAME_ACTION_STATUS_FROM_THE_FUTURE' },
+    { status: 42 },
+  ];
+  for (const refusedReply of refusedReplies) {
+    reply = refusedReply;
+    assert.deepEqual(
+      await client.triggerAction('v_toggle_landing_system'),
+      FAILED_OUTCOME,
+      JSON.stringify(refusedReply),
+    );
+  }
+});
+
+test('maps RESOURCE_EXHAUSTED to rate-limited and other gRPC errors or an unreachable port to failed', { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  let reply: TriggerActionReply = { grpcErrorCode: status.RESOURCE_EXHAUSTED };
+  const server = await startFakeServer(
+    () => {},
+    () => reply,
+  );
+  t.after(() => server.stop());
+  const client = createClient(server.port);
+
+  assert.deepEqual(await client.triggerAction('v_toggle_landing_system'), {
+    status: 'refused',
+    reason: 'rate-limited',
+  });
+
+  reply = { grpcErrorCode: status.UNAUTHENTICATED };
+  assert.deepEqual(await client.triggerAction('v_toggle_landing_system'), FAILED_OUTCOME);
+
+  const closedServer = await startFakeServer(() => {});
+  const unreachablePort = closedServer.port;
+  closedServer.stop();
+  const startedAt = Date.now();
+  const outcome = await createClient(unreachablePort).triggerAction('v_toggle_landing_system');
+  const elapsedMs = Date.now() - startedAt;
+
+  assert.deepEqual(outcome, FAILED_OUTCOME);
+  assert.ok(elapsedMs < UNREACHABLE_BUDGET_MS, `expected an immediate failure, waited ${elapsedMs} ms`);
+});
+
+test('two sequential triggerAction calls both settle and reach the game twice', { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  const calls: TriggerActionCall[] = [];
+  const server = await startFakeServer(
+    () => {},
+    (call) => {
+      calls.push(call);
+      return { status: 'TRIGGER_GAME_ACTION_STATUS_OK' };
+    },
+  );
+  t.after(() => server.stop());
+  const client = createClient(server.port);
+
+  assert.deepEqual(await client.triggerAction('v_toggle_landing_system'), ACCEPTED_OUTCOME);
+  assert.deepEqual(await client.triggerAction('v_ifcs_vector_decoupling_toggle'), ACCEPTED_OUTCOME);
+
+  assert.deepEqual(
+    calls.map((call) => call.action_name),
+    ['v_toggle_landing_system', 'v_ifcs_vector_decoupling_toggle'],
+  );
+});
+
+test('resolves refusals for gRPC errors and keeps the passphrase out of every outcome', { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  const secretPassphrase = 'secret-passphrase-4c9a2e';
+  let reply: TriggerActionReply = { grpcErrorCode: status.UNAUTHENTICATED };
+  const server = await startFakeServer(
+    () => {},
+    () => reply,
+  );
+  t.after(() => server.stop());
+  const client = createClient(server.port, secretPassphrase);
+
+  const outcomes: GameActionOutcome[] = [];
+  for (const errorCode of [status.UNAUTHENTICATED, status.RESOURCE_EXHAUSTED, status.UNAVAILABLE]) {
+    reply = { grpcErrorCode: errorCode };
+    outcomes.push(await client.triggerAction('v_toggle_landing_system'));
+  }
+
+  assert.deepEqual(outcomes, [
+    FAILED_OUTCOME,
+    { status: 'refused', reason: 'rate-limited' },
+    FAILED_OUTCOME,
+  ]);
+  assert.equal(JSON.stringify(outcomes).includes(secretPassphrase), false);
+});
+
+test('fails fast naming the missing telemetry service method', { timeout: TEST_TIMEOUT_MS }, async (t) => {
+  const base = await mkdtemp(path.join(os.tmpdir(), 'starcontrol-method-guard-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const streamOnlyProto = await writeApiProto(
+    base,
+    'stream-only',
+    [
+      'syntax = "proto3";',
+      'package sc.game.telemetry.v1;',
+      'message TelemetryStreamRequest {}',
+      'message TelemetryStreamResponse {}',
+      'service GameTelemetryService {',
+      '  rpc TelemetryStream(TelemetryStreamRequest) returns (stream TelemetryStreamResponse) {}',
+      '}',
+    ].join('\n'),
+  );
+  const triggerOnlyProto = await writeApiProto(
+    base,
+    'trigger-only',
+    [
+      'syntax = "proto3";',
+      'package sc.game.telemetry.v1;',
+      'message TriggerGameActionRequest {}',
+      'message TriggerGameActionResponse {}',
+      'service GameTelemetryService {',
+      '  rpc TriggerGameAction(TriggerGameActionRequest) returns (TriggerGameActionResponse) {}',
+      '}',
+    ].join('\n'),
+  );
+
+  const streamOnly = createClientWithProto(streamOnlyProto);
+  assert.throws(() => streamOnly.connect(createListenerRecorder().listener), /has no triggerGameAction method/);
+  assert.throws(() => streamOnly.triggerAction('v_toggle_landing_system'), /has no triggerGameAction method/);
+
+  const triggerOnly = createClientWithProto(triggerOnlyProto);
+  assert.throws(() => triggerOnly.connect(createListenerRecorder().listener), /has no telemetryStream method/);
+  assert.throws(() => triggerOnly.triggerAction('v_toggle_landing_system'), /has no telemetryStream method/);
+});
+
+async function writeApiProto(base: string, name: string, source: string): Promise<string> {
+  const protoDirectory = path.join(base, name);
+  const apiDirectory = path.join(protoDirectory, 'sc', 'game', 'telemetry', 'v1');
+  await mkdir(apiDirectory, { recursive: true });
+  await writeFile(path.join(apiDirectory, 'api.proto'), source);
+  return protoDirectory;
+}
+
+function createClientWithProto(protoDirectory: string): GrpcTelemetryClient {
+  return new GrpcTelemetryClient({
+    host: '127.0.0.1',
+    port: 1,
+    passphrase: PASSPHRASE,
+    protoDirectory,
+  });
+}

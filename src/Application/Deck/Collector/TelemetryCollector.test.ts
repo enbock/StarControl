@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { GameActionOutcome } from '../../../Core/Actions/ActionOutcome.js';
 import type { OnlineGameState } from '../../../Core/Deck/GameState.js';
 import { offlineGameState, onlineGameState } from '../../../Core/Deck/GameState.js';
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
@@ -71,6 +72,10 @@ class FakeTelemetryClient implements TelemetryClient {
     this.sessions.push(session);
     this.onConnect?.(listener);
     return session;
+  }
+
+  triggerAction(): Promise<GameActionOutcome> {
+    return Promise.resolve({ status: 'accepted' });
   }
 }
 

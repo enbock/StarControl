@@ -3,6 +3,7 @@ import test from 'node:test';
 import { onlineGameState } from '../../../Core/Deck/GameState.js';
 import type { OnlineGameState } from '../../../Core/Deck/GameState.js';
 import type { QuantumTravelPhase, QuantumTravelState } from '../../../Core/Deck/VehicleGameState.js';
+import type TelemetryClient from '../../../Core/Telemetry/TelemetryClient.js';
 import type { TelemetryCloseReason, TelemetryListener } from '../../../Core/Telemetry/TelemetryClient.js';
 import type Scheduler from '../../../Core/Time/Scheduler.js';
 import type { CancelScheduled } from '../../../Core/Time/Scheduler.js';
@@ -270,6 +271,26 @@ test('closing the session cancels the pending step and silences later scheduled 
   assert.equal(pending.cancelled, true);
   assert.equal(listener.states.length, 1);
   assert.equal(scheduler.tasks.length, 1);
+  assert.deepEqual(listener.closedReasons, []);
+});
+
+test('triggerAction accepts any action name and leaves the scripted demo steps untouched', async () => {
+  const scheduler = new ManualScheduler();
+  const listener = new RecordingListener();
+  const client: TelemetryClient = new DemoTelemetryClient(scheduler);
+  client.connect(listener);
+
+  assert.deepEqual(await client.triggerAction('v_toggle_landing_system'), { status: 'accepted' });
+  assert.deepEqual(await client.triggerAction('v_ifcs_vector_decoupling_toggle'), { status: 'accepted' });
+  assert.deepEqual(await client.triggerAction('v_action_without_a_catalog_entry'), { status: 'accepted' });
+
+  assert.equal(scheduler.tasks.length, 1);
+  assert.equal(listener.states.length, 1);
+  for (let step = 1; step < SCRIPT_LENGTH; step += 1) {
+    scheduledTaskAt(scheduler, step - 1).run();
+  }
+  assert.deepEqual(listener.states, EXPECTED_SCRIPT);
+  assert.equal(scheduler.tasks.length, SCRIPT_LENGTH);
   assert.deepEqual(listener.closedReasons, []);
 });
 
