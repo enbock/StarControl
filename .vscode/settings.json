@@ -1,0 +1,12 @@
+{
+    "actionRunner.actions": [
+        {
+            "name": "Start",
+            "command": "npm start"
+        },
+        {
+            "name": "Build",
+            "command": "npm run build"
+        }
+    ]
+}
