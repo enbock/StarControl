@@ -1,23 +1,31 @@
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
+import { WebSocketServer } from 'ws';
+import type { WebSocket } from 'ws';
 import type HttpRequest from '../../../Core/Web/HttpRequest.js';
 import type HttpRequestHandler from '../../../Core/Web/HttpRequestHandler.js';
 import type HttpResponse from '../../../Core/Web/HttpResponse.js';
+import type StateSocketListener from '../../../Core/Web/StateSocketListener.js';
 import type WebServer from '../../../Core/Web/WebServer.js';
+import NodeStateSocket from './NodeStateSocket.js';
 
 export interface NodeWebServerOptions {
   readonly host: string;
   readonly port: number;
   readonly requestHandler: HttpRequestHandler;
+  readonly socketListener: StateSocketListener;
 }
 
 const REQUEST_BASE = 'http://localhost';
+const STATE_STREAM_PATH = '/state';
 const INTERNAL_ERROR_STATUS = 500;
 const INTERNAL_ERROR_BODY = 'Internal error';
 
 export default class NodeWebServer implements WebServer {
   private readonly options: NodeWebServerOptions;
   private server: http.Server | undefined;
+  private webSocketServer: WebSocketServer | undefined;
 
   constructor(options: NodeWebServerOptions) {
     this.options = options;
@@ -27,11 +35,17 @@ export default class NodeWebServer implements WebServer {
     const server = http.createServer((request, response) => {
       this.answer(request, response);
     });
+    const webSocketServer = new WebSocketServer({ noServer: true });
+    server.on('upgrade', (request, socket, head) => {
+      this.upgrade(webSocketServer, request, socket, head);
+    });
     this.server = server;
+    this.webSocketServer = webSocketServer;
     return new Promise<void>((resolve, reject) => {
       const handleError = (error: Error): void => {
         server.off('listening', handleListening);
         this.server = undefined;
+        this.webSocketServer = undefined;
         reject(error);
       };
       const handleListening = (): void => {
@@ -58,6 +72,8 @@ export default class NodeWebServer implements WebServer {
       return;
     }
     this.server = undefined;
+    stopWebSocketServer(this.webSocketServer);
+    this.webSocketServer = undefined;
     await new Promise<void>((resolve, reject) => {
       server.close((error) => {
         if (error === undefined) {
@@ -68,6 +84,24 @@ export default class NodeWebServer implements WebServer {
       });
       server.closeAllConnections();
     });
+  }
+
+  private upgrade(webSocketServer: WebSocketServer, request: IncomingMessage, socket: Duplex, head: Buffer): void {
+    if (pathnameOf(request.url) !== STATE_STREAM_PATH) {
+      socket.destroy();
+      return;
+    }
+    webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
+      this.attachWebSocket(webSocket);
+    });
+  }
+
+  private attachWebSocket(webSocket: WebSocket): void {
+    const socket = new NodeStateSocket(webSocket);
+    webSocket.on('close', () => {
+      this.options.socketListener.closed(socket);
+    });
+    this.options.socketListener.opened(socket);
   }
 
   private answer(request: IncomingMessage, response: ServerResponse): void {
@@ -86,6 +120,24 @@ export default class NodeWebServer implements WebServer {
     } catch {
       return internalErrorAnswer();
     }
+  }
+}
+
+function stopWebSocketServer(webSocketServer: WebSocketServer | undefined): void {
+  if (webSocketServer === undefined) {
+    return;
+  }
+  for (const client of webSocketServer.clients) {
+    client.terminate();
+  }
+  webSocketServer.close();
+}
+
+function pathnameOf(url: string | undefined): string | undefined {
+  try {
+    return new URL(url ?? '/', REQUEST_BASE).pathname;
+  } catch {
+    return undefined;
   }
 }
 

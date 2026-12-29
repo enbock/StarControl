@@ -7,9 +7,13 @@ import {
   type Unsubscribe,
 } from './DeckState.js';
 
+interface Subscription {
+  readonly listener: DeckStateListener;
+}
+
 export default class DeckStateStore {
   private state: DeckState = createEmptyDeckState();
-  private readonly listeners = new Set<DeckStateListener>();
+  private readonly subscriptions = new Set<Subscription>();
 
   readState(): DeckState {
     return this.state;
@@ -19,13 +23,14 @@ export default class DeckStateStore {
     assertValidSlots(slots);
     const nextState = createState(this.state.revision + 1, slots);
     this.state = nextState;
-    notify(this.listeners, nextState);
+    notify(this.subscriptions, nextState);
   }
 
   subscribe(listener: DeckStateListener): Unsubscribe {
-    this.listeners.add(listener);
+    const subscription: Subscription = { listener };
+    this.subscriptions.add(subscription);
     return () => {
-      this.listeners.delete(listener);
+      this.subscriptions.delete(subscription);
     };
   }
 }
@@ -34,10 +39,23 @@ function createState(revision: number, slots: readonly SlotAssignment[]): DeckSt
   return Object.freeze({ revision, slots: Object.freeze([...slots]) });
 }
 
-function notify(listeners: ReadonlySet<DeckStateListener>, state: DeckState): void {
-  for (const listener of [...listeners]) {
-    listener(state);
+function notify(subscriptions: ReadonlySet<Subscription>, state: DeckState): void {
+  const failures = collectListenerFailures(subscriptions, state);
+  if (failures.length > 0) {
+    throw new AggregateError(failures, `${failures.length} deck state listener(s) failed.`);
   }
+}
+
+function collectListenerFailures(subscriptions: ReadonlySet<Subscription>, state: DeckState): unknown[] {
+  const failures: unknown[] = [];
+  for (const subscription of [...subscriptions]) {
+    try {
+      subscription.listener(state);
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  return failures;
 }
 
 function assertValidSlots(slots: readonly SlotAssignment[]): void {

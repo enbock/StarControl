@@ -4,12 +4,24 @@ import type { TestContext } from 'node:test';
 import type HttpRequest from '../../../Core/Web/HttpRequest.js';
 import type HttpRequestHandler from '../../../Core/Web/HttpRequestHandler.js';
 import type HttpResponse from '../../../Core/Web/HttpResponse.js';
+import type StateSocketListener from '../../../Core/Web/StateSocketListener.js';
 import NodeWebServer from './NodeWebServer.js';
 
 const TEST_HOST = '127.0.0.1';
 
+class IgnoringSocketListener implements StateSocketListener {
+  opened(): void {}
+
+  closed(): void {}
+}
+
 async function startServer(t: TestContext, requestHandler: HttpRequestHandler): Promise<{ server: NodeWebServer; baseUrl: string }> {
-  const server = new NodeWebServer({ host: TEST_HOST, port: 0, requestHandler });
+  const server = new NodeWebServer({
+    host: TEST_HOST,
+    port: 0,
+    requestHandler,
+    socketListener: new IgnoringSocketListener(),
+  });
   await server.start();
   t.after(() => server.stop());
   return { server, baseUrl: `http://${TEST_HOST}:${server.readPort()}` };
@@ -89,6 +101,7 @@ test('throws when the port is read before the server listens', () => {
     host: TEST_HOST,
     port: 0,
     requestHandler: answering(async () => ({ status: 200, headers: {}, body: '' })),
+    socketListener: new IgnoringSocketListener(),
   });
 
   assert.throws(() => server.readPort(), Error);

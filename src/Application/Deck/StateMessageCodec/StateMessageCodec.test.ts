@@ -57,6 +57,14 @@ test('decode rejects text that is not valid JSON', () => {
   assert.throws(() => codec.decode('{not json'), Error);
 });
 
+test('decode keeps the parser error as cause of its invalid JSON error', () => {
+  assert.throws(
+    () => codec.decode('{not json'),
+    (error: unknown) =>
+      error instanceof Error && error.message === 'State message is not valid JSON.' && error.cause instanceof SyntaxError,
+  );
+});
+
 test('decode rejects a value that is not an object', () => {
   assert.throws(() => codec.decode('42'), Error);
   assert.throws(() => codec.decode('null'), Error);

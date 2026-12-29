@@ -13,7 +13,7 @@ export default interface DeckState {
 }
 
 export function createEmptyDeckState(): DeckState {
-  return { revision: 0, slots: createEmptySlots() };
+  return Object.freeze({ revision: 0, slots: Object.freeze(createEmptySlots()) });
 }
 
 function createEmptySlots(): SlotAssignment[] {

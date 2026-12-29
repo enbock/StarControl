@@ -30,8 +30,8 @@ export default class StateMessageCodec {
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
-  } catch {
-    throw new Error('State message is not valid JSON.');
+  } catch (error) {
+    throw new Error('State message is not valid JSON.', { cause: error });
   }
 }
 

@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
+import type { SlotAssignment } from '../../../Core/Deck/DeckState.js';
+import type StateSocket from '../../../Core/Web/StateSocket.js';
+import StateMessageCodec from '../StateMessageCodec/StateMessageCodec.js';
+import StateStreamHandler from './StateStreamHandler.js';
+
+const slotCount = 15;
+
+class RecordingSocket implements StateSocket {
+  readonly sentTexts: string[] = [];
+
+  send(text: string): void {
+    this.sentTexts.push(text);
+  }
+}
+
+interface StreamFixture {
+  readonly store: DeckStateStore;
+  readonly codec: StateMessageCodec;
+  readonly handler: StateStreamHandler;
+}
+
+function createStream(): StreamFixture {
+  const store = new DeckStateStore();
+  const codec = new StateMessageCodec();
+  return { store, codec, handler: new StateStreamHandler(store, codec) };
+}
+
+function emptySlots(): SlotAssignment[] {
+  return new Array<SlotAssignment>(slotCount).fill(null);
+}
+
+function slotsWithFirst(buttonTypeId: string): SlotAssignment[] {
+  const slots = emptySlots();
+  slots[0] = buttonTypeId;
+  return slots;
+}
+
+function lastSentText(socket: RecordingSocket): string {
+  const text = socket.sentTexts.at(-1);
+  assert.ok(text !== undefined, 'expected the socket to have received a message');
+  return text;
+}
+
+function decodedState(codec: StateMessageCodec, socket: RecordingSocket): unknown {
+  return codec.decode(lastSentText(socket)).state;
+}
+
+test('opened sends exactly one snapshot message with the empty deck state', () => {
+  const { codec, handler } = createStream();
+  const socket = new RecordingSocket();
+
+  handler.opened(socket);
+
+  assert.equal(socket.sentTexts.length, 1);
+  assert.deepEqual(codec.decode(lastSentText(socket)), {
+    type: 'state',
+    state: { revision: 0, slots: emptySlots() },
+  });
+});
+
+test('each opened socket gets its own snapshot and every socket receives the next change with the same text', () => {
+  const { store, codec, handler } = createStream();
+  const first = new RecordingSocket();
+  const second = new RecordingSocket();
+
+  handler.opened(first);
+  handler.opened(second);
+
+  assert.equal(first.sentTexts.length, 1);
+  assert.equal(second.sentTexts.length, 1);
+  assert.deepEqual(decodedState(codec, second), { revision: 0, slots: emptySlots() });
+
+  store.changeSlots(slotsWithFirst('gear'));
+
+  assert.equal(first.sentTexts.length, 2);
+  assert.equal(second.sentTexts.length, 2);
+  assert.equal(lastSentText(first), lastSentText(second));
+  assert.deepEqual(decodedState(codec, first), { revision: 1, slots: slotsWithFirst('gear') });
+});
+
+test('a closed socket receives no further change while the other socket still does', () => {
+  const { store, codec, handler } = createStream();
+  const leaving = new RecordingSocket();
+  const staying = new RecordingSocket();
+  handler.opened(leaving);
+  handler.opened(staying);
+
+  handler.closed(leaving);
+  store.changeSlots(slotsWithFirst('gear'));
+
+  assert.equal(leaving.sentTexts.length, 1);
+  assert.equal(staying.sentTexts.length, 2);
+  assert.deepEqual(decodedState(codec, staying), { revision: 1, slots: slotsWithFirst('gear') });
+});
+
+test('a socket opened after a change receives the current state', () => {
+  const { store, codec, handler } = createStream();
+  store.changeSlots(slotsWithFirst('decouple'));
+
+  const socket = new RecordingSocket();
+  handler.opened(socket);
+
+  assert.equal(socket.sentTexts.length, 1);
+  assert.deepEqual(decodedState(codec, socket), { revision: 1, slots: slotsWithFirst('decouple') });
+});
