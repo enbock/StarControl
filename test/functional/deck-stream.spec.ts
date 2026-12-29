@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import type { Page, WebSocket } from '@playwright/test';
-import { openDeck, SLOT_COUNT, test, VIEWPORTS } from './deckPage.js';
+import { frameText, openDeck, SLOT_COUNT, test, VIEWPORTS } from './support/deckPage.js';
 
 const SOCKET_OPEN_HOLD_MS = 1000;
 
@@ -16,10 +16,6 @@ async function openDeckWithStateSocket(page: Page): Promise<StateSocketFixture> 
   );
   await openDeck(page);
   return { socket: await socketPromise, firstFrameText };
-}
-
-function frameText(payload: string | Buffer): string {
-  return typeof payload === 'string' ? payload : payload.toString('utf8');
 }
 
 for (const viewport of VIEWPORTS) {

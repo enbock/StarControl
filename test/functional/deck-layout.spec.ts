@@ -1,64 +1,22 @@
 import { expect } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
-import { openDeck, SLOT_COUNT, test, VIEWPORTS } from './deckPage.js';
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-const BOX_TOLERANCE_PX = 0.5;
-const GRID_COLUMN_COUNT = 5;
-const GRID_ROW_COUNT = 3;
-const MIN_SETTINGS_BUTTON_SIZE_PX = 44;
-const SETTINGS_MIN_CENTRE_X_RATIO = 0.75;
-const SETTINGS_MIN_CENTRE_Y_RATIO = 0.85;
-
-async function boundingBoxOf(locator: Locator): Promise<Box> {
-  const box = await locator.boundingBox();
-  if (box === null) {
-    throw new Error('Locator has no bounding box');
-  }
-  return box;
-}
-
-function boxesOf(locator: Locator): Promise<Box[]> {
-  return locator.evaluateAll((elements) =>
-    elements.map((element) => {
-      const rect = element.getBoundingClientRect();
-      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-    }),
-  );
-}
-
-function viewportMetricsOf(page: Page): Promise<{ innerWidth: number; innerHeight: number }> {
-  return page.evaluate(() => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight }));
-}
-
-function expectClose(actual: number, expected: number): void {
-  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-}
-
-function countDistinct(values: number[]): number {
-  const distinct: number[] = [];
-  for (const value of values) {
-    if (!distinct.some((existing) => Math.abs(existing - value) <= BOX_TOLERANCE_PX)) {
-      distinct.push(value);
-    }
-  }
-  return distinct.length;
-}
-
-function intersects(first: Box, second: Box): boolean {
-  return (
-    first.x < second.x + second.width &&
-    second.x < first.x + first.width &&
-    first.y < second.y + second.height &&
-    second.y < first.y + first.height
-  );
-}
+import {
+  BOX_TOLERANCE_PX,
+  boxListOf,
+  boxOf,
+  countDistinct,
+  expectClose,
+  GRID_COLUMN_COUNT,
+  GRID_ROW_COUNT,
+  intersects,
+  MIN_SETTINGS_BUTTON_SIZE_PX,
+  openDeck,
+  SETTINGS_MIN_CENTRE_X_RATIO,
+  SETTINGS_MIN_CENTRE_Y_RATIO,
+  SLOT_COUNT,
+  test,
+  VIEWPORTS,
+  viewportMetricsOf,
+} from './support/deckPage.js';
 
 for (const viewport of VIEWPORTS) {
   test.describe(viewport.name, () => {
@@ -86,13 +44,13 @@ for (const viewport of VIEWPORTS) {
       expect(metrics.scrollX).toBe(0);
       expect(metrics.scrollY).toBe(0);
 
-      const deckPageBox = await boundingBoxOf(page.locator('deck-page'));
+      const deckPageBox = await boxOf(page.locator('deck-page'));
       expectClose(deckPageBox.x, 0);
       expectClose(deckPageBox.y, 0);
       expectClose(deckPageBox.width, metrics.innerWidth);
       expectClose(deckPageBox.height, metrics.innerHeight);
 
-      const slotBoxes = await boxesOf(page.locator('deck-slot'));
+      const slotBoxes = await boxListOf(page.locator('deck-slot'));
       expect(slotBoxes).toHaveLength(SLOT_COUNT);
       for (const slotBox of slotBoxes) {
         expect(slotBox.x).toBeGreaterThanOrEqual(-BOX_TOLERANCE_PX);
@@ -101,15 +59,15 @@ for (const viewport of VIEWPORTS) {
         expect(slotBox.y + slotBox.height).toBeLessThanOrEqual(metrics.innerHeight + BOX_TOLERANCE_PX);
       }
 
-      const gridBox = await boundingBoxOf(page.locator('deck-grid'));
-      const settingsRowBox = await boundingBoxOf(page.locator('deck-settings-button'));
+      const gridBox = await boxOf(page.locator('deck-grid'));
+      const settingsRowBox = await boxOf(page.locator('deck-settings-button'));
       expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(settingsRowBox.y + settingsRowBox.height + BOX_TOLERANCE_PX);
       expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(settingsRowBox.y + BOX_TOLERANCE_PX);
     });
 
     test('lays out 15 equally sized slots in a 5 x 3 grid', async ({ page }) => {
       await openDeck(page);
-      const slotBoxes = await boxesOf(page.locator('deck-slot'));
+      const slotBoxes = await boxListOf(page.locator('deck-slot'));
       expect(slotBoxes).toHaveLength(SLOT_COUNT);
       expect(countDistinct(slotBoxes.map((box) => box.x))).toBe(GRID_COLUMN_COUNT);
       expect(countDistinct(slotBoxes.map((box) => box.y))).toBe(GRID_ROW_COUNT);
@@ -124,7 +82,7 @@ for (const viewport of VIEWPORTS) {
       await openDeck(page);
       const settingsButton = page.getByRole('button', { name: 'Settings' });
       await expect(settingsButton).toBeVisible();
-      const buttonBox = await boundingBoxOf(settingsButton);
+      const buttonBox = await boxOf(settingsButton);
       expect(buttonBox.width).toBeGreaterThanOrEqual(MIN_SETTINGS_BUTTON_SIZE_PX);
       expect(buttonBox.height).toBeGreaterThanOrEqual(MIN_SETTINGS_BUTTON_SIZE_PX);
 
@@ -134,7 +92,7 @@ for (const viewport of VIEWPORTS) {
       expect(centreX).toBeGreaterThan(metrics.innerWidth * SETTINGS_MIN_CENTRE_X_RATIO);
       expect(centreY).toBeGreaterThan(metrics.innerHeight * SETTINGS_MIN_CENTRE_Y_RATIO);
 
-      const slotBoxes = await boxesOf(page.locator('deck-slot'));
+      const slotBoxes = await boxListOf(page.locator('deck-slot'));
       for (const slotBox of slotBoxes) {
         expect(intersects(buttonBox, slotBox)).toBe(false);
       }

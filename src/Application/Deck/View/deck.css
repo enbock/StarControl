@@ -59,6 +59,7 @@ deck-settings-button {
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  padding: 4px;
 }
 
 deck-settings-button button {

@@ -251,7 +251,7 @@ Verdict: **feasible with caveats**.
 - [x] [Task 5 — Site bundle, deck page shell and landscape layout](./Tasks/Task-05-DeckPageShell.md) — depends on: Task 3 — size: L
 - [x] [Task 6 — Button plugin seam and slot placeholder](./Tasks/Task-06-PluginSeamAndPlaceholder.md) — depends on: Task 5 — size: S
 - [x] [Task 7 — Browser state stream client and mirror](./Tasks/Task-07-BrowserStateClient.md) — depends on: Task 4, Task 5 — size: M
-- [ ] [Task 8 — Story 1 acceptance tests](./Tasks/Task-08-AcceptanceTests.md) — depends on: Task 6, Task 7 — size: M
+- [x] [Task 8 — Story 1 acceptance tests](./Tasks/Task-08-AcceptanceTests.md) — depends on: Task 6, Task 7 — size: M
 
 ## Suggested Implementation Order
 

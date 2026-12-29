@@ -1,24 +1,12 @@
 import { expect } from '@playwright/test';
-import type { Locator } from '@playwright/test';
-import { openDeck, SLOT_COUNT, test, VIEWPORTS } from './deckPage.js';
-
-interface SlotState {
-  state: string | null;
-  opacity: number;
-}
-
-function slotStatesOf(locator: Locator): Promise<SlotState[]> {
-  return locator.evaluateAll((slots) =>
-    slots.map((slot) => ({
-      state: slot.getAttribute('data-state'),
-      opacity: Number(getComputedStyle(slot).opacity),
-    })),
-  );
-}
-
-function slotMarkupOf(locator: Locator): Promise<string[]> {
-  return locator.evaluateAll((slots) => slots.map((slot) => slot.outerHTML));
-}
+import {
+  openDeck,
+  SLOT_COUNT,
+  slotMarkupOf,
+  slotStatesOf,
+  test,
+  VIEWPORTS,
+} from './support/deckPage.js';
 
 for (const viewport of VIEWPORTS) {
   test.describe(viewport.name, () => {
