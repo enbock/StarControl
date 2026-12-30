@@ -8,6 +8,7 @@ DeckLook restyles the MobileDeck deck page: the grid arrangement and tile dimens
 - [Tile design and typography from the StarDeck reference](./Stories/TileDesignAndTypography/TileDesignAndTypography.story.md)
 - [Offline banner as a bottom band](./Stories/OfflineBannerBand/OfflineBannerBand.story.md)
 - [Display variants from the StarDeck reference sheet](./Stories/DisplayVariants/DisplayVariants.story.md)
+- [Glass finish on tiles and picker](./Stories/GlassFinish/GlassFinish.story.md)
 
 ## Superseded criteria
 

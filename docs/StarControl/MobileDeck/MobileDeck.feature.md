@@ -1,6 +1,6 @@
 # MobileDeck
 
-MobileDeck turns a phone in landscape orientation into a Stream Deck–style control deck for Star Citizen. The deck is a single page with 15 freely assignable button slots, shows live state from the game's Telemetry API, and sends the selected game actions back to the running game.
+MobileDeck turns a phone in landscape orientation into a Stream Deck-style control deck for Star Citizen. The deck is a single page with 21 freely assignable button slots, shows live state from the game's Telemetry API, and sends the selected game actions back to the running game.
 
 ## Stories
 
