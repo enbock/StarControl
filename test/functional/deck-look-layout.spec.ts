@@ -81,7 +81,7 @@ for (const viewport of VIEWPORTS) {
   test.describe(viewport.name, () => {
     test.use({ viewport: viewport.size });
 
-    test('AC 1: the deck shows one block of fifteen equal portrait tiles with equal gaps', async ({
+    test('AC 1: the deck shows one block of fifteen equal square tiles with equal gaps', async ({
       page,
     }) => {
       await openDeck(page);
@@ -96,7 +96,7 @@ for (const viewport of VIEWPORTS) {
         expectClose(slotBox.height, expectedHeight, 'tile height');
         expect(
           Math.abs(slotBox.height / slotBox.width - TILE_ASPECT_RATIO),
-          `tile ratio ${slotBox.height / slotBox.width} against 8:7`,
+          `tile ratio ${slotBox.height / slotBox.width} against the square ratio 1`,
         ).toBeLessThanOrEqual(TILE_ASPECT_TOLERANCE);
       }
 

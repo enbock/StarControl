@@ -32,7 +32,7 @@
   --deck-block-margin: 4.8vmin;
   --deck-left-margin: 8vmin;
   --tile-height: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--deck-block-margin) - 2 * var(--tile-gap)) / 3);
-  --tile-width: calc(var(--tile-height) / 8 * 7);
+  --tile-width: var(--tile-height);
   --settings-size: clamp(44px, 8vmin, 96px);
   --placeholder-ring-color: var(--slot-edge);
   --font-value-weight: 300;

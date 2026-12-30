@@ -1513,6 +1513,24 @@ export function expectValuesInsideContent(fit: TileFitReport, label: string): vo
   }
 }
 
+export function expectDialFitsContent(dial: Box, content: Box, label: string): void {
+  expect(dial.width, `${label}: the dial has a positive width`).toBeGreaterThan(0);
+  expect(dial.height, `${label}: the dial has a positive height`).toBeGreaterThan(0);
+  const smallerContentSide = Math.min(content.width, content.height);
+  expect(
+    Math.abs(dial.width - smallerContentSide),
+    `${label}: dial side ${dial.width}px equals the smaller content side ${smallerContentSide}px`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    Math.abs(dial.width - dial.height),
+    `${label}: the dial is a square`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    isInside(dial, content, BOX_TOLERANCE_PX),
+    `${label}: the dial lies inside the content box`,
+  ).toBe(true);
+}
+
 export function expectFuelDialFits(fit: FuelFitReport, label: string): void {
   expect(fit.captionLineCount, `${label}: the caption renders on one line`).toBe(1);
   expect(
@@ -1535,20 +1553,7 @@ export function expectFuelDialFits(fit: FuelFitReport, label: string): void {
   if (thickness === null) {
     throw new Error(`${label}: the fuel arc has no ring thickness.`);
   }
-  expect(dial.width, `${label}: the dial has a positive width`).toBeGreaterThan(0);
-  expect(dial.height, `${label}: the dial has a positive height`).toBeGreaterThan(0);
-  expect(
-    Math.abs(dial.width - fit.content.width),
-    `${label}: dial width ${dial.width}px equals the ${fit.content.width}px content width`,
-  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-  expect(
-    Math.abs(dial.width - dial.height),
-    `${label}: the dial is a square`,
-  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-  expect(
-    isInside(dial, fit.content, BOX_TOLERANCE_PX),
-    `${label}: the dial lies inside the content box`,
-  ).toBe(true);
+  expectDialFitsContent(dial, fit.content, label);
   const value = fit.value;
   if (value === null) {
     throw new Error(`${label}: the fuel tile has no value.`);

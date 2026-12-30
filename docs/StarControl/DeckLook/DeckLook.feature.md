@@ -36,7 +36,7 @@ DeckLook is a new Feature with its own Tasks folder and its own numbering (`docs
 - [x] [Task 04 — Offline bottom band and offline spec updates](./Tasks/04-OfflineBand.task.md) — depends on: Task 03 — size: M — amended 2026-12-30: band word `line-height: 1` relies on the Task 01 metric overrides
 - [x] [Task 05 — Display variants: QDRIVE, decouple, gear, operator, fuel and the muted em dash](./Tasks/05-DisplayVariants.task.md) — depends on: Task 04 — size: M — amended 2026-12-30: leave the Task 03 art sizing in place
 - [x] [Task 06 — DeckLook acceptance tests](./Tasks/06-DeckLookAcceptanceTests.task.md) — depends on: Task 05 — size: M — amended 2026-12-30: Task 02-05 review follow-ups folded (support consolidation, outline/token helpers, wordMinimumContrast boundaries, aligning fit snapshot)
-- [ ] [Task 07 — Square tiles with the current tile height](./Tasks/07-SquareTiles.task.md) — depends on: Task 06 — size: S — Story 1 change request 2026-12-30 (user: tiles square, current height kept; contract v4)
+- [x] [Task 07 — Square tiles with the current tile height](./Tasks/07-SquareTiles.task.md) — depends on: Task 06 — size: S — Story 1 change request 2026-12-30 (user: tiles square, current height kept; contract v4)
 
 ## Suggested Implementation Order
 

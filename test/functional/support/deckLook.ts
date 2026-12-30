@@ -39,9 +39,9 @@ const BAND_PADDING_MIN_PX = 0.25 * ROOT_FONT_SIZE_PX;
 const BAND_PADDING_VMIN = 0.7;
 const BAND_PADDING_MAX_PX = 0.6 * ROOT_FONT_SIZE_PX;
 
-export const TILE_ASPECT_RATIO = 8 / 7;
+export const TILE_ASPECT_RATIO = 1;
 export const TILE_ASPECT_TOLERANCE = 0.01;
-export const FREE_COLUMN_MIN_WIDTH_RATIO = 0.3;
+export const FREE_COLUMN_MIN_WIDTH_RATIO = 0.25;
 export const TILE_RATIO_DIFF_TOLERANCE = 0.005;
 export const GAP_RATIO_DIFF_TOLERANCE = 0.003;
 export const MARGIN_RATIO_DIFF_TOLERANCE = 0.005;
@@ -86,7 +86,7 @@ export function tileHeightPx(viewportSize: ViewportSize): number {
 }
 
 export function tileWidthPx(viewportSize: ViewportSize): number {
-  return (tileHeightPx(viewportSize) / 8) * 7;
+  return tileHeightPx(viewportSize);
 }
 
 export function gridWidthPx(viewportSize: ViewportSize): number {

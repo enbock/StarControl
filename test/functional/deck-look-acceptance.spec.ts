@@ -111,6 +111,7 @@ import {
   QUANTUM_TRAVEL_TYPE,
   enterEditMode,
   expectContentFits,
+  expectDialFitsContent,
   expectFuelDialFits,
   expectOfflineBandSpansSlot,
   expectValuesInsideContent,
@@ -608,7 +609,7 @@ function expectNormalisedLayout(
   const layout = normalisedLayoutOf(sample);
   expect(
     Math.abs(layout.tileRatio - TILE_ASPECT_RATIO),
-    `${label}: tile height / width ${layout.tileRatio} against 8:7`,
+    `${label}: tile height / width ${layout.tileRatio} against the square ratio 1`,
   ).toBeLessThanOrEqual(TILE_RATIO_DIFF_TOLERANCE);
   const expectedGapToHeight = gapPx(viewportSize) / viewportSize.height;
   expect(
@@ -1112,7 +1113,7 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport: viewport.size });
 
     test.describe('DeckLook User Story 1 - grid arrangement and tile dimensions', () => {
-      test('AC 1: the deck page shows one 5 x 3 block of fifteen equal 8:7 portrait tiles with equal gaps', async ({
+      test('AC 1: the deck page shows one 5 x 3 block of fifteen equal square tiles with equal gaps', async ({
         page,
       }) => {
         await openDeck(page);
@@ -1127,7 +1128,7 @@ for (const viewport of VIEWPORTS) {
           expectClose(slotBox.height, expectedHeight, 'tile height');
           expect(
             Math.abs(slotBox.height / slotBox.width - TILE_ASPECT_RATIO),
-            `tile ratio ${slotBox.height / slotBox.width} against 8:7`,
+            `tile ratio ${slotBox.height / slotBox.width} against the square ratio 1`,
           ).toBeLessThanOrEqual(TILE_ASPECT_TOLERANCE);
         }
 
@@ -2491,13 +2492,7 @@ for (const viewport of VIEWPORTS) {
           }
           if (type === H2_FUEL_TYPE || type === QT_FUEL_TYPE) {
             const dial = requireValue(fit.dial, `${label} fuel dial`);
-            expect(dial.width, `${label}: the fuel dial has a positive width`).toBeGreaterThan(0);
-            expect(dial.height, `${label}: the fuel dial has a positive height`).toBeGreaterThan(0);
-            expect(
-              isInside(dial, fit.content, BOX_TOLERANCE_PX),
-              `${label}: the fuel dial lies inside the content box`,
-            ).toBe(true);
-            expectPxClose(dial.width, fit.content.width, `${label}: dial width equals the content width`, BOX_TOLERANCE_PX);
+            expectDialFitsContent(dial, fit.content, `${label} fuel dial`);
             const fuelValue = requireValue(fit.fuelValue, `${label} fuel value`);
             expect(
               isInside(fuelValue, dial, BOX_TOLERANCE_PX),
