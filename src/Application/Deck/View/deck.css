@@ -28,6 +28,12 @@
   --slot-edge: #2c3947;
   --tile-radius: max(8px, 2.6vmin);
   --tile-ring-width: max(2px, 0.55vmin);
+  --tile-gap: 3.6vmin;
+  --deck-block-margin: 4.8vmin;
+  --deck-left-margin: 8vmin;
+  --tile-height: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--deck-block-margin) - 2 * var(--tile-gap)) / 3);
+  --tile-width: calc(var(--tile-height) / 8 * 7);
+  --settings-size: clamp(44px, 8vmin, 96px);
   --placeholder-ring-color: var(--slot-edge);
   --font-value-weight: 300;
   --font-label-weight: 700;
@@ -87,7 +93,7 @@ body {
 
 deck-page {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr);
   box-sizing: border-box;
   inline-size: 100dvw;
   block-size: 100dvh;
@@ -98,9 +104,13 @@ deck-page {
 
 deck-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: clamp(4px, 0.7vmin, 12px);
+  grid-template-columns: repeat(5, var(--tile-width));
+  grid-template-rows: repeat(3, var(--tile-height));
+  gap: var(--tile-gap);
+  align-self: start;
+  justify-self: start;
+  margin-block: var(--deck-block-margin);
+  margin-inline-start: var(--deck-left-margin);
   min-inline-size: 0;
   min-block-size: 0;
 }
@@ -247,17 +257,20 @@ button-face-value {
 }
 
 gear-art {
+  --gear-art-marker-size: clamp(0.8rem, 2.2vmin, 1.3rem);
+  --gear-art-chevron-gap: clamp(2px, 0.6vmin, 6px);
+  container-type: size;
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  align-items: start;
+  justify-items: center;
 }
 
 gear-art-glyph {
   display: block;
-  block-size: 100%;
-  max-inline-size: 100%;
-  aspect-ratio: 1;
+  block-size: min(100cqw, 100cqh - var(--gear-art-marker-size) - var(--gear-art-chevron-gap));
+  inline-size: min(100cqw, 100cqh - var(--gear-art-marker-size) - var(--gear-art-chevron-gap));
   background-color: var(--gear-art-color);
   mask-position: center;
   mask-repeat: no-repeat;
@@ -269,8 +282,8 @@ gear-art-motion {
   position: absolute;
   inset-block-end: 0;
   inset-inline-end: 0;
-  inline-size: clamp(0.8rem, 2.2vmin, 1.3rem);
-  aspect-ratio: 1;
+  inline-size: var(--gear-art-marker-size);
+  block-size: var(--gear-art-marker-size);
   background-color: var(--gear-art-color);
 }
 
@@ -298,20 +311,22 @@ deck-button > button[data-state="retracting"] gear-art-motion {
 }
 
 operator-art {
+  --operator-art-marker-block: clamp(0.25rem, 0.9vmin, 0.45rem);
+  --operator-art-gap: clamp(2px, 0.6vmin, 6px);
+  container-type: size;
   position: absolute;
   inset: 0;
   display: grid;
   grid-template-rows: 1fr auto;
   justify-items: center;
   align-items: center;
-  row-gap: clamp(2px, 0.6vmin, 6px);
+  row-gap: var(--operator-art-gap);
 }
 
 operator-art-glyph {
   display: block;
-  block-size: 100%;
-  max-inline-size: 100%;
-  aspect-ratio: 1;
+  block-size: min(100cqw, 100cqh - var(--operator-art-marker-block) - var(--operator-art-gap));
+  inline-size: min(100cqw, 100cqh - var(--operator-art-marker-block) - var(--operator-art-gap));
   background-color: var(--operator-mode-color);
   mask-position: center;
   mask-repeat: no-repeat;
@@ -321,7 +336,7 @@ operator-art-glyph {
 operator-art-marker {
   display: block;
   inline-size: 40%;
-  block-size: clamp(0.25rem, 0.9vmin, 0.45rem);
+  block-size: var(--operator-art-marker-block);
   border-radius: 999px;
   background-color: var(--operator-mode-color);
   visibility: hidden;
@@ -376,8 +391,8 @@ deck-button > button[data-state="active"] operator-art-marker {
   mask-image: url("/icons/icon_common_mode_scm_sal.svg");
 }
 
-fuel-art { position: absolute; inset: 0; display: grid; place-items: center; }
-fuel-dial { position: relative; display: grid; place-items: center; block-size: 100%; max-inline-size: 100%; max-block-size: 100%; aspect-ratio: 1; }
+fuel-art { container-type: size; position: absolute; inset: 0; display: grid; place-items: center; }
+fuel-dial { position: relative; display: grid; place-items: center; block-size: min(100cqw, 100cqh); inline-size: min(100cqw, 100cqh); }
 fuel-arc {
   grid-area: 1 / 1;
   display: block;
@@ -451,12 +466,17 @@ deck-settings-button {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  padding: 4px;
+  gap: clamp(6px, 1.6vmin, 20px);
+  align-self: end;
+  justify-self: stretch;
+  padding: 0 var(--deck-block-margin) var(--deck-block-margin) 0;
 }
 
 deck-settings-button button {
   display: grid;
   place-items: center;
+  inline-size: var(--settings-size);
+  block-size: var(--settings-size);
   min-inline-size: 44px;
   min-block-size: 44px;
   padding: 0;
@@ -468,8 +488,8 @@ deck-settings-button button {
 }
 
 deck-settings-button svg {
-  inline-size: 28px;
-  block-size: 28px;
+  inline-size: 52%;
+  block-size: 52%;
 }
 
 :focus-visible {
@@ -484,7 +504,6 @@ deck-button > button:focus-visible {
 edit-mode-indicator {
   display: block;
   min-block-size: 1em;
-  margin-inline-end: auto;
   color: var(--state-caution-color);
   font-weight: var(--font-label-weight);
   font-size: clamp(0.75rem, 1.8vmin, 1.1rem);

@@ -238,7 +238,7 @@ DeckLook is a new Feature with its own Tasks folder and its own numbering (`docs
 
 - [x] [Task 01 — Saira Condensed assets, licence and font loading](./Tasks/Task-01-SairaFontAssets.md) — depends on: none — size: S — amended 2026-12-30: `@font-face` metric overrides and the 1.0 em font-box probe
 - [x] [Task 02 - Deck palette, surfaces, contour background, tile typography and ring tokens](./Tasks/Task-02-TileTokensAndSurfaces.md) - depends on: Task 01 - size: M - amended 2026-12-30: picker chrome `line-height: 1.2`, verification at 319 tests; focus offset `calc(-1 * var(--tile-ring-width) - 5px)` (contract v3: Chromium's whole-pixel `outline-offset`, expected -7px / -11px)
-- [ ] [Task 03 — Grid arrangement, free right column and settings placement](./Tasks/Task-03-GridAndSettingsColumn.md) — depends on: Task 02 — size: M — amended 2026-12-30: container-unit art squares (fuel dial, gear glyph with chevron reservation, operator glyph)
+- [x] [Task 03 — Grid arrangement, free right column and settings placement](./Tasks/Task-03-GridAndSettingsColumn.md) — depends on: Task 02 — size: M — amended 2026-12-30: container-unit art squares (fuel dial, gear glyph with chevron reservation, operator glyph)
 - [ ] [Task 04 — Offline bottom band and offline spec updates](./Tasks/Task-04-OfflineBand.md) — depends on: Task 03 — size: M — amended 2026-12-30: band word `line-height: 1` relies on the Task 01 metric overrides
 - [ ] [Task 05 — Display variants: QDRIVE, decouple, gear, operator, fuel and the muted em dash](./Tasks/Task-05-DisplayVariants.md) — depends on: Task 04 — size: M — amended 2026-12-30: leave the Task 03 art sizing in place
 - [ ] [Task 06 — DeckLook acceptance tests](./Tasks/Task-06-DeckLookAcceptanceTests.md) — depends on: Task 05 — size: M

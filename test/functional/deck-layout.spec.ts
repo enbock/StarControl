@@ -61,8 +61,15 @@ for (const viewport of VIEWPORTS) {
 
       const gridBox = await boxOf(page.locator('deck-grid'));
       const settingsRowBox = await boxOf(page.locator('deck-settings-button'));
-      expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(settingsRowBox.y + settingsRowBox.height + BOX_TOLERANCE_PX);
-      expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(settingsRowBox.y + BOX_TOLERANCE_PX);
+      expect(settingsRowBox.x).toBeGreaterThanOrEqual(
+        gridBox.x + gridBox.width - BOX_TOLERANCE_PX,
+      );
+      expect(settingsRowBox.x + settingsRowBox.width).toBeLessThanOrEqual(
+        metrics.innerWidth + BOX_TOLERANCE_PX,
+      );
+      expect(settingsRowBox.y + settingsRowBox.height).toBeLessThanOrEqual(
+        metrics.innerHeight + BOX_TOLERANCE_PX,
+      );
     });
 
     test('lays out 15 equally sized slots in a 5 x 3 grid', async ({ page }) => {
