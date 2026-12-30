@@ -1055,6 +1055,128 @@ Verdict: **feasible with caveats**.
 - Risk: ten web servers under `workers: 4` and the ~8 s cycle observation per viewport grow the suite time.
 - Accepted limitations (unchanged): no authentication on the LAN write path; the masked gear art is not visible in OS forced-colors mode (operator glyphs are masked too; the text states and edit controls are plain DOM).
 
+## Technical Design — User Story 9: H2 and QT fuel arcs
+
+### Scope and how the story is sliced
+
+Story 9 is the last story: the display-only `h2-fuel` and `qt-fuel` buttons, drawn as E-F arcs with the percentage as a number. Both values are already mirrored since Task 9: `VehicleGameState.hydrogenFuel: number | null` and `quantumFuel: number | null` (0..1). `hydrogen_fuel` is a non-optional float, so a present `instruments` message without the field maps to `0` (a valid level, shown as `0%` critical); `quantum_fuel` is `optional`, so absent maps to `null` (a vehicle without quantum fuel capacity); no vehicle or no `flight` message gives `null` for both. No Core, codec, mapper, endpoint or server change: the story is a pure display module, one parameterised plugin registered twice, its CSS and the tests.
+
+Delivered: `View/Buttons/Fuel/fuelDisplay.ts` (thresholds, rounding, clamping, display key, value text); `fuelCatalog.ts` (two entries: kind, type, caption, title); `FuelPlugin` (one class, two instances, `command: null`); the `<fuel-art>`/`<fuel-dial>`/`<fuel-arc>`/`<fuel-value>`/`<fuel-end>` DOM and its conic-gradient CSS; the `--state-critical-color` palette token, the fuel tokens and state rules; the registry entries `h2-fuel` and `qt-fuel` last; `SHARED_LAYOUT` with the two fuel types (14 assigned, 1 empty); the Story 9 `test.skip` in `story-8-acceptance.spec.ts` removed and the picker/shared-layout literals of Stories 7/8 followed; `fuel-harness.spec.ts` and `story-9-acceptance.spec.ts` at both viewports.
+
+Not in this story: a fuel command (display only, AC 6), game thresholds (the agreed 25 % / 10 % are the product rule; StarDeck's `fields.toml` uses 50 % / 20 %), segmented wedges or rounded arc caps, CIG fuel icons (none exist for the arc in `tools/sc-icons`), animation, unit conversion, a separate `%` element.
+
+### Acceptance criteria coverage
+
+| AC | Proof |
+| --- | --- |
+| 1 - H2 Fuel shows hydrogen fuel as an E-F arc filled in proportion and the percentage as a number | `fuelDisplay.test.ts` (percent/fill/threshold table); `fuel-harness.spec.ts` (art, fill sweep in degrees, `70%` value, caption `H2 FUEL`, fit and contrast at both viewports); `story-9-acceptance.spec.ts` (harness and the 8435 demo) |
+| 2 - QT Fuel shows quantum fuel in the same style and percentage | the same tests for `qt-fuel`; `createDeckButtonRegistry.test.ts` (types, captions, titles, icons, commands) |
+| 3 - low <= 25 % orange, critical <= 10 % red, above 25 % cyan | `fuelDisplay.test.ts` boundary table; `fuel-harness.spec.ts` and `story-9-acceptance.spec.ts` (`data-state`, arc colour, ring accent, fill sweep, value text, contrast >= 3:1 arc and >= 4.5:1 text) |
+| 4 - no `quantum_fuel` shows `—` on QT | harness `quantumFuel: null` with `hydrogenFuel: 0.9`: QT `unavailable` with one `—` and no art, H2 `90%` normal |
+| 5 - no vehicle data shows `—` on both | harness `withVehicle: false` and `hydrogenFuel: null`; 8435 demo steps 9 and 11 |
+| 6 - a tap on a fuel button sends no action | display-only `<button-face>` root and `command: null`; harness and real-page click/tap with zero `/action` after the negative settle and no warning; `Tab` never focuses a fuel tile |
+| 7 - captions `H2 FUEL` / `QT FUEL` | catalog and registry tests; harness, 8435 and the 8436 offline banners `H2 FUEL OFFLINE` / `QT FUEL OFFLINE` |
+
+### Fuel display rules (`fuelDisplay.ts`)
+
+Pure module `src/Application/Deck/View/Buttons/Fuel/fuelDisplay.ts` (view-tests scope, so `npm test` runs it; imports only `NO_DATA_TEXT` from `ButtonFace.ts`):
+
+```typescript
+type FuelLevel = 'normal' | 'low' | 'critical';
+type FuelDisplay =
+  | { kind: 'unavailable' }
+  | { kind: 'reading'; level: FuelLevel; percent: number; fill: number };
+describeFuel(value: number | null | undefined): FuelDisplay
+fuelDisplayKey(display: FuelDisplay): string
+fuelValueText(display: FuelDisplay): string
+LOW_FUEL_PERCENT = 25; CRITICAL_FUEL_PERCENT = 10;
+```
+
+- `unavailable`: `value` is `null`, `undefined` or not finite (the mapper already maps non-finite floats to `null`; the module stays total for direct calls). Rendered with the shared `unavailable` face state and a single `<button-face-value>—</button-face-value>` (`FUEL_NO_DATA_TEXT = NO_DATA_TEXT`, em dash U+2014).
+- reading: `clamped = min(1, max(0, value))`; `percent = Math.round(clamped * 100)`; `fill = percent / 100` (the arc matches the printed number: `0.004` shows `0%` and an empty arc, not a sliver).
+- **level is decided on the rounded percent** (Gemini confirmed): `percent <= 10` -> `critical`, `percent <= 25` -> `low`, otherwise `normal`. The printed number and the colour never disagree: `0.254` shows `25%` low (orange), `0.255` shows `26%` normal (JS `0.255 * 100 = 25.5` rounds up), `0.104` shows `10%` critical, `0.105` shows `11%` low. Rejected: classifying on the raw ratio (a tile could print `25%` in cyan or `10%` in orange and contradict the AC).
+- `fuelDisplayKey`: `'unavailable'` or `${level}:${percent}`; `0.70` -> `0.72` changes, `0.701` -> `0.704` keeps `normal:70` and writes nothing (the 20 Hz DOM skip).
+- `fuelValueText`: `—` or `${percent}%`.
+- Frozen displays; thresholds and the boundary table pinned in `fuelDisplay.test.ts` (`1` -> 100 normal fill 1, `0.26` -> 26 normal, `0.255` -> 26 normal, `0.25` -> 25 low, `0.254` -> 25 low, `0.11` -> 11 low, `0.105` -> 11 low, `0.10` -> 10 critical, `0.104` -> 10 critical, `0.006` -> 1 critical, `0.004` -> 0 critical fill 0, `-0.5` -> 0 critical, `1.5` -> 100 normal, `null`/`undefined`/`NaN`/`±Infinity` unavailable).
+
+### The E-F arc tile: DOM, CSS and `FuelPlugin`
+
+- **Catalog** (`fuelCatalog.ts`, pure, in the view-tests glob): `FuelEntry { kind: 'hydrogen' | 'quantum'; type: ButtonTypeId; caption: string; title: string }`; `FUEL_ENTRIES` (frozen, hydrogen then quantum): `h2-fuel` / `H2 FUEL` / `H2 Fuel`, `qt-fuel` / `QT FUEL` / `QT Fuel`; `FUEL_BUTTON_TYPES`; default `fuelEntryFor(kind)` throwing `Unknown fuel kind "<kind>".`. `icon` is `null` for both (no arc asset exists in `tools/sc-icons`; the tile draws its own arc), so the picker entries carry no `<picker-icon>`.
+- **`FuelPlugin`** (`FuelPlugin.ts`): `constructor(entry: FuelEntry)`; `type`/`caption`/`title` from the entry, `icon = null`, `command = null`. `create(host)` builds a display-only `createButtonFace({ caption, interactive: false })`, appends it to the host, and creates once: the art root `<fuel-art>` with `<fuel-dial>` holding `<fuel-arc aria-hidden="true">`, `<fuel-value>` (readable text), `<fuel-end data-end="empty" aria-hidden="true">E</fuel-end>` and `<fuel-end data-end="full" aria-hidden="true">F</fuel-end>`; and the cached no-data `<button-face-value>—</button-face-value>`. `lastKey` starts `undefined`.
+- `update(state)`: `value = entry.kind === 'hydrogen' ? state.game.vehicle?.hydrogenFuel ?? null : state.game.vehicle?.quantumFuel ?? null`; `display = describeFuel(value)`; `key = fuelDisplayKey(display)`; equal -> return (zero writes). Otherwise `lastKey = key`; `face.setState(display.kind === 'reading' ? display.level : 'unavailable')`; reading: `root.style.setProperty('--fuel-fill', String(display.fill))` and `value.textContent = fuelValueText(display)` (write only when the text differs); unavailable: `root.style.removeProperty('--fuel-fill')` so no stale inline fill remains; the content swap compares `face.content.firstElementChild` with the wanted node (art root or no-data value) and replaces only when different - cold-start safe (the first `update` renders art or `—`), like `GearTogglePlugin` after Task 35. `destroy()` removes the face root.
+- **DOM** per tile: `<button-face>` -> `<button-face-caption>H2 FUEL</button-face-caption>` + separator + `<button-face-content>`; a reading puts the art root there; `unavailable` puts one `<button-face-value>—</button-face-value>`.
+- **CSS** (`deck.css`): the shared palette adds `--state-critical-color: #ff5a52` (the first red; the existing tokens are nominal `#00e6b0`, caution `#fac848`, caution-deep `#e88c28`, idle `#9fb0c2`); fuel tokens `--fuel-low-color: var(--state-caution-deep-color)`, `--fuel-critical-color: var(--state-critical-color)`, `--fuel-track-color: var(--slot-edge)`, `--fuel-arc-thickness: clamp(6px, 1.5vmin, 14px)`. Face state rules (scoped like the gear/decouple rules): `deck-button > button-face[data-state="normal"] { --fuel-color: var(--button-accent); }` (the default cyan `#4db8ff`, no new token), `[data-state="low"]` and `[data-state="critical"]` set `--button-accent` and `--fuel-color` to their token, so the ring follows the level; `unavailable` keeps the shared edge-ring/muted-value rule. Rig (probed in Chromium 161 at 1080 x 490):
+
+```css
+fuel-art { position: absolute; inset: 0; display: grid; place-items: center; }
+fuel-dial { position: relative; display: grid; place-items: center; block-size: 100%; max-inline-size: 100%; max-block-size: 100%; aspect-ratio: 1; }
+fuel-arc {
+  grid-area: 1 / 1;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 50%;
+  --fuel-sweep: calc(var(--fuel-fill, 0) * 270deg);
+  background:
+    conic-gradient(from 225deg, var(--fuel-color) 0 var(--fuel-sweep), transparent var(--fuel-sweep)),
+    conic-gradient(from 225deg, var(--fuel-track-color) 0 270deg, transparent 270deg);
+  mask-image: radial-gradient(closest-side, transparent calc(100% - var(--fuel-arc-thickness)), #000 calc(100% - var(--fuel-arc-thickness)));
+}
+fuel-value { grid-area: 1 / 1; display: block; color: var(--button-value-color); font-weight: 700; font-size: clamp(0.95rem, 3vmin, 1.6rem); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
+fuel-end { position: absolute; inset-block-end: 0; display: block; color: var(--button-caption-color); font-weight: 700; font-size: clamp(0.62rem, 1.6vmin, 0.9rem); line-height: 1; }
+fuel-end[data-end="empty"] { inset-inline-start: 10%; }
+fuel-end[data-end="full"] { inset-inline-end: 10%; }
+```
+
+- The arc spans 270 deg from bottom-left (225 deg) clockwise through the top to bottom-right (135 deg); the bottom quadrant is the gap with the `E` and `F` ends (E at the empty end, F at the full end). `--fuel-sweep` lives on `fuel-arc` (not `:root`) so it re-evaluates the `--fuel-fill` written on the root; the fill gradient is listed before the track gradient; `0` is `0 0deg, transparent 0deg` (no sliver) and `100` fills the full 270 deg. The dial is a `min(content height, content width)` square (109 px at 1080 x 490; value box ~30 x 18 px, fit inside the ring hole) and the whole art sits absolutely in the `position: relative` content box (the Task 35 lesson). Explicit `display` on every new tag.
+- Probed computed values: `getComputedStyle(root).getPropertyValue('--fuel-fill')` returns the inline number (`0.22`); `getComputedStyle(arc).backgroundImage` serializes the substituted angles (`conic-gradient(from 225deg, rgb(232, 140, 40) 0deg, rgb(232, 140, 40) 59.4deg, rgba(0, 0, 0, 0) 59.4deg), conic-gradient(from 225deg, rgb(44, 57, 71) 0deg, rgb(44, 57, 71) 270deg, rgba(0, 0, 0, 0) 270deg)` for fill 0.22 = 59.4 deg); `--fuel-color` and `--button-accent` resolve to `#e88c28` in `low`.
+
+### Registration, picker entries and the shared layout
+
+- `createDeckButtonRegistry()` registers `new FuelPlugin(entry)` for `FUEL_ENTRIES` after the nine operator modes; order (14): `quantum-travel`, `gear-toggle`, `decouple-toggle`, nine `operator-mode-*`, `h2-fuel`, `qt-fuel` - the order Story 8 AC 6 names (Quantum Travel, Gear, Decouple, operator modes, H2 Fuel, QT Fuel, Empty).
+- The picker is registry-derived, so the two entries appear with the titles `H2 Fuel` and `QT Fuel`, no icon, before `Empty`: 15 options on the shared page (14 + Empty) and 22 in the harness (14 + 7 stubs + Empty). Still 3 rows of 8 at 1080 x 490 in the harness and 2 rows on the shared page (fit pinned by the picker fit tests).
+- `support/deckServers.ts`: `SHARED_LAYOUT = layoutStartingWith('quantum-travel', 'gear-toggle', 'decouple-toggle', ...OPERATOR_MODE_BUTTON_TYPES, ...FUEL_BUTTON_TYPES)` (imported from the catalog), 14 assigned + 1 empty; 8435/8436 serve it automatically. No new server ports; README unchanged.
+- The specs that pin the lists: `story-8-acceptance.spec.ts` (`PRODUCTION_OPTIONS` + 2, `HARNESS_OPTION_COUNT` 22, `SHARED_OPTION_COUNT` 15, the "fourteen assignable buttons" test title, `SHARED_EDIT_LABELS` with `Assign slot 13: H2 Fuel`, `Assign slot 14: QT Fuel`, `Assign slot 15: empty`, the `SHARED_LAYOUT` expectation `[...PRODUCTION_OPTIONS.map(type), null]`, and the Story 9 `test.skip` removed); `picker-harness.spec.ts` (`OPTION_COUNT` 22, `PRODUCTION_OPTIONS` built with `...FUEL_ENTRIES`); `story-7-acceptance.spec.ts` derives placeholders and Tab stops from `SHARED_LAYOUT` and the registry (`command !== null`), so the two display-only types are skipped without a code change (verify only).
+- Story 7's 8435 Tab-order test and Story 8's operator tests keep working because both derive from the registry and `SHARED_LAYOUT`.
+
+### Display-only behaviour and accessibility
+
+- `command: null` and the non-interactive `<button-face>` root: `DeckSlotView` attaches no dispatch listener, the tile is not focusable and a tap sends nothing. Story 9's specs assert a trusted click/tap sends zero `/action` requests after the negative settle and shows no warning; `Tab` never lands in a fuel slot.
+- Accessible text: the face reads `H2 FUEL 70%` (caption, white-space separator, value text); `E`, `F` and the arc are `aria-hidden="true"`. No `aria-label` on `<button-face>` (a generic role must not be named), no `aria-pressed`, no `aria-live`; the colour never carries the information alone - the percentage is the readable, colour-independent cue (WCAG 1.4.1) and the arc is decorative emphasis.
+- Contrast on the tile `#1a222c` (same formula as the earlier stories): normal cyan `#4db8ff` 7.35:1, low `#e88c28` 6.27:1, critical `#ff5a52` 5.22:1 (arc and ring >= 3:1 non-text threshold; all also >= 4.5:1); value `#e8eef5` 13.73:1, caption `#9fb0c2` 7.23:1, unavailable value `#7d8b99` 4.60:1, offline banner word/caption 5.06:1 (as before). The track `#2c3947` (1.36:1) is a decorative track, not information.
+- Known limitation: the conic-gradient arc (a background image plus a mask) disappears in OS forced-colors mode, like the masked gear/operator art; the percentage text stays. Recorded as a follow-up.
+
+### Tests and the replaced skip
+
+- `fuel-harness.spec.ts` (own `pageErrors` fixture, `BROWSER_ARGS`, `VIEWPORTS` loop): reading tiles (state, fill, sweep angle, value, caption, art parts); the boundary table; `quantumFuel: null` (QT `—`, H2 value); `withVehicle: false` and `hydrogenFuel: null` (both `—`); the two hydrogen layers named apart (`hydrogenFuel: 0` is the mapper's absent-field-in-present-instruments case, `0%` critical; `hydrogenFuel: null` is the no-vehicle/non-finite case, `—`); cold start `—` <-> art; DOM skip for an identical snapshot and a repeated key (`0.701` -> `0.704`); value change (`0.70` -> `0.72`) keeps the same `<fuel-art>` node while the root `style` and the `<fuel-value>` text change, level change (`0.30` -> `0.25`) writes only the expected root/style/value updates, and `--fuel-fill` is empty after returning to `unavailable`; no `/action` on click and not focusable; fit, geometry and contrast at both viewports (dial square, arc = dial, value inside the hole incl. `100%`, E/F inside the dial, no content overflow); offline banner `H2 FUEL OFFLINE` / `QT FUEL OFFLINE`, no face, reconnect.
+- `story-9-acceptance.spec.ts` (AC-named, both viewports): AC 1/2 (H2 and QT reading, E-F arc, percent, captions); AC 3 (threshold boundary states and colours); AC 4 (QT `—` with a vehicle, H2 unaffected); AC 5 (no vehicle, both `—`; `hydrogenFuel: null` vs `hydrogenFuel: 0` named apart); AC 6 (tap sends nothing, not focusable); AC 7 (captions in all states and offline); fit/contrast; 8435: first snapshot equals `SHARED_LAYOUT`, the two fuel slots show the demo values, the tiles are awaited to a non-empty state first, then an 8 s sample every 50 ms (the 6 s cycle repeats, so 8 s covers every step) read atomically inside one `page.evaluate` per tick: per sample `—` <-> `unavailable`, otherwise `data-state` equals the level of the printed percent and fill = percent / 100; H2 sees normal values, `22%` low and `—`; QT sees normal values, `8%` critical and `—`; a real tap on both tiles sends zero `/action`; 8436: `H2 FUEL OFFLINE` / `QT FUEL OFFLINE` banners, no `deck-button`/`button-face`, banner opacity 0.55, contrast, inert tap, not focusable.
+- Existing specs updated with the layout: see the registration section. The single remaining `test.skip` (`story-8-acceptance.spec.ts`, file level) is replaced by the exact 15-option picker list on 8435.
+
+### Decisions and rejected alternatives
+
+- **One `fuelDisplay` for both fuels, level on the rounded percent** (Gemini confirmed): percent, fill, level and the display key all derive from one rounded integer, so the number, the arc sweep, the colour and the DOM skip never disagree (0.254 prints `25%` orange; 0.255 prints `26%` cyan; 0.004 prints `0%` with an empty arc). Rejected: classifying on the raw ratio (a printed `25%` in cyan contradicts the AC); separate H2/QT display modules (identical rules, drift).
+- **Continuous 270 deg conic-gradient arc with a radial-gradient mask (no SVG, no segments)** (Gemini confirmed): pure CSS, no SVG namespace in the plugin, crisp at 109 px and 311 px, the sweep angle serializes in `backgroundImage` and is directly assertable; `--fuel-fill` written on the root, `--fuel-sweep` declared on `fuel-arc`. Rejected: the reference's segmented wedges (quantize the fill, cramped in a 109 px dial, needs a repeating mask or 20 elements), an inline SVG arc with `pathLength`/`stroke-dashoffset` (namespace DOM, an extra SVG-bearing element), a conic gradient without a mask (a pie, not an arc).
+- **Colours: cyan = the existing accent, orange = `--state-caution-deep-color`, red = the new `--state-critical-color`; white number; the ring follows the level** (Gemini confirmed): one new literal (`#ff5a52`, 5.22:1), the low colour reuses the palette's orange instead of adding a second amber; the number stays white (13.73:1) because tinted digits are harder to read in a dark cockpit and the number is the colour-independent cue; the ring carries the same warning colour as the arc. Rejected: `--state-caution-color` amber for low (the AC says orange; amber is the edit-mode/decouple colour), colouring the number (lower contrast, colour-only warning), a ring that stays cyan (weaker at-a-glance warning).
+- **`command: null`, display-only `<button-face>`, no `aria-label`** (as Stories 5-7): a tap sends nothing by construction; the accessible text is `H2 FUEL 70%` with `E`/`F` and the arc hidden; no focus stop that does nothing. Rejected: an interactive button with a no-op command (a dead control), naming the generic `button-face` with `aria-label`.
+- **Clear `--fuel-fill` on `unavailable`** (Gemini catch): no stale inline property on the root when the arc is not shown; `—` uses the shared muted rule. Rejected: leaving the previous fill inline (harmless today, misleading in snapshots and DOM checks).
+- **Fuel tiles join `SHARED_LAYOUT` (8435/8436) and the Story 8 skip is removed**: the shared pair exercises both real tiles on the demo cycle (H2 normal -> `22%` low -> `—`; QT normal -> `8%` critical -> `—`; the cycle has no H2 critical and no QT low step) and the offline banners; the picker gains its two entries with no code beyond the registry; no new servers or ports. Rejected: a new fuel server pair (port sprawl; the shared pair already covers the story), keeping the two types out of the layout (the real page would not show the new buttons).
+- **The two fuel plugins are last in the registry** (one class, two entries, shared with the catalog like the operator modes): the picker order matches Story 8 AC 6, the titles `H2 Fuel`/`QT Fuel` differ from the tile captions like the other buttons (`GEAR`/`Gear`).
+- **Review hygiene in the same story (Task 53)**: the duplicated operator/picker/edit/layout reading helpers and the mutation probe move into `support/deckViewPage.ts` before the fuel specs are written, so the new specs import them instead of adding a fifth copy (picks up the Task 43 Minor, the Task 50 Minor 2, the Task 51 Minor and the Task 40 `sitsInSlotOutsideButton` Nit).
+- **Gemini review.** Submitted to the same session (https://gemini.google.com/app/e37ac042a8008ed7) in two turns and released ("Yes — build it this way", no Blocker/Major). Turn 1 answered "Yes — build it this way" (continuous arc without segments, level on the rounded percent, white number with coloured arc and ring) and its catches were taken in: `--state-caution-deep-color` is the existing token name (the low token aliases it); `--fuel-sweep` is declared on `fuel-arc` and `--fuel-fill` is removed (`style.removeProperty`) when the tile becomes `unavailable`; `fuel-dial` carries `max-block-size: 100%` beside `max-inline-size: 100%`, the fill gradient is listed before the track gradient, and `0%`/`100%` are probed for a sliver/seam; the picker fits with 15 entries at 1080 x 490 (22 in the harness, still 3 rows of 8) and the Story 7/8 specs are audited for hardcoded 12-assigned / 3-empty expectations; the proto presence asymmetry (absent `hydrogen_fuel` inside present instruments = `0` -> `0%` critical, absent `quantum_fuel` = `null` -> `—`) is covered beside the cold-start and repeated-key (`0.701` -> `0.704`) cases; the 8435 cycle assertions name every level the demo cycle actually produces with an 8 s window. Turn 2 (release) took in: Task 55 deletes the transitional `TWELVE_PRODUCTION_TYPES` constant outright; the two-hydrogen-layer cases are named apart in the harness and acceptance specs; the 0.70 -> 0.72 update keeps the same `<fuel-art>` node and `--fuel-fill` is empty after `unavailable`; the picker checks both horizontal fit (`Quantum Navigation`) and total height for the 22-option harness picker and the 15-option shared picker at 1080 x 490; the 8435 sample loop awaits a non-empty state on both fuel tiles first and reads state, text and fill atomically inside one `page.evaluate` per tick; `layoutSlotIndex` stays pure in `deckServers.ts` (no `@playwright/test` import, so `playwright.config.ts` keeps loading it); Task 55 scans for any remaining hardcoded 12/3 slot counts (the 8435 Tab walk is unchanged because the fuel types are display-only).
+- **Picked up from review follow-ups**: the helper consolidation Nits of Tasks 43, 50 and 51 and the `sitsInSlotOutsideButton` Nit of Task 40 (Task 53); the Story 9 `test.skip` and the fuel picker entries (Tasks 54/55). Not picked up here and still open: the manual live `ListTriggerableActions` checks, the real-game taps, the physical-phone checks (fuel tiles added to that list), the `GM` choice, the Task 44 `FileLayoutStorage` read-error wording, the Task 48 failed-save focus minor and the narrow edit-mode sub-case, the Task 39 `NodeStateSocket` flake note, the `--repeat-each=2` note for the serial assignment spec (the fuel specs are read-only and repeat safely), and the remaining recorded Nits.
+
+### Feasibility
+
+Verdict: **feasible with caveats**.
+
+- No Blocker; no new dependency; no Core, codec, telemetry, mapper, server or endpoint change. The view gains one pure display module, one catalog, one plugin class registered twice, one palette token and the arc CSS; the tests gain one harness spec, one acceptance spec and the list updates of Stories 7/8.
+- Caveat: no real game here; the demo cycle and crafted harness snapshots exercise every level the cycle produces (the cycle has no H2 critical step and no QT low step; those come from harness snapshots). A real-game check of the two telemetry fields against the HUD stays a manual check.
+- Caveat: the reference E-F arc is a segmented dial; this design draws a continuous 270 deg arc (Gemini confirmed) - a visual difference, not an AC deviation ("an E-F arc filled in proportion to the value").
+- Risk: `100%` inside the 109 px dial at 1080 x 490 - the fit check pins the value box inside the ring hole for `100%`; only the clamp values or the ring thickness move.
+- Risk: the `aria-hidden` `E`/`F` letters are small (~9.9 px at 1080 x 490) - decorative ends of the arc, contrast 7.23:1; the phone check covers the look.
+- Risk: the forced-colors limitation of masked/conic-gradient art is inherited (the percentage stays readable).
+- Caveat: the Story 7/8 layout literals are updated with the layout (Task 55); a missed literal shows up as a failing story-7/8 test at both viewports.
+
 ## Task Breakdown
 
 ### User Story 1 — Deck page and slot grid
@@ -1132,6 +1254,14 @@ Verdict: **feasible with caveats**.
 - [x] [Task 50 — Story 8 operator mode acceptance tests and the Story 3-7 un-skips](./Tasks/Task-50-Story8OperatorModeAcceptance.md) — depends on: Task 43, Task 48, Task 49 — size: M
 - [x] [Task 51 — Story 8 edit mode, picker and assignment acceptance tests](./Tasks/Task-51-Story8EditModeAcceptance.md) — depends on: Task 46, Task 47, Task 48, Task 49, Task 50 — size: L
 
+### User Story 9 — H2 and QT fuel arcs
+
+- [ ] [Task 52 — Fuel display rules](./Tasks/Task-52-FuelDisplay.md) — depends on: Task 51 — size: S
+- [ ] [Task 53 — Review follow-up hygiene: shared spec helpers in `support/deckViewPage.ts`](./Tasks/Task-53-ReviewHygiene.md) — depends on: Task 51 — size: M
+- [ ] [Task 54 — Fuel catalog, H2/QT fuel plugins, tile styles, registry entries and picker list pins](./Tasks/Task-54-FuelPlugin.md) — depends on: Task 52, Task 53 — size: M
+- [ ] [Task 55 — Shared layout with the fuel tiles and the Story 9 picker un-skip](./Tasks/Task-55-SharedLayoutAndUnskip.md) — depends on: Task 54 — size: M
+- [ ] [Task 56 — Story 9 acceptance tests](./Tasks/Task-56-Story9AcceptanceTests.md) — depends on: Task 54, Task 55 — size: M
+
 ## Suggested Implementation Order
 
 1. Task 1 first: it fixes the tsconfig set (five configs by Task 8) and the npm scripts every other task relies on.
@@ -1186,3 +1316,10 @@ Verdict: **feasible with caveats**.
 4. Task 48 (picker) follows 46 and 47; Task 49 (shared layout with operator modes, editable servers 8437/8438, story-7 keyboard update) follows 43 and 45 and can run alongside 47 and 48.
 5. Task 50 (operator mode acceptance tests and the Story 3-7 un-skips) follows 43, 48 and 49, and runs after 49 so the story-7 spec file is not edited twice.
 6. Task 51 last: the edit-mode and picker acceptance tests at both viewports and the serial editable-server assignment spec on 8437/8438.
+
+### User Story 9 — H2 and QT fuel arcs
+
+1. Tasks 52 (fuel display rules) and 53 (review hygiene: shared spec helpers) are independent after Task 51 and can run in either order; Task 53 runs before the fuel specs so they reuse the moved helpers.
+2. Task 54 builds the catalog and the `FuelPlugin` on the display rules (Task 52), adds the CSS, registers `h2-fuel` and `qt-fuel`, updates the picker list pins of `picker-harness.spec.ts` and `story-8-acceptance.spec.ts` (it runs after Task 53 because both edit those specs) and adds `fuel-harness.spec.ts`.
+3. Task 55 extends `SHARED_LAYOUT` with the two fuel types, updates the layout-derived literals of `story-7-acceptance.spec.ts` and `story-8-acceptance.spec.ts` and removes the Story 9 `test.skip`.
+4. Task 56 last: the AC-named acceptance spec at both viewports and the real-page checks on 8435 and 8436.
