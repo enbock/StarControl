@@ -22,6 +22,16 @@ test('registers the gear-toggle plugin with caption GEAR and the gear-toggle com
   assert.equal(plugin.command, 'gear-toggle');
 });
 
+test('registers the decouple-toggle plugin with caption DECOUPLE and the decouple-toggle command', () => {
+  const plugin = createDeckButtonRegistry().find('decouple-toggle');
+  if (plugin === undefined) {
+    throw new Error('The production registry has no decouple-toggle plugin.');
+  }
+  assert.equal(plugin.type, 'decouple-toggle');
+  assert.equal(plugin.caption, 'DECOUPLE');
+  assert.equal(plugin.command, 'decouple-toggle');
+});
+
 test('returns a fresh registry with fresh plugins on every call', () => {
   const first = createDeckButtonRegistry();
   const second = createDeckButtonRegistry();

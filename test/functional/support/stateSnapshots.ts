@@ -14,6 +14,7 @@ export interface StateSnapshotOptions {
 export interface OnlineStateSnapshotOptions extends StateSnapshotOptions {
   readonly gear?: GearDeployment | null;
   readonly hydrogenFuel?: number;
+  readonly ifcsCoupled?: boolean | null;
   readonly operatorMode?: OperatorMode | null;
   readonly quantumTravel?: QuantumTravelState | null;
   readonly withVehicle?: boolean;
@@ -36,6 +37,7 @@ export type OnlineStateSnapshot = StateSnapshotMessage<OnlineGameState>;
 const DEFAULT_REVISION = 0;
 const DEFAULT_GEAR: GearDeployment = 'deployed';
 const DEFAULT_HYDROGEN_FUEL = 0.9;
+const DEFAULT_IFCS_COUPLED = true;
 const DEFAULT_OPERATOR_MODE: OperatorMode | null = null;
 const QUANTUM_FUEL = 0.5;
 
@@ -68,7 +70,7 @@ export function onlineStateSnapshot(options: OnlineStateSnapshotOptions = {}): O
             ? null
             : {
                 gear: options.gear === undefined ? DEFAULT_GEAR : options.gear,
-                ifcsCoupled: true,
+                ifcsCoupled: options.ifcsCoupled === undefined ? DEFAULT_IFCS_COUPLED : options.ifcsCoupled,
                 hydrogenFuel: options.hydrogenFuel ?? DEFAULT_HYDROGEN_FUEL,
                 quantumFuel: QUANTUM_FUEL,
                 quantumTravel: options.quantumTravel ?? null,

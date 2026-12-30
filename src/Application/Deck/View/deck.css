@@ -15,6 +15,8 @@
   --gear-deploying-color: #fac848;
   --gear-retracting-color: #e88c28;
   --gear-color: #c7d3e0;
+  --decouple-coupled-color: #00e6b0;
+  --decouple-decoupled-color: #fac848;
   --focus-color: #4db8ff;
   --action-warning-bg: #ffb020;
   --action-warning-color: #1a1205;
@@ -125,6 +127,22 @@ deck-button > button[data-state="deployed"] {
 deck-button > button[data-state="retracting"] {
   --button-accent: var(--gear-retracting-color);
   --gear-art-color: var(--gear-retracting-color);
+}
+
+deck-button > button[data-state="coupled"] {
+  --button-accent: var(--decouple-coupled-color);
+}
+
+deck-button > button[data-state="decoupled"] {
+  --button-accent: var(--decouple-decoupled-color);
+}
+
+deck-button > button[data-state="coupled"] button-face-value {
+  color: var(--decouple-coupled-color);
+}
+
+deck-button > button[data-state="decoupled"] button-face-value {
+  color: var(--decouple-decoupled-color);
 }
 
 button-face-caption {
