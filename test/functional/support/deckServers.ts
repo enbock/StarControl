@@ -1,5 +1,9 @@
 import { FUEL_BUTTON_TYPES } from '../../../src/Application/Deck/View/Buttons/Fuel/fuelCatalog.js';
 import { OPERATOR_MODE_BUTTON_TYPES } from '../../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
+import {
+  REQUEST_BUTTON_TYPES,
+  UNLOCK_ALL_PORTS_ENTRY,
+} from '../../../src/Application/Deck/View/Buttons/RequestAndPort/requestAndPortCatalog.js';
 import DeckLayout from '../../../src/Core/Deck/DeckLayout.js';
 
 export interface DeckServer {
@@ -41,6 +45,11 @@ export const SHARED_LAYOUT: readonly (string | null)[] = layoutStartingWith(
   ...FUEL_BUTTON_TYPES,
 );
 
+export const REQUESTS_LAYOUT: readonly (string | null)[] = layoutStartingWith(
+  ...REQUEST_BUTTON_TYPES,
+  UNLOCK_ALL_PORTS_ENTRY.type,
+);
+
 export function layoutSlotIndex(buttonType: string): number {
   const index = SHARED_LAYOUT.indexOf(buttonType);
   if (index < 0) {
@@ -60,4 +69,6 @@ export const DECK_SERVERS: readonly DeckServer[] = [
   { name: 'shared offline', port: 8436, online: false, layout: SHARED_LAYOUT, layoutFile: playwrightLayoutFile(8436) },
   { name: 'edit demo', port: 8437, online: true, layout: null, layoutFile: playwrightLayoutFile(8437) },
   { name: 'edit offline', port: 8438, online: false, layout: null, layoutFile: playwrightLayoutFile(8438) },
+  { name: 'requests demo', port: 8439, online: true, layout: REQUESTS_LAYOUT, layoutFile: playwrightLayoutFile(8439) },
+  { name: 'requests offline', port: 8440, online: false, layout: REQUESTS_LAYOUT, layoutFile: playwrightLayoutFile(8440) },
 ];
