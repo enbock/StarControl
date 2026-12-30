@@ -2,6 +2,8 @@
 
 ### Scope and foundation
 
+**Change request 2026-12-30 (contract v5): the grid is 7 x 3 = 21 slots.** `DeckLayout` is `columns = 7`, `rows = 3`, `slotCount = 21`; `createEmptyDeckState()` builds 21 `null`s; a layout document and the `STARCONTROL_LAYOUT` seed carry 21 entries, and a stored legacy 15-slot layout file is migrated once to 21 (slots 1-15 kept, 16-21 empty, file rewritten) - the layout contracts live in the Story 8 architecture (Operator mode buttons, edit mode and slot assignment). The `deck.css` description and the bottom-row gear design in "Layout and accessibility (Story 1)" describe the Story 1 original and were superseded by DeckLook (free right column, settings button bottom right); the slot count is 21 since the change request and the implementation is DeckLook Task 08.
+
 Story 1 delivers the deck page and the architecture skeleton the other eight stories build on. It shows no game values: the telemetry collector (Story 2), the online/offline state (Story 3), the Action endpoint (Story 4) and the button types (Stories 5-9) are designed with their own stories. Two foundation pieces are part of Story 1 so the later stories only add behaviour:
 
 - the complete-state snapshot stream: `DeckStateStore` -> WebSocket `/state` -> browser mirror;
@@ -35,9 +37,9 @@ src/
 
 | Component | Layer | Responsibility |
 | --- | --- | --- |
-| `DeckLayout` | Core | `columns = 5`, `rows = 3`, `slotCount = 15`, `isSlotIndex(index)`. The only place the grid size is defined. |
+| `DeckLayout` | Core | `columns = 7`, `rows = 3`, `slotCount = 21`, `isSlotIndex(index)`. The only place the grid size is defined (5 x 3 = 15 before the 2026-12-30 change request, contract v5). |
 | `ButtonTypeId` | Core | Type alias `string`; the key of a button type and of a registry entry. |
-| `DeckState` | Core | Open data object `{ revision: number; slots: SlotAssignment[] }` as of Story 1 (Story 2 adds `game: GameState`; see the Story 2 design), `SlotAssignment = ButtonTypeId \| null`, `DeckStateListener`, `createEmptyDeckState()` (15 `null`, `revision` 0). |
+| `DeckState` | Core | Open data object `{ revision: number; slots: SlotAssignment[] }` as of Story 1 (Story 2 adds `game: GameState`; see the Story 2 design), `SlotAssignment = ButtonTypeId \| null`, `DeckStateListener`, `createEmptyDeckState()` (21 `null`, `revision` 0). |
 | `DeckStateStore` | Core | The central storage: `readState()`, `changeSlots(slots)` (validates the slot count, increments `revision`, notifies subscribers), `subscribe(listener)` returning an unsubscribe function; Story 2 adds `changeGame(game)` with `sameGameState` dedup. Pure in-memory, synchronous. |
 | `Core/Web/*` | Core | Port interfaces only, no I/O and no library types: `HttpRequest`, `HttpResponse`, `HttpRequestHandler`, `WebAssets`/`WebAsset`, `WebServer`, `StateSocket`, `StateSocketListener`, `StateStreamConnection`. |
 | `StateMessageCodec` | Application | Wire format `{ type: 'state', state: DeckState }`: `encode(state)`, `decode(text)` with strict validation, throws on invalid input. |
@@ -67,7 +69,7 @@ Browser:
 1. `index.html` loads `deck.css` and `deck.js` (the webpack bundle of `BrowserMain.ts`).
 2. `BrowserMain` defines the custom elements leaf first, creates `StateMessageCodec`, `DeckStateMirror` and a single-use `BrowserStateConnection` with a URL built from `location.protocol` (`wss:` for https, otherwise `ws:`) and `location.host`, path `/state`; it wires the connection through `StateStreamLink` (`link.onMessage` calls `mirror.receive(text)`) and calls `link.start()` (Story 2 design, Task 14; Story 1 created the connection directly and called a since-removed `mirror.start()`).
 3. Snapshot: WebSocket text frame -> `BrowserStateConnection` -> `StateMessageCodec.decode` -> `DeckStateMirror` replaces its state and notifies subscribers. Every snapshot replaces the state completely; the mirror never compares `revision` values.
-4. In Story 1 the page renders 15 placeholders from `DeckLayout` independently of the state and nothing subscribes to the mirror yet, because no view shows a value and no button type exists. The first story that shows state subscribes the page to the mirror (Story 3 wires `mirror.subscribe` to `DeckPageView.showState` and renders the offline presentation; the first concrete plugin arrives in Story 5).
+4. In Story 1 the page renders 21 placeholders from `DeckLayout` independently of the state and nothing subscribes to the mirror yet, because no view shows a value and no button type exists. The first story that shows state subscribes the page to the mirror (Story 3 wires `mirror.subscribe` to `DeckPageView.showState` and renders the offline presentation; the first concrete plugin arrives in Story 5).
 
 Button plugin seam:
 
@@ -91,7 +93,7 @@ resolveSlotContent(assignment: SlotAssignment, registry: ButtonPluginRegistry): 
 - `index.html` carries the document data only: `deck-page` (`role="main"`) with `deck-grid` (`role="group"`, `aria-label="Deck slots"`) and `deck-settings-button`. No text inside the body, no page indicator and no lock badge elements, `<link rel="icon" href="data:,">` (no favicon request failure).
 - `deck.css` carries the layout: `deck-page` is a grid with rows `1fr auto`, `100dvw × 100dvh`, `box-sizing: border-box`, safe-area padding; `deck-grid` is `repeat(5, minmax(0, 1fr))` x `repeat(3, minmax(0, 1fr))` with a small `clamp()` gap; `html, body` are `overflow: hidden` with `overscroll-behavior: none`; `body` has `touch-action: manipulation`.
 - `DeckGridView` creates `DeckLayout.slotCount` `deck-slot` elements in row-major order.
-- The settings gear sits in the auto-height bottom row, right aligned: a native `<button type="button" aria-label="Settings">` with an inline SVG gear (`aria-hidden="true"`, `focusable="false"`), at least 44 x 44 CSS px, visible `:focus-visible` style. It never covers slot 15. It has no behaviour in Story 1 (Story 8).
+- The settings gear sits in the auto-height bottom row, right aligned: a native `<button type="button" aria-label="Settings">` with an inline SVG gear (`aria-hidden="true"`, `focusable="false"`), at least 44 x 44 CSS px, visible `:focus-visible` style. It never covers the last slot (slot 21 since the 2026-12-30 change request, slot 15 in Story 1). It has no behaviour in Story 1 (Story 8).
 - An empty slot is the styled `deck-slot` element itself: `data-state="empty"`, dimmed (`--slot-empty-opacity` below 1), no child element, no `<button>`, no `tabindex`. Only the Settings button is focusable.
 
 ### Key decisions and rejected alternatives
@@ -102,7 +104,7 @@ resolveSlotContent(assignment: SlotAssignment, registry: ButtonPluginRegistry): 
 - **Views stay in `Application`.** The instruction fixes three layers with views inside Application; Gemini's proposed separate presentation ring was dismissed with that instruction. Taken from Gemini: the DOM plugin contract lives in the view layer under `Application/Deck/View/Buttons`, so Core contains no DOM type.
 - **Plugin seam without an unexercised mount branch.** Contract, registry and the pure resolver are delivered and unit-tested in Story 1; `DeckSlotView` renders only the placeholder until the first real plugin, which adds mount/update/destroy and exercises it. Rejected: shipping an untested mount path; a stub-plugin Playwright fixture is recorded as a follow-up for that story.
 - **Empty slots are not buttons.** Rejected: a disabled or `aria-disabled` `<button>` (focusable, announces a control that does nothing). A native `<button>` appears inside a slot only when a plugin mounts it.
-- **Gear in a sized bottom row.** Rejected: overlay on slot 15's corner (accidental taps, loses corner space). Taken from Gemini: the row is sized by the button (`min-block-size: 44px`), not a `dvh` cap, so it also works at the ~1080 x 490 CSS px phone viewport.
+- **Gear in a sized bottom row.** Rejected: overlay on the last slot's corner (slot 15 in Story 1, slot 21 since the 2026-12-30 change request; accidental taps, loses corner space). Taken from Gemini: the row is sized by the button (`min-block-size: 44px`), not a `dvh` cap, so it also works at the ~1080 x 490 CSS px phone viewport.
 - **Codec in Application, not Core.** The wire format is an I/O boundary concern; `decode` validates strictly and throws on invalid input.
 - **No gap when a socket opens.** The stream handler subscribes to the store at construction and adds a socket to its set before sending the snapshot.
 - **`node:http` + `ws`.** One dependency; `ws` runs with `noServer` so only `/state` upgrades, all other upgrade attempts destroy the socket; `NodeStateSocket` attaches an `error` listener so malformed frames cannot raise an uncaught exception. Rejected: hand-written RFC 6455 framing and Server-Sent Events (the agreed transport is a WebSocket).
@@ -120,5 +122,5 @@ Verdict: **feasible with caveats**.
 - Caveat: a real phone and a real LAN cannot be exercised by the automated tests. Playwright verifies the layout at 2700 x 1224 CSS px and at 1080 x 490 CSS px (approximating the Fairphone 6 browser viewport at roughly 2.5 device pixel ratio); the physical phone check stays a manual step (open `http://<pc-ip>:8420/` in landscape, allow port 8420 in the Windows firewall).
 - Caveat: the acceptance criterion gives the phone size in physical pixels (1224 x 2700). The page uses viewport-relative units and no fixed pixel dimensions, so it applies to the real CSS viewport as well.
 - Risk: mobile browser chrome changes the dynamic viewport height; `100dvh` plus `overflow: hidden` handles it, a fixed-pixel layout would not.
-- Open question (product): the design places the settings gear in a slim bottom row so it never covers slot 15. If the gear is meant to overlay the corner of slot 15, only `deck.css` changes.
+- Open question (product): the design places the settings gear in a slim bottom row so it never covers the last slot (slot 21 since the 2026-12-30 change request, slot 15 in Story 1). If the gear is meant to overlay the corner of the last slot, only `deck.css` changes.
 - Open question (product, not blocking Story 1): whether the gear should look enabled before Story 8 gives it behaviour.

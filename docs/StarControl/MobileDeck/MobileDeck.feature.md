@@ -29,6 +29,8 @@ MobileDeck turns a phone in landscape orientation into a Stream Deck-style contr
 
 ### User Story 1 — Deck page and slot grid
 
+Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid size, the Story 8 layout document/migration and the seed are updated by [DeckLook Task 08](../DeckLook/Tasks/08-Grid7x3LayoutAndMigration.task.md) (contract v5, `DeckLook/Stories/GridAndTileDimensions/GridAndTileDimensions.architecture.md`); the glass finish is the DeckLook story [Glass finish](../DeckLook/Stories/GlassFinish/GlassFinish.story.md) (DeckLook Task 09).
+
 - [x] [Task 1 — Project scaffold, toolchain and deck layout](./Tasks/01-ProjectScaffold.task.md) — depends on: none — size: S
 - [x] [Task 2 — Core deck state, store and state message codec](./Tasks/02-DeckStateAndCodec.task.md) — depends on: Task 1 — size: M
 - [x] [Task 3 — HTTP server and deck page serving](./Tasks/03-HttpServing.task.md) — depends on: Task 1 — size: M
