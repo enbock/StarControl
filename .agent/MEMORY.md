@@ -9,6 +9,7 @@
 - Open product choice: QDRIVE distance unit `Gm` (implemented) vs the story example `GM`. A `starcontrol-layout.json` from a manual session may sit (gitignored) in the repo root.
 - Open doc hygiene for the technical-architect: `Feature-MobileDeck.md` Story 8 design/AC text still says "12 production entries plus Empty", "a `test.skip` names Story 9", `SHARED_LAYOUT` "12 assigned, 3 empty" (pre-Story-9 state).
 - Open review follow-ups are in `## Follow-ups` (mostly Nits; the serial assignment spec flaked once in a full run - watch for recurrence).
+- New Feature **DeckLook** created 2026-12-30 (`docs/Epic-StarControl/Feature-DeckLook/Feature-DeckLook.md`, 4 user stories, story text only — no design yet; reference images under `Feature-DeckLook/reference/`). Next step: hand DeckLook to the technical-architect (design, tasks, Gemini release), then developer → review → commit per task.
 
 ## Decisions
 - Terminology: "StarDeck" = CIG's official Stream Deck plugin + Telemetry API reference; "StarControl" = our project.
@@ -25,6 +26,7 @@
 - Config: game connection host/port/passphrase (and demo mode) via server config file / ENV, not UI.
 - Edit mode: gear tap → edit mode (no actions sent); tap slot → list of all button types + Empty; choice applied immediately; list closes; stays in edit mode until gear tapped again.
 - Story 8 scope (user decision 2026-12-30): **User Story 8 = Operator mode buttons, edit mode and slot assignment** — the edit-mode/assignment ACs were added to Story 8 in the feature doc (formerly only the operator-mode ACs); all design references "edit mode (Story 8)" stay valid. No separate story 10.
+- DeckLook scope (user decisions 2026-12-30): grid arrangement and portrait tile dimensions like the Stream Deck Mobile reference screenshot; tile design and typography from the StarDeck sheet incl. **Saira Condensed** bundled locally (SIL OFL, licence shipped); OFFLINE as a dark **bottom band** across the tile instead of the big centred word; **display variants from the sheet are in scope** (QDRIVE digits, fuel arc, gear art, decouple word, operator look, `—`); NO page pill/page indicator, NO lock badges, NO STALE state; functions (buttons, actions, edit mode, persistence) unchanged; supersedes the earlier edge-to-edge grid/geometry and offline-look criteria (architect refreshes the Feature doc).
 
 ## Conventions
 - Project stack (from instructions): TypeScript, Node 24 unit tests, Playwright functional tests, Webpack.
