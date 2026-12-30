@@ -1,6 +1,7 @@
 import type { QuantumTravelPhase, QuantumTravelState } from '../../../../../Core/Deck/VehicleGameState.js';
+import { NO_DATA_TEXT } from '../ButtonFace/ButtonFace.js';
 
-export const QUANTUM_TRAVEL_NO_DATA_TEXT = '—';
+export const QUANTUM_TRAVEL_NO_DATA_TEXT = NO_DATA_TEXT;
 
 type StateWord = 'OFF' | 'IDLE' | 'ALIGNING' | 'COOLDOWN';
 

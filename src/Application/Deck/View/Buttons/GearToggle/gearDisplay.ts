@@ -1,6 +1,7 @@
 import type { GearDeployment } from '../../../../../Core/Deck/VehicleGameState.js';
+import { NO_DATA_TEXT } from '../ButtonFace/ButtonFace.js';
 
-export const GEAR_NO_DATA_TEXT = '—';
+export const GEAR_NO_DATA_TEXT = NO_DATA_TEXT;
 
 type StateWord = 'RETRACTED' | 'DEPLOYING' | 'DEPLOYED' | 'RETRACTING';
 
