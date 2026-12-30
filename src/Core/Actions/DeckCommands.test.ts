@@ -3,10 +3,19 @@ import test from 'node:test';
 import CommandCatalog from './CommandCatalog.js';
 import DECK_COMMANDS from './DeckCommands.js';
 
-test('lists the two Story 4 commands with their game action names', () => {
+test('lists the two Story 4 commands and the nine operator mode commands with their game action names', () => {
   assert.deepEqual(DECK_COMMANDS, [
     { command: 'gear-toggle', actionName: 'v_toggle_landing_system' },
     { command: 'decouple-toggle', actionName: 'v_ifcs_vector_decoupling_toggle' },
+    { command: 'operator-mode-flight', actionName: 'v_set_flight_mode' },
+    { command: 'operator-mode-combat', actionName: 'v_set_guns_mode' },
+    { command: 'operator-mode-turret', actionName: 'v_enter_remote_turret_1' },
+    { command: 'operator-mode-missile', actionName: 'v_set_missile_mode' },
+    { command: 'operator-mode-scanning', actionName: 'v_set_scan_mode' },
+    { command: 'operator-mode-mining', actionName: 'v_set_mining_mode' },
+    { command: 'operator-mode-quantum-navigation', actionName: 'v_set_quantum_mode' },
+    { command: 'operator-mode-refuel', actionName: 'v_set_refuel_mode' },
+    { command: 'operator-mode-salvage', actionName: 'v_set_salvage_mode' },
   ]);
 });
 
@@ -21,7 +30,7 @@ test('every command word and action name is unique and non-blank', () => {
   }
 });
 
-test('builds a catalog that resolves both production commands', () => {
+test('builds a catalog that resolves every production command', () => {
   const catalog = new CommandCatalog(DECK_COMMANDS);
 
   for (const entry of DECK_COMMANDS) {

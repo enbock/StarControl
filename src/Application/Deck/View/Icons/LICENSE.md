@@ -2,7 +2,7 @@
 
 ## Star Citizen icons
 
-The two landing-gear icons in this directory are Star Citizen user interface icons, taken unmodified from the repository `cig-oss/sc-stardeck-plugin`. Cloud Imperium Games grants the following permission for these files; the notice is reproduced verbatim from `LICENSES/LicenseRef-CIG-Assets.txt` of that repository:
+The Star Citizen icons in this directory are Star Citizen user interface icons, taken unmodified from the repository `cig-oss/sc-stardeck-plugin`. Cloud Imperium Games grants the following permission for these files; the notice is reproduced verbatim from `LICENSES/LicenseRef-CIG-Assets.txt` of that repository:
 
 ```text
 Copyright (c) Cloud Imperium Games. All rights reserved.
@@ -41,8 +41,17 @@ For commercial use, contact legal@cloudimperiumgames.com about a separate licens
 | --- | --- | --- | --- | --- | --- |
 | `icon_common_landing_gear.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/6-flight/v_toggle_landing_system__icon_common_landing_gear.svg` | `2169de15fdfd9b4dd515e7a1ed9765030aba94c7` | unmodified copy |
 | `icon_common_landing_gear_down.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/6-flight/v_deploy_landing_system__icon_common_landing_gear_down.svg` | `febb67a115017e35587744a6f0ebba836d9fc8dd` | unmodified copy |
+| `icon_common_mode_scm_fly.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/v_set_flight_mode__icon_common_mode_scm_fly.svg` | `abb7b2dbf21f1c19a7fc35b472114e1a3fa52af3` | unmodified copy |
+| `icon_common_mode_scm_gun.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/v_set_guns_mode__icon_common_mode_scm_gun.svg` | `c0f17da6083255aa677fa4adf4c5232c93f2bd1b` | unmodified copy |
+| `icon_common_turret.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/4-seat/v_enter_remote_turret__icon_common_turret.svg` | `fa1cf0ddbf667b7e797e7575af1802e925dad2db` | unmodified copy |
+| `missile_bomb.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/missiles_mode__missile_bomb.svg` | `dc88d65c34a8c2942c8b2bbe4a7560f79d4238e5` | unmodified copy |
+| `icon_common_mode_sca.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/v_set_scan_mode__icon_common_mode_sca.svg` | `d6a77b8ace509848a4e7a29b8b1498eaf16e8807` | unmodified copy |
+| `icon_common_mode_scm_min.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/v_set_mining_mode__icon_common_mode_scm_min.svg` | `765baaff0d973acc0023946cedf5069031bd82a1` | unmodified copy |
+| `quantum_travel.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/v_set_quantum_mode__quantum_travel.svg` | `fa89e9a0b138875e55ba6cf0d26ef3b183c42a1c` | unmodified copy |
+| `icon_services_ship2ship_refuel.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/v_set_refuel_mode__icon_services_ship2ship_refuel.svg` | `13f619105c91ac67ff0ffcb0869beaec5eec273f` | unmodified copy |
+| `icon_common_mode_scm_sal.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/v_set_salvage_mode__icon_common_mode_scm_sal.svg` | `951e86dd3e0f6210764a83705e56078341e7819c` | unmodified copy |
 
-Both files keep their upstream CRLF line endings and their XML declaration and Illustrator comment. The `.gitattributes` rule `src/Application/Deck/View/Icons/*.svg -text` at the repository root keeps git from converting the line endings on commit, so the stored blobs stay identical to the upstream blobs.
+All files keep their upstream CRLF line endings and their XML declaration and Illustrator comment. The `.gitattributes` rule `src/Application/Deck/View/Icons/*.svg -text` at the repository root keeps git from converting the line endings on commit, so the stored blobs stay identical to the upstream blobs.
 
 ## Settings gear glyph
 

@@ -56,7 +56,7 @@ Open the deck through `http://<pc-ip>:8420/` or `http://localhost:8420/`. A requ
 
 ## Assets
 
-The landing-gear icons under `src/Application/Deck/View/Icons/` come from `cig-oss/sc-stardeck-plugin` and are used under the CIG Assets permission for non-commercial Star Citizen use. The notice and the provenance of both files are in `src/Application/Deck/View/Icons/LICENSE.md`, which the server ships next to the icons as `/icons/LICENSE.md`.
+The Star Citizen icons under `src/Application/Deck/View/Icons/` (the landing-gear icons and the operator-mode icons) come from `cig-oss/sc-stardeck-plugin` and are used under the CIG Assets permission for non-commercial Star Citizen use. The notice and the provenance of every file are in `src/Application/Deck/View/Icons/LICENSE.md`, which the server ships next to the icons as `/icons/LICENSE.md`.
 
 The settings button's glyph is the Material Design "settings" icon, licensed under the Apache License 2.0 (`LICENSES/Apache-2.0.txt`).
 

@@ -1118,7 +1118,7 @@ Verdict: **feasible with caveats**.
 
 ### User Story 8 — Operator mode buttons, edit mode and slot assignment
 
-- [ ] [Task 41 — Operator mode commands, icon assets and operator mode catalog](./Tasks/Task-41-OperatorModeCommandsAndIcons.md) — depends on: Task 40 — size: S
+- [x] [Task 41 — Operator mode commands, icon assets and operator mode catalog](./Tasks/Task-41-OperatorModeCommandsAndIcons.md) — depends on: Task 40 — size: S
 - [ ] [Task 42 — Button listing metadata and registry listing](./Tasks/Task-42-ButtonListingMetadata.md) — depends on: Task 40 — size: S
 - [ ] [Task 43 — Shared state palette, operator mode display rules, plugin, styles and harness specs](./Tasks/Task-43-OperatorModePlugin.md) — depends on: Task 41, Task 42 — size: M
 - [ ] [Task 44 — Layout document, file layout storage and layout service](./Tasks/Task-44-LayoutDocumentAndStorage.md) — depends on: Task 40 — size: M
