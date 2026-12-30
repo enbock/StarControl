@@ -15,7 +15,7 @@ M - one existing server file (`NodeWebServer.ts`, 267 lines) changes in four pla
 
 ## Progress
 
-- [ ] Not started
+- [x] Done (2026-12-30)
 
 ## Goal
 
@@ -437,3 +437,65 @@ Run from the repository root; record the outputs in Implementation Notes.
   - (e) Do not pass `tls` onwards (feed `undefined` to the admission builder and `http.createServer` even when `options.tls` is set) -> same failures as (d); test 7 passes.
 - Not test-observable (review-level contract, verified by reading `start()` and the builder, not by these tests): removing `{ subject: 'never' }` from `checkHost` passes every test because the fixture CN is `StarControl Test`, which matches neither `deck.test` nor `other.test`, so `deck.test` matches through its SAN entry and `other.test` stays unmatched either way; building a new `X509Certificate` (or a new options object) per request instead of once per `start()` also passes every test - the architecture requires one instance per `start()`.
 - Ownership check: after reverting all mutations, `git status --short` shows no changes beyond the two owned files and the workflow documentation edit.
+
+## Implementation Notes
+
+Implemented 2026-12-30 on top of `c787c54` (Tasks 05 and 06 committed), not committed. No design change and no escalation needed; the implementation follows the contract, this task's instructions and the "`NodeWebServer` with TLS" section of `HttpsServing.architecture.md`.
+
+- `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts` (267 -> 298 lines): four import lines added (`https` default import, `{ X509Certificate }` value import from `node:crypto`, `import type { TlsCredentials }`, `import type { WebRequestAdmissionOptions }`); `NodeWebServerOptions` gains the last optional field `tls?: TlsCredentials`; the server field is typed `http.Server | https.Server | undefined`; new module-private `admissionOptionsFor(tls)` returns the literal `{ scheme: 'http' }` when `tls === undefined` and otherwise one `new X509Certificate(tls.cert)` with `{ scheme: 'https', checkHost: (hostname) => certificate.checkHost(hostname, { subject: 'never' }) !== undefined }` (no `try`/`catch`, no local/IP special case); `start()` reads `const tls = this.options.tls`, builds `const admissionOptions = admissionOptionsFor(tls)` once before the server is created and assigns the one local value to both the request listener (`this.answer(request, response, admissionOptions)`) and the `upgrade` listener (`this.upgrade(webSocketServer, request, socket, head, admissionOptions)`); the server is `http.createServer(handleRequest)` without `tls` and `https.createServer({ cert: tls.cert, key: tls.key }, handleRequest)` with it; `upgrade`, `answer` and `respond` take `admissionOptions: WebRequestAdmissionOptions` as their last argument and pass it to `isAdmittedWebRequest(request, admissionOptions)` (nothing else in those methods changed); `readPort()`, `stop()`, `createAnswer`, the constants, the statuses/bodies/headers and the body limit are untouched; no comment. No shared mutable field, no getter, no default-parameter fallback at the call sites.
+- `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.tls.test.ts` (new, 8 `test(...)` cases with the exact titles, helpers and constants from the instructions): fixture `CERT` read with `readFileSync` and `TLS_CREDENTIALS` from Task 05's `loadTlsCredentials`; `startServer(t, credentials?)` on `127.0.0.1:0` with a real `StateStreamHandler(new DeckStateStore(), new StateMessageCodec())` and `t.after(() => server.stop())`; `httpsRequest`/`httpRequest` pass `options` through unchanged; `wssConnect`/`wssUpgradeStatus` use `ws`'s `WebSocket`; every opened client gets `t.after(() => client.terminate())`. No comment, no `skip`/`only`/`fixme`, no fixture write, no fixed port.
+
+Verification (measured 2026-12-30, Node v24.15.0, TypeScript 7.1.2):
+
+- `npm run typecheck`: exit 0.
+- `npm test`: 484 tests, 484 pass, 0 fail, 0 skipped, exit 0. Baseline `c787c54` = 476 unit tests + 8 new TLS tests = 484 (the task text's expected 471 predates DeckLook Tasks 10-12 and Task 09 in the tree; the measured count is 484 with Tasks 05 and 06 committed).
+- Targeted runs from the repository root: `node --test "build/Infrastructure/Deck/NodeWebServer/NodeWebServer.tls.test.js"` -> 8 pass, 0 fail; `NodeWebServer.test.js` 17 pass; `NodeWebServer.stream.test.js` 14 pass; `NodeWebServer.layout.test.js` 10 pass; `NodeWebServer.action.test.js` 7 pass - the four existing files unchanged and green.
+- `npm run build` -> exit 0; `npm run build:harness` -> exit 0; bundles unchanged versus HEAD: `dist/site/deck.js` 31443 B, `deck.css` 21673 B, `build/harness/deck-view-harness.js` 33761 B, `live-state-harness.js` 8805 B.
+- `npm run test:functional`: 485 passed / 0 skipped (2.3 min) - unchanged.
+- Mutation checks on `NodeWebServer.ts` (each applied, `npm run build:server`, targeted TLS test run, reverted, rebuilt, restored file byte-identical, 8 pass again):
+  - (a) `{ scheme: 'http' }` passed to the `upgrade` handler only -> 6 pass / 2 fail: tests 5 and 6 (`Unexpected 403 upgrade response.`), as specified;
+  - (b) `{ scheme: 'http' }` passed to the request path only -> 6 pass / 2 fail: tests 5 and 6, as specified;
+  - (c) `checkHost` omitted from the `https` admission -> 7 pass / 1 fail: test 6, as specified;
+  - (d) always `http.createServer` -> 1 pass / 7 fail: tests 1-6 and 8 (test 7 passes), as specified;
+  - (e) `tls` read as `undefined` -> 1 pass / 7 fail: tests 1-6 and 8 (test 7 passes), as specified.
+- Ownership: `git status --short` shows only the two owned source files plus the Task/Feature/MEMORY documentation edits.
+
+## Review
+
+- Verdict: approved
+- Commit: released
+- Scope reviewed: working tree on `c787c54` (`git status --short`): `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts` (267 -> 298 lines, LF only), new `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.tls.test.ts` (290 lines), and the workflow edits in `docs/StarControl/PwaInstall/Tasks/07-HttpsNodeWebServer.task.md`, `docs/StarControl/PwaInstall/PwaInstall.feature.md` and `.agent/MEMORY.md`. No Core, Application, other Infrastructure file, fixture, test or configuration file is touched.
+- Verification (measured independently 2026-12-30, repository root):
+  - `npm run typecheck` -> exit 0 (Core import gate plus the five tsconfigs).
+  - `npm test` -> 484 tests, 484 pass, 0 fail, 0 skipped, exit 0 (build:server + build:view + `node --test "build/**/*.test.js"`); agrees with the documented count.
+  - Targeted: `node --test "build/Infrastructure/Deck/NodeWebServer/NodeWebServer.tls.test.js"` -> 8 pass; `NodeWebServer.test.js` 17 pass; `NodeWebServer.stream.test.js` 14 pass; `NodeWebServer.layout.test.js` 10 pass; `NodeWebServer.action.test.js` 7 pass. The four existing test files are unmodified in `git status` and green.
+  - `npm run build` -> exit 0; `npm run build:harness` -> exit 0; `dist/site/deck.js` 31443 B, `deck.css` 21673 B, `build/harness/deck-view-harness.js` 33761 B, `live-state-harness.js` 8805 B.
+  - `npm run test:functional` -> 485 passed, 0 skipped (2.3 min), exit 0; no `build/playwright-layouts` created; root `starcontrol-layout.json` (339 B, mtime 2026-12-30 17:12, gitignored) pre-dates this run and is the residue already recorded in MEMORY (DeckLook Task 12 follow-up), not created by the tests.
+  - `npm audit --omit=dev` -> 0 vulnerabilities.
+  - Independent mutation spot-checks on `NodeWebServer.ts` (backup + SHA-256 check, `npm run build:server` before each run): passing `{ scheme: 'http' }` to the `upgrade` listener only -> 6 pass / 2 fail (tests 5 and 6); `checkHost: () => false` -> 7 pass / 1 fail (test 6, the `deck.test` request and upgrade). Original file restored byte-identical (hash match) and 8/8 again.
+  - Static: no comment, no `test.skip`/`test.only`/`test.fixme`; eight test titles match the task text verbatim; `git diff --check` clean; no CR bytes in either source file.
+
+### Architecture
+- Compliant. `NodeWebServer` stays in `Infrastructure/Deck/NodeWebServer/`, imports only Node builtins (`node:http`, `node:https`, `node:crypto`, `node:stream`), `ws`, the existing `Core/Web` types and Infrastructure neighbours (`NodeStateSocket.js`, `TlsCredentials.js`, `WebRequestAdmission.js`); it still `implements WebServer` from `Core/Web` and stays a default export with no comment. Dependency direction is unchanged: admission policy remains in `WebRequestAdmission.ts` (Task 06, unmodified) and the server only supplies one `checkHost` predicate; no Core or Application file is touched.
+- Contract items verified by reading: `NodeWebServerOptions.tls?: TlsCredentials` as the last optional field (`NodeWebServer.ts:24`); `private server: http.Server | https.Server | undefined` (`:50`); `start()` builds `const admissionOptions = admissionOptionsFor(tls)` once before server creation and before `this.server` is assigned (`:62-63`), passes that one value to the request listener (`:65`) and to the `upgrade` listener (`:72`), and chooses `http.createServer(handleRequest)` or `https.createServer({ cert: tls.cert, key: tls.key }, handleRequest)` on the unchanged `server.listen({ host, port })` (`:67-69`, `:89`); `admissionOptionsFor` (`:189-198`) returns `{ scheme: 'http' }` without `tls` and otherwise one `new X509Certificate(tls.cert)` with `scheme: 'https'` and `checkHost: (hostname) => certificate.checkHost(hostname, { subject: 'never' }) !== undefined` (SAN only, no CN, no local/IP special case, no `try`/`catch`); `upgrade`, `answer` and `respond` take `admissionOptions` as their last argument and forward it to `isAdmittedWebRequest(request, admissionOptions)` (`:132`, `:164`); `createAnswer`, `readPort()`, `stop()`/`stopWebSocketServer`/`closeAllConnections`, body limits, statuses, bodies, headers and the `WebSocketServer` options are unchanged, and no shared mutable field, getter or default-parameter fallback exists. The `upgrade` path and `answer`/`respond` diff is limited to the argument threading.
+- The task's eight cases and helpers in `NodeWebServer.tls.test.ts` match the instructed titles, constants, fixture read (`CERT`, `TLS_CREDENTIALS` from `loadTlsCredentials`), `127.0.0.1:0` servers, real `StateStreamHandler`, `t.after` cleanup for every server and every opened `wss` client, `ws`'s `WebSocket` for upgrades, generic rejection where prescribed and the exact `DEPTH_ZERO_SELF_SIGNED_CERT` code only for the untrusted handshake; the `servername`/`Host`/`Origin` nuances of tests 5 and 6 are implemented as instructed (including `servername: ''` for the foreign `Host` and the trailing-dot case).
+- Clean code: single small module-private helper `admissionOptionsFor`, no magic values introduced (the scheme literals and the `{ subject: 'never' }` option are the contract's own vocabulary), no dead code, no duplication in production code, exception-based error handling untouched. Tests are F.I.R.S.T.: ~0.3 s, independent (`port: 0`, own server and store per test), repeatable, self-validating (status, body, handler receipt, message shape, error code), no skipped cases.
+
+### Findings
+| # | Severity | Area | Location | Issue | Recommendation |
+|---|----------|------|----------|-------|----------------|
+| 1 | Nit | Clean code (DRY, tests) | `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.tls.test.ts:90-124` | `httpsRequest` and `httpRequest` are two near-identical ~35-line wrappers that differ only in the `http`/`https` module and the options type | Optional follow-up: share one `request(module, port, options, body)` helper if the file grows; the Task text prescribed both helpers as written, so no change now |
+| 2 | Nit | Clean code (parameters) | `src/Infrastructure/Deck/NodeWebServer/NodeWebServer.ts:121-127` | `upgrade()` now takes five parameters, above the "never more than three" guideline in `clean-code-principles` | Task-mandated signature for a private method; keep as is and group the arguments into a context object only if more are added |
+| 3 | Nit | Documentation accuracy | `docs/StarControl/PwaInstall/Tasks/07-HttpsNodeWebServer.task.md`, Implementation Notes (Verification, `npm test` bullet) | The deviation note attributes the gap over the Task text's 471 to "DeckLook Tasks 10-12 and Task 09"; Task 09 is docs-only (0 tests), and the pre-Task-05 unit baseline was already 451 (DeckLook Task 11 commit `020469f` records "451 unit"; MEMORY Task 05 records "451 baseline"), so 451 + 15 (Task 05) + 10 (Task 06) + 8 (Task 07) = 484 | Optional: correct the parenthetical at the next docs touch (the measured 484 and the deviation itself are right) |
+
+### Risks
+- The review-level items (one `X509Certificate` and one options object per `start()`, SAN-only `{ subject: 'never' }`, same options value to requests and upgrades) are pinned by reading, not by tests; an implementation that parsed the certificate per request or fell back to the CN would still pass the suite, as the Task document itself notes. Likelihood low (the code is four lines and the contract is explicit); no test change needed for this task, and the `{ subject: 'never' }` behaviour is reinforced by the fixture's non-matching CN in Task 10's HTTPS spec.
+- The TLS test reads `test/fixtures/tls` through `process.cwd()`, so it only runs from the repository root (`npm test` and the documented commands do); same assumption as `ServerConfig.test.ts` and the existing stream test. Low impact.
+- The fixture private key remains in the repository (Task 05 scope, test-only and marked as such); unchanged here.
+
+### Recommended actions
+- Release for commit. No code, test or document change is required; the three Nits are optional clean-up.
+- At commit time, stage ONLY the two owned source files (`NodeWebServer.ts`, `NodeWebServer.tls.test.ts`), the Task 07 document, the Task 07 checkbox in `PwaInstall.feature.md` and the Task 07 lines in `.agent/MEMORY.md`; do not stage the gitignored root `starcontrol-layout.json`.
+
+### Open questions
+- None. No Gemini consultation was needed: the implementation follows the released contract verbatim and no architecture question or unclear severity remained (no Blocker/Major/Minor finding).

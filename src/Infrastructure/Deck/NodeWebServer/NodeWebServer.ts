@@ -1,5 +1,7 @@
 import http from 'node:http';
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
+import https from 'node:https';
+import { X509Certificate } from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import type { WebSocket } from 'ws';
@@ -9,7 +11,9 @@ import type HttpResponse from '../../../Core/Web/HttpResponse.js';
 import type StateSocketListener from '../../../Core/Web/StateSocketListener.js';
 import type WebServer from '../../../Core/Web/WebServer.js';
 import NodeStateSocket from './NodeStateSocket.js';
+import type { TlsCredentials } from './TlsCredentials.js';
 import isAdmittedWebRequest from './WebRequestAdmission.js';
+import type { WebRequestAdmissionOptions } from './WebRequestAdmission.js';
 
 export interface NodeWebServerOptions {
   readonly host: string;
@@ -17,6 +21,7 @@ export interface NodeWebServerOptions {
   readonly requestHandler: HttpRequestHandler;
   readonly socketListener: StateSocketListener;
   readonly maxStateClients?: number;
+  readonly tls?: TlsCredentials;
 }
 
 type RequestBodyRead =
@@ -42,7 +47,7 @@ const SERVICE_UNAVAILABLE_RESPONSE = 'HTTP/1.1 503 Service Unavailable\r\nConnec
 export default class NodeWebServer implements WebServer {
   private readonly options: NodeWebServerOptions;
   private readonly maxStateClients: number;
-  private server: http.Server | undefined;
+  private server: http.Server | https.Server | undefined;
   private webSocketServer: WebSocketServer | undefined;
 
   constructor(options: NodeWebServerOptions) {
@@ -54,12 +59,17 @@ export default class NodeWebServer implements WebServer {
   }
 
   start(): Promise<void> {
-    const server = http.createServer((request, response) => {
-      this.answer(request, response);
-    });
+    const tls = this.options.tls;
+    const admissionOptions = admissionOptionsFor(tls);
+    const handleRequest = (request: IncomingMessage, response: ServerResponse): void => {
+      this.answer(request, response, admissionOptions);
+    };
+    const server = tls === undefined
+      ? http.createServer(handleRequest)
+      : https.createServer({ cert: tls.cert, key: tls.key }, handleRequest);
     const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: STATE_MAX_PAYLOAD_BYTES });
     server.on('upgrade', (request, socket, head) => {
-      this.upgrade(webSocketServer, request, socket, head);
+      this.upgrade(webSocketServer, request, socket, head, admissionOptions);
     });
     this.server = server;
     this.webSocketServer = webSocketServer;
@@ -108,12 +118,18 @@ export default class NodeWebServer implements WebServer {
     });
   }
 
-  private upgrade(webSocketServer: WebSocketServer, request: IncomingMessage, socket: Duplex, head: Buffer): void {
+  private upgrade(
+    webSocketServer: WebSocketServer,
+    request: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+    admissionOptions: WebRequestAdmissionOptions,
+  ): void {
     if (pathnameOf(request.url) !== STATE_STREAM_PATH) {
       socket.destroy();
       return;
     }
-    if (!isAdmittedWebRequest(request)) {
+    if (!isAdmittedWebRequest(request, admissionOptions)) {
       socket.end(FORBIDDEN_RESPONSE);
       return;
     }
@@ -134,14 +150,18 @@ export default class NodeWebServer implements WebServer {
     this.options.socketListener.opened(socket);
   }
 
-  private answer(request: IncomingMessage, response: ServerResponse): void {
-    this.respond(request, response).catch(() => {
+  private answer(request: IncomingMessage, response: ServerResponse, admissionOptions: WebRequestAdmissionOptions): void {
+    this.respond(request, response, admissionOptions).catch(() => {
       response.destroy();
     });
   }
 
-  private async respond(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    if (!isAdmittedWebRequest(request)) {
+  private async respond(
+    request: IncomingMessage,
+    response: ServerResponse,
+    admissionOptions: WebRequestAdmissionOptions,
+  ): Promise<void> {
+    if (!isAdmittedWebRequest(request, admissionOptions)) {
       writeAnswer(response, textAnswer(FORBIDDEN_STATUS, FORBIDDEN_BODY));
       return;
     }
@@ -164,6 +184,17 @@ export default class NodeWebServer implements WebServer {
       return textAnswer(INTERNAL_ERROR_STATUS, INTERNAL_ERROR_BODY);
     }
   }
+}
+
+function admissionOptionsFor(tls: TlsCredentials | undefined): WebRequestAdmissionOptions {
+  if (tls === undefined) {
+    return { scheme: 'http' };
+  }
+  const certificate = new X509Certificate(tls.cert);
+  return {
+    scheme: 'https',
+    checkHost: (hostname) => certificate.checkHost(hostname, { subject: 'never' }) !== undefined,
+  };
 }
 
 function stopWebSocketServer(webSocketServer: WebSocketServer | undefined): void {
