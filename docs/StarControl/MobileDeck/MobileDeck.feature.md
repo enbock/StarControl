@@ -13,6 +13,7 @@ MobileDeck turns a phone in landscape orientation into a Stream Deck-style contr
 - [Decouple toggle](./Stories/DecoupleToggle/DecoupleToggle.story.md)
 - [Operator mode buttons, edit mode and slot assignment](./Stories/OperatorModesAndEditMode/OperatorModesAndEditMode.story.md)
 - [H2 and QT fuel arcs](./Stories/FuelArcs/FuelArcs.story.md)
+- [Landing request, docking request and unlock-all-ports buttons](./Stories/RequestAndPortButtons/RequestAndPortButtons.story.md)
 
 ## Out of Scope
 
