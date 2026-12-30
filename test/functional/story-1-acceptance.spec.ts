@@ -45,7 +45,6 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('deck-page')).toBeVisible();
       await expect(page.locator('deck-slot:visible')).toHaveCount(SLOT_COUNT);
       await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
-      await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
       const serviceWorkerController = await page.evaluate(
         () => navigator.serviceWorker?.controller ?? null,
       );

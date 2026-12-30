@@ -39,6 +39,7 @@ export default [
       new CopyPlugin({
         patterns: [
           { from: path.resolve(viewDirectory, 'index.html'), to: 'index.html' },
+          { from: path.resolve(viewDirectory, 'manifest.webmanifest'), to: 'manifest.webmanifest' },
           { from: path.resolve(viewDirectory, 'deck.css'), to: 'deck.css' },
           { context: path.resolve(viewDirectory, 'Icons'), from: '*.svg', to: 'icons/[name][ext]' },
           { from: path.resolve(viewDirectory, 'Icons/LICENSE.md'), to: 'icons/LICENSE.md' },

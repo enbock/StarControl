@@ -20,7 +20,7 @@ PwaInstall makes the StarControl deck page installable on the phone. The server 
 PwaInstall has its own Tasks folder and numbering (`Tasks/<NN>-<Slug>.task.md`); MobileDeck's 01-56 and DeckLook's 01-07 stay untouched.
 
 - [x] [Task 01 — App icon assets](./Tasks/01-AppIconAssets.task.md) — depends on: none — size: S
-- [ ] [Task 02 — Web app manifest, MIME type and page head](./Tasks/02-ManifestAndPageHead.task.md) — depends on: Task 01 — size: S
+- [x] [Task 02 — Web app manifest, MIME type and page head](./Tasks/02-ManifestAndPageHead.task.md) — depends on: Task 01 — size: S
 - [ ] [Task 03 — Minimal service worker and registration](./Tasks/03-ServiceWorkerAndRegistration.task.md) — depends on: Task 02 — size: M
 - [ ] [Task 04 — PwaInstall acceptance tests](./Tasks/04-PwaAcceptanceTests.task.md) — depends on: Task 03 — size: M
 

@@ -16,6 +16,7 @@ async function createSite(t: TestContext): Promise<FileWebAssets> {
   await writeFile(path.join(root, 'deck.css'), 'body {}');
   await writeFile(path.join(root, 'deck.js'), 'export {};');
   await writeFile(path.join(root, 'data.json'), '{}');
+  await writeFile(path.join(root, 'manifest.webmanifest'), '{"name":"StarControl"}');
   await writeFile(path.join(root, 'readme.md'), '# StarControl');
   await writeFile(path.join(root, 'licence.txt'), 'SIL Open Font License');
   await writeFile(path.join(root, 'icon.svg'), '<svg></svg>');
@@ -40,6 +41,7 @@ test('serves files with their mapped content types', async (t) => {
     ['deck.css', 'text/css; charset=utf-8'],
     ['deck.js', 'text/javascript; charset=utf-8'],
     ['data.json', 'application/json; charset=utf-8'],
+    ['manifest.webmanifest', 'application/manifest+json'],
     ['readme.md', 'text/markdown; charset=utf-8'],
     ['licence.txt', 'text/plain; charset=utf-8'],
     ['icon.svg', 'image/svg+xml'],
