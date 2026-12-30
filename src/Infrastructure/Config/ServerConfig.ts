@@ -13,6 +13,11 @@ export type TelemetryConfig =
       readonly protoDirectory: string;
     };
 
+export interface TlsConfig {
+  readonly certFile: string;
+  readonly keyFile: string;
+}
+
 export interface ServerConfig {
   readonly host: string;
   readonly port: number;
@@ -20,6 +25,7 @@ export interface ServerConfig {
   readonly deckLayout: readonly SlotAssignment[] | undefined;
   readonly layoutFile: string;
   readonly telemetry: TelemetryConfig;
+  readonly tls: TlsConfig | undefined;
 }
 
 const DEFAULT_HOST = '0.0.0.0';
@@ -43,6 +49,25 @@ export default function loadServerConfig(env: NodeJS.ProcessEnv): ServerConfig {
     deckLayout: readDeckLayout(env.STARCONTROL_LAYOUT),
     layoutFile: resolvePath(env.STARCONTROL_LAYOUT_FILE, DEFAULT_LAYOUT_FILE),
     telemetry: readTelemetryConfig(env),
+    tls: readTlsConfig(env),
+  };
+}
+
+function readTlsConfig(env: NodeJS.ProcessEnv): TlsConfig | undefined {
+  const certFile = readValue(env.STARCONTROL_TLS_CERT_FILE);
+  const keyFile = readValue(env.STARCONTROL_TLS_KEY_FILE);
+  if (certFile === undefined && keyFile === undefined) {
+    return undefined;
+  }
+  if (certFile === undefined) {
+    throw new Error('STARCONTROL_TLS_CERT_FILE must be set when STARCONTROL_TLS_KEY_FILE is set.');
+  }
+  if (keyFile === undefined) {
+    throw new Error('STARCONTROL_TLS_KEY_FILE must be set when STARCONTROL_TLS_CERT_FILE is set.');
+  }
+  return {
+    certFile: path.resolve(process.cwd(), certFile),
+    keyFile: path.resolve(process.cwd(), keyFile),
   };
 }
 

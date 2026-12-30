@@ -2,3 +2,4 @@ src/Application/Deck/View/Icons/*.svg -text
 src/Application/Deck/View/Fonts/* -text
 src/Application/Deck/View/AppIcons/*.svg -text
 src/Application/Deck/View/AppIcons/*.png binary
+test/fixtures/tls/*.pem -text

@@ -13,7 +13,7 @@ M - two new modules with their unit tests, one env-parser extension, and a gener
 
 ## Progress
 
-- [ ] Not started
+- [x] Done (2026-12-30)
 
 ## Goal
 
@@ -326,3 +326,71 @@ Expected: `deck.test undefined` (probed).
   - In `ServerConfig.ts`, drop the `keyFile === undefined` branch -> `rejects STARCONTROL_TLS_CERT_FILE without STARCONTROL_TLS_KEY_FILE` fails (no throw, or a config with an undefined key path); drop the `certFile === undefined` branch -> `rejects STARCONTROL_TLS_KEY_FILE without STARCONTROL_TLS_CERT_FILE` fails.
   - Return `undefined` unconditionally from `readTlsConfig` -> `resolves relative TLS file paths against the working directory` and `keeps absolute TLS file paths` fail (`undefined` vs the expected object).
   - Return the raw variable values without `path.resolve` -> `resolves relative TLS file paths against the working directory` fails (`Expected "<cwd>/test/fixtures/tls/cert.pem"`, `Received "test/fixtures/tls/cert.pem"`).
+
+## Implementation Notes
+
+Implemented 2026-12-30 on top of `08be542` (DeckLook Task 12 committed; PwaInstall Tasks 06 and 09 of sibling developers in the same working tree, untouched), not committed. No design change and no escalation needed; the code follows this Task document and the contract v1 of `HttpsServing.architecture.md` verbatim.
+
+Files: `src/Infrastructure/Config/ServerConfig.ts` (new `TlsConfig`, `ServerConfig.tls` last property, `tls: readTlsConfig(env)` last property of the returned object, new `readTlsConfig` helper reusing `readValue` and `path.resolve(process.cwd(), value)`; no `node:fs`/`node:tls`, no file check), `src/Infrastructure/Config/ServerConfig.test.ts` (type import extended, `loadTls` helper, six new tests unchanged from the instructions), `src/Infrastructure/Deck/NodeWebServer/TlsCredentials.ts` (new; `readFileSync` -> empty check on `trim() === ''` -> `createSecureContext({ cert, key })` pair check -> `{ cert, key }`, certificate read and rejected-if-empty before the key, `readFailureReason` using a non-empty string `code` else `message`), `src/Infrastructure/Deck/NodeWebServer/TlsCredentials.test.ts` (new; nine tests, complete `===` message checks, fixture files only read, temp dirs with `t.after` cleanup, expected pair reason computed via `pairFailureReason` from `createSecureContext`), `test/fixtures/tls/cert.pem` (729 B), `key.pem` (241 B), `other-key.pem` (241 B), `README.md`, `.gitattributes` (`test/fixtures/tls/*.pem -text` appended as the fifth line). No comments in the four source/test files; the fixture `README.md` carries the explanation. `npm test` count note: the baseline at HEAD of this run is 451 (not the 438 written in the Verification section against the earlier Task 04 / pre-DeckLook Task 10+11 state), because DeckLook Tasks 10 and 11 added 13 Node tests since; with this task 466 = 451 + 6 + 9.
+
+Fixture generation (the documented commands, OpenSSL 3.2.1 30 Jan 2024 at `C:\Program Files\Git\usr\bin\openssl.exe`, run at the repository root): both `openssl req` calls exited 0, no prompts, no errors; the scratch `other-cert.pem` was removed with its scratch directory and `Test-Path test/fixtures/tls/other-cert.pem` is `False`. The three PEM files are LF-only, written by OpenSSL and untouched since (`git check-attr text` -> `text: unset` for all three). `openssl x509 -in test/fixtures/tls/cert.pem -noout -subject -dates -ext basicConstraints,keyUsage,extendedKeyUsage,subjectAltName`: `subject=CN=StarControl Test`, `notBefore=Dec 30 17:32:30 2026 GMT`, `notAfter=Dec  6 17:32:30 2126 GMT`, `X509v3 Basic Constraints: critical` / `CA:TRUE`, `X509v3 Key Usage: critical` / `Digital Signature, Key Encipherment, Certificate Sign`, `X509v3 Extended Key Usage:` / `TLS Web Server Authentication`, `X509v3 Subject Alternative Name:` / `DNS:localhost, DNS:deck.test, IP Address:127.0.0.1, IP Address:0:0:0:0:0:0:0:1` (exactly the expected shape; the README records these printed dates and the commands). `openssl pkey -in key.pem -noout -check` and the same for `other-key.pem` both print `Key is valid`; first lines are `-----BEGIN CERTIFICATE-----` (cert.pem) and `-----BEGIN PRIVATE KEY-----` (both keys). Host-name probe prints `deck.test undefined`. No local Git hook is installed (only `.sample` files under `.git/hooks`), no `.pre-commit-config.yaml` / `.gitleaks.toml`; nothing rejected the committed test key.
+
+Verification (from the repository root; sibling Task 06 work was mid-flight during two commands, retried once as required):
+
+- `npm run typecheck` -> exit 0 (Core import gate + all five tsconfigs; `TlsCredentials.ts` compiles under `tsconfig.json`, imports only `node:fs`, `node:tls` and the `TlsConfig` type, no Core module).
+- `npm test` before the change -> 451 tests, 451 pass, 0 fail, 0 skipped. After the change (clean tree) -> `tests 466`, `pass 466`, `fail 0`, `cancelled 0`, `skipped 0` (451 + 6 `ServerConfig.test.ts` + 9 `TlsCredentials.test.ts`). The later shared-tree run with the sibling Task 06 tests also present -> `tests 476`, `pass 476`, `fail 0`, `skipped 0`. Targeted `node --test build/Infrastructure/Config/ServerConfig.test.js build/Infrastructure/Deck/NodeWebServer/TlsCredentials.test.js` -> 39 tests (30 + 9), 39 pass, 0 fail.
+- `npm run build` -> exit 0; `build/Infrastructure/Deck/NodeWebServer/TlsCredentials.js` and `TlsCredentials.test.js` exist; `dist/site/deck.css` 21673 B and `dist/site/deck.js` 31443 B - unchanged versus the committed Task 12 values (no view or `src/Application` file touched). The first `npm run build` attempt failed in the sibling's in-flight `WebRequestAdmission.test.ts` (missing Task 06 exports); after the sibling finished it compiled clean, so this is not caused by this task.
+- Empty-string probe: `node -e "... createSecureContext({ cert: '', key: '' }); https.createServer({ cert: '', key: '' }) ... console.log('no throw')"` -> prints `no throw`, exit code 0.
+- Mutation checks (each applied to the built files of the two test files, `npx tsc -p tsconfig.json`, targeted `node --test`, then reverted; all sources restored, `npm test` and `npm run build` green again afterwards):
+  - drop the empty-file check -> 37 pass / 2 fail (tests 5 and 6);
+  - `error.message` instead of `error.code` in `readFailureReason` -> 36 / 3 fail (tests 2, 3, 4);
+  - `text === ''` instead of `text.trim() === ''` -> 37 / 2 fail (tests 5 and 6, whitespace round);
+  - swap `CERTIFICATE_KIND` and `KEY_KIND` -> 34 / 5 fail (tests 2-6);
+  - remove the `createSecureContext` pair check -> 36 / 3 fail (tests 7, 8, 9);
+  - trailing period on the pair message -> 36 / 3 fail (tests 7-9);
+  - drop the `keyFile === undefined` branch in `ServerConfig.ts` -> 38 / 1 fail (`rejects STARCONTROL_TLS_CERT_FILE without STARCONTROL_TLS_KEY_FILE`);
+  - drop the `certFile === undefined` branch -> 38 / 1 fail (`rejects STARCONTROL_TLS_KEY_FILE without STARCONTROL_TLS_CERT_FILE`);
+  - `tls: undefined` instead of `readTlsConfig(env)` -> 35 / 4 fail (both resolve/keep tests and both rejects tests);
+  - raw values without `path.resolve` -> 38 / 1 fail (`resolves relative TLS file paths against the working directory`);
+  - the "trimmed text returned" mutation stays unobservable as the Task document predicts (not run against a test that could catch it).
+- Owned-tree check (`git status --short`): this task touched exactly `.gitattributes`, `src/Infrastructure/Config/ServerConfig.ts`, `src/Infrastructure/Config/ServerConfig.test.ts`, `src/Infrastructure/Deck/NodeWebServer/TlsCredentials.ts`, `TlsCredentials.test.ts`, `test/fixtures/tls/{cert.pem,key.pem,other-key.pem,README.md}` plus the workflow docs (this task document, the PwaInstall feature checkbox, `.agent/MEMORY.md`); the other modified paths in the shared tree belong to the sibling Task 06 (`WebRequestAdmission.*`) and Task 09 (`README.md`) developers, and `test/fixtures/tls/other-cert.pem` neither exists nor is staged. Nothing was staged or committed.
+
+## Review
+
+- Verdict: approved with recommendations
+- Commit: released
+- Scope reviewed: Task 05 deliverables in the uncommitted tree on `08be542`: `git diff` of `.gitattributes`, `src/Infrastructure/Config/ServerConfig.ts`, `src/Infrastructure/Config/ServerConfig.test.ts`; new `src/Infrastructure/Deck/NodeWebServer/TlsCredentials.ts`, `TlsCredentials.test.ts`; new `test/fixtures/tls/{cert.pem,key.pem,other-key.pem,README.md}`; this Task document's `## Progress` / `## Implementation Notes`; the PwaInstall feature Task 05 checkbox. Sibling Task 06 (`WebRequestAdmission.ts` / `.test.ts`) and Task 09 (`README.md`, its Task document) changes were only present during `npm test` / `npm run build` and are not reviewed here.
+- Verification:
+  - `npm run typecheck` -> exit 0 (Core import gate + five tsconfigs).
+  - `npm test` -> `tests 476`, `pass 476`, `fail 0`, `cancelled 0`, `skipped 0` (451 HEAD baseline + 6 `ServerConfig.test.ts` + 9 `TlsCredentials.test.ts` + 10 sibling Task 06 tests); targeted `node --test build/Infrastructure/Config/ServerConfig.test.js build/Infrastructure/Deck/NodeWebServer/TlsCredentials.test.js` -> `tests 39`, `pass 39`, `fail 0` (30 + 9).
+  - `npm run build` -> exit 0; `build/Infrastructure/Deck/NodeWebServer/TlsCredentials.js` (1527 B) and `TlsCredentials.test.js` (4643 B) exist; `dist/site/deck.css` 21673 B and `dist/site/deck.js` 31443 B unchanged versus the committed Task 12 values.
+  - `npm run build:harness` -> exit 0 (`deck-view-harness.js`, `live-state-harness.js` emitted).
+  - Empty-string probe -> prints `no throw`, exit 0; host-name probe -> `deck.test undefined` (Node 24.15.0).
+  - `openssl x509 -in test/fixtures/tls/cert.pem -noout -subject -dates -ext basicConstraints,keyUsage,extendedKeyUsage,subjectAltName` (OpenSSL 3.2.1): `subject=CN=StarControl Test`; `notBefore=Dec 30 17:32:30 2026 GMT`; `notAfter=Dec  6 17:32:30 2126 GMT`; Basic Constraints critical `CA:TRUE`; Key Usage critical `Digital Signature, Key Encipherment, Certificate Sign`; EKU `TLS Web Server Authentication`; SAN `DNS:localhost, DNS:deck.test, IP Address:127.0.0.1, IP Address:0:0:0:0:0:0:0:1`; `-text` shows Version 3, `ecdsa-with-SHA256`, `id-ecPublicKey` / `prime256v1`, issuer = subject; `openssl verify -CAfile cert.pem cert.pem` -> `OK`; `pkey -check` -> `Key is valid` for both keys; sizes cert.pem 729 B, key.pem 241 B, other-key.pem 241 B; first lines `-----BEGIN CERTIFICATE-----` / `-----BEGIN PRIVATE KEY-----`; 0 CR bytes in all three PEM files; `test/fixtures/tls/other-cert.pem` absent; `git check-attr text` -> `text: unset` for all three.
+  - Independent mutation checks on the built JS (restored afterwards, targeted run green again at 39/39): empty-file check disabled -> 7 pass / 2 fail; `error.message` instead of `error.code` -> 6 pass / 3 fail; cert/key set messages swapped in `ServerConfig` -> 28 pass / 2 fail.
+  - Notes cross-check: Implementation Notes match the code and the observed outputs (file sizes, fixture dates and extensions, `.gitattributes` as fifth line, 24 -> 30 `ServerConfig.test.ts` tests, 451 baseline -> 466 task-only -> 476 shared tree); the Task document diff contains only the Progress tick and the new Implementation Notes.
+
+### Architecture
+- Compliant. `ServerConfig.ts` stays a pure environment parser: the only additions are the `TlsConfig` interface, the `tls` field (last property), `tls: readTlsConfig(env)` (last returned property, after `telemetry`, so existing error precedence is unchanged) and the fs-free `readTlsConfig` helper using `readValue` and `path.resolve(process.cwd(), …)`; imports remain `node:path` plus Core types, with no `node:fs`, no `node:tls`, no file access and no other field/default/message changed.
+- `TlsCredentials.ts` is placed beside `NodeWebServer.ts` and `WebRequestAdmission.ts` in `Infrastructure/Deck/NodeWebServer/`, the layer allowed to read files and use `node:tls`; it imports only `node:fs`, `node:tls` and `import type { TlsConfig }` from `../../Config/ServerConfig.js` (same layer). Core is untouched; no Application, composition-root, browser or configuration file is touched; nothing imports the loader yet (`NodeWebServer` Task 07 and `ServerMain` Task 08 are the future consumers, as designed). No new dependency (`package.json` unchanged). Default export and the `TlsCredentials` interface match contract v1 of `HttpsServing.architecture.md` verbatim.
+- Clean code: small single-responsibility functions (`readCredentialText`, `readFileText`, `readFailureReason`, `verifyPair`), meaningful names, exception-based fail-fast error handling, no comments, no `console.*`, no `process.exit`, no swallowed error, no caching or module state. Tests are beside the modules, F.I.R.S.T.-compliant (per-test temp directories with `t.after` cleanup, fixture files only read, complete-message `===` assertions, expected OpenSSL detail computed from `tls.createSecureContext` instead of hard-coded).
+- Contract details verified against the Task document: the four loader messages carry no trailing period and the two `ServerConfig` messages do; blank/whitespace counts as unset in every combination; both unset -> `tls === undefined` without file access; only one set -> the exact mirror messages; certificate is read and rejected-if-empty before the key is read; empty check on `text.trim() === ''`; pair validation via `createSecureContext({ cert, key })`; `{ cert, key }` returned untrimmed; `readFailureReason` prefers a non-empty string `code`, else `message`.
+
+### Findings
+| # | Severity | Area | Location | Issue | Recommendation |
+|---|----------|------|----------|-------|----------------|
+| 1 | Minor | Documentation | `docs/StarControl/PwaInstall/Tasks/05-TlsConfigAndCredentials.task.md` Verification section (line 290) | The expected test total is stale: it states 438 at HEAD + 6 + 9 = 453, while the real HEAD baseline (`08be542`) is 451 and the Task 05 total is 466 (476 on the shared tree with Task 06's 10 tests). The Implementation Notes already record and justify the real numbers, and the Verification section is outside the developer's owned edits, so it was correctly left unchanged. | Technical architect corrects the baseline/expected total in the Task document's Verification section (451 / 466) when convenient; no code or test change. |
+| 2 | Nit | Clean code | `src/Infrastructure/Deck/NodeWebServer/TlsCredentials.ts` lines 49-58 | `verifyPair(config, cert, key)` passes the whole `TlsConfig` into a three-argument helper only to read `certFile` / `keyFile` for the message. | Optional: pass the two path strings instead of the config object to narrow the helper's inputs; behaviour unchanged. |
+
+### Risks
+- The loader tests assume `process.cwd()` is the repository root for the fixture paths (same assumption as the existing `ServerConfig.test.ts`); running `node --test` from another directory would fail the fixture-reading tests. Low likelihood in the documented workflow and a pre-existing convention.
+- ENOENT / EISDIR are asserted as literal codes (required by the task contract); the OpenSSL pair text is computed from `createSecureContext` at test time, so a Node/OpenSSL upgrade does not break the pair tests. Low risk.
+- Test-only private keys are committed by design and marked unmistakably in `test/fixtures/tls/README.md`; no local hook or secret scanner rejected them. If a scanner is added later it must allow-list `test/fixtures/tls/*.pem` (already a recorded follow-up in the architecture document).
+
+### Recommended actions
+1. Release Task 05 for commit as is.
+2. Technical architect: correct the stale baseline/expected total in the Task document's Verification section (Minor 1); already documented in the Implementation Notes.
+3. Optional, when `TlsCredentials.ts` is next touched: narrow `verifyPair` to the two path strings (Nit 2).
+
+### Open questions
+- None blocking. `npm run test:functional` was not run for this review because Task 05 touches no `src/Application`, view or browser file (`dist/site` bundles unchanged at 21673 / 31443 B); the Playwright suite is not affected by this task.

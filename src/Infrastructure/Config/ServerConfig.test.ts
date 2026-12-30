@@ -3,7 +3,7 @@ import path from 'node:path';
 import test from 'node:test';
 import type { SlotAssignment } from '../../Core/Deck/DeckState.js';
 import loadServerConfig from './ServerConfig.js';
-import type { TelemetryConfig } from './ServerConfig.js';
+import type { TelemetryConfig, TlsConfig } from './ServerConfig.js';
 
 type GameTelemetryConfig = Extract<TelemetryConfig, { source: 'game' }>;
 
@@ -15,6 +15,10 @@ function loadDeckLayout(env: NodeJS.ProcessEnv): readonly SlotAssignment[] | und
 
 function loadLayoutFile(env: NodeJS.ProcessEnv): string {
   return loadServerConfig({ STARCONTROL_DEMO: '1', ...env }).layoutFile;
+}
+
+function loadTls(env: NodeJS.ProcessEnv): TlsConfig | undefined {
+  return loadServerConfig({ STARCONTROL_DEMO: '1', ...env }).tls;
 }
 
 function layoutOf(entries: readonly string[]): string {
@@ -289,4 +293,75 @@ test('keeps an absolute STARCONTROL_LAYOUT_FILE path', () => {
   const absolutePath = path.join(path.parse(process.cwd()).root, 'starcontrol-layouts', 'deck.json');
 
   assert.equal(loadLayoutFile({ STARCONTROL_LAYOUT_FILE: absolutePath }), absolutePath);
+});
+
+test('leaves tls undefined when neither TLS variable is set', () => {
+  assert.equal(loadTls({}), undefined);
+  assert.equal(loadServerConfig({ STARCONTROL_GAME_PASSPHRASE: PASSPHRASE }).tls, undefined);
+});
+
+test('treats blank TLS variables as unset', () => {
+  assert.equal(loadTls({ STARCONTROL_TLS_CERT_FILE: '', STARCONTROL_TLS_KEY_FILE: '' }), undefined);
+  assert.equal(loadTls({ STARCONTROL_TLS_CERT_FILE: '   ', STARCONTROL_TLS_KEY_FILE: '\t' }), undefined);
+  assert.equal(loadTls({ STARCONTROL_TLS_CERT_FILE: '   ' }), undefined);
+  assert.equal(loadTls({ STARCONTROL_TLS_KEY_FILE: '   ' }), undefined);
+});
+
+test('resolves relative TLS file paths against the working directory', () => {
+  assert.deepEqual(
+    loadTls({
+      STARCONTROL_TLS_CERT_FILE: 'test/fixtures/tls/cert.pem',
+      STARCONTROL_TLS_KEY_FILE: 'test/fixtures/tls/key.pem',
+    }),
+    {
+      certFile: path.resolve(process.cwd(), 'test/fixtures/tls/cert.pem'),
+      keyFile: path.resolve(process.cwd(), 'test/fixtures/tls/key.pem'),
+    },
+  );
+  assert.deepEqual(
+    loadTls({ STARCONTROL_TLS_CERT_FILE: '  certs/deck.crt  ', STARCONTROL_TLS_KEY_FILE: '\tcerts/deck.key\n' }),
+    {
+      certFile: path.resolve(process.cwd(), 'certs/deck.crt'),
+      keyFile: path.resolve(process.cwd(), 'certs/deck.key'),
+    },
+  );
+});
+
+test('keeps absolute TLS file paths', () => {
+  const root = path.parse(process.cwd()).root;
+  const certFile = path.join(root, 'starcontrol-tls', 'cert.pem');
+  const keyFile = path.join(root, 'starcontrol-tls', 'key.pem');
+
+  assert.deepEqual(loadTls({ STARCONTROL_TLS_CERT_FILE: certFile, STARCONTROL_TLS_KEY_FILE: keyFile }), {
+    certFile,
+    keyFile,
+  });
+});
+
+test('rejects STARCONTROL_TLS_CERT_FILE without STARCONTROL_TLS_KEY_FILE', () => {
+  for (const env of [
+    { STARCONTROL_TLS_CERT_FILE: 'test/fixtures/tls/cert.pem' },
+    { STARCONTROL_TLS_CERT_FILE: 'test/fixtures/tls/cert.pem', STARCONTROL_TLS_KEY_FILE: '   ' },
+  ]) {
+    assert.throws(
+      () => loadTls(env),
+      (error: Error) =>
+        error.message === 'STARCONTROL_TLS_KEY_FILE must be set when STARCONTROL_TLS_CERT_FILE is set.',
+      `expected ${JSON.stringify(env)} to throw`,
+    );
+  }
+});
+
+test('rejects STARCONTROL_TLS_KEY_FILE without STARCONTROL_TLS_CERT_FILE', () => {
+  for (const env of [
+    { STARCONTROL_TLS_KEY_FILE: 'test/fixtures/tls/key.pem' },
+    { STARCONTROL_TLS_KEY_FILE: 'test/fixtures/tls/key.pem', STARCONTROL_TLS_CERT_FILE: '   ' },
+  ]) {
+    assert.throws(
+      () => loadTls(env),
+      (error: Error) =>
+        error.message === 'STARCONTROL_TLS_CERT_FILE must be set when STARCONTROL_TLS_KEY_FILE is set.',
+      `expected ${JSON.stringify(env)} to throw`,
+    );
+  }
 });
