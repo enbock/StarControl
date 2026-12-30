@@ -34,7 +34,13 @@ export interface ActionEndpointMock {
   count(): number;
 }
 
+export interface LayoutEndpointMock {
+  readonly requests: readonly ActionRequestRecord[];
+  count(): number;
+}
+
 export const ACTION_ROUTE = '**/action';
+export const LAYOUT_ROUTE = '**/layout';
 export const BROWSER_ARGS = ['--disable-features=LocalNetworkAccessChecksWebSockets'];
 export const FIRST_SLOT_INDEX = 0;
 export const SECOND_SLOT_INDEX = 1;
@@ -72,6 +78,14 @@ export const EDIT_MODE_ON_VALUE = 'on';
 export const SLOT_EDIT_BUTTON_ATTRIBUTE = 'data-slot-edit';
 export const EDIT_MODE_INDICATOR_TAG = 'edit-mode-indicator';
 export const EDIT_MODE_TEXT = 'EDIT MODE';
+export const DECK_PICKER_TAG = 'deck-picker';
+export const PICKER_SURFACE_TAG = 'picker-surface';
+export const PICKER_HEADING_TAG = 'picker-heading';
+export const PICKER_OPTIONS_TAG = 'picker-options';
+export const PICKER_ICON_TAG = 'picker-icon';
+export const PICKER_ERROR_TAG = 'picker-error';
+export const PICKER_EMPTY_ATTRIBUTE = 'data-picker-empty';
+export const PICKER_CLOSE_ATTRIBUTE = 'data-picker-close';
 
 export interface DeckViewHarnessSession {
   readonly sentMessages: readonly string[];
@@ -170,8 +184,23 @@ export async function mockActionEndpoint(
   page: Page,
   answer: ActionResponder,
 ): Promise<ActionEndpointMock> {
+  return mockEndpoint(page, ACTION_ROUTE, answer);
+}
+
+export async function mockLayoutEndpoint(
+  page: Page,
+  answer: ActionResponder,
+): Promise<LayoutEndpointMock> {
+  return mockEndpoint(page, LAYOUT_ROUTE, answer);
+}
+
+async function mockEndpoint(
+  page: Page,
+  routePattern: string,
+  answer: ActionResponder,
+): Promise<LayoutEndpointMock> {
   const requests: ActionRequestRecord[] = [];
-  await page.route(ACTION_ROUTE, async (route) => {
+  await page.route(routePattern, async (route) => {
     const request = route.request();
     const record: ActionRequestRecord = {
       method: request.method(),
@@ -229,6 +258,11 @@ export async function leaveEditMode(page: Page): Promise<void> {
 
 export function slotEditButton(slot: Locator): Locator {
   return slot.locator(`button[${SLOT_EDIT_BUTTON_ATTRIBUTE}]`);
+}
+
+export async function openPickerForSlot(page: Page, slotIndex: number): Promise<void> {
+  await slotEditButton(slotAt(page, slotIndex)).click();
+  await expect(page.getByRole('dialog', { name: `Assign slot ${slotIndex + 1}` })).toBeVisible();
 }
 
 export function slotAt(page: Page, slotIndex: number): Locator {

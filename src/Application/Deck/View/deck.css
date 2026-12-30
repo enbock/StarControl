@@ -448,3 +448,102 @@ deck-page[data-edit-mode="on"] deck-slot::after {
   border-radius: inherit;
   pointer-events: none;
 }
+
+deck-page[data-edit-mode="on"] deck-slot[data-state="empty"],
+deck-page[data-edit-mode="on"] deck-slot[data-state="offline"] {
+  opacity: 1;
+}
+
+deck-page[data-edit-mode="on"] deck-slot[data-state="offline"] deck-offline-banner {
+  opacity: var(--slot-offline-opacity);
+}
+
+deck-picker {
+  display: contents;
+}
+
+dialog {
+  padding: 0;
+  border: 1px solid var(--slot-edge);
+  border-radius: clamp(10px, 1.6vmin, 18px);
+  background: var(--slot-bg);
+  color: var(--button-value-color);
+  inline-size: min(92vw, 70rem);
+  max-block-size: 90dvh;
+}
+
+dialog::backdrop {
+  background: rgb(11 16 22 / 0.72);
+}
+
+picker-surface {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: clamp(0.5rem, 1.4vmin, 1rem);
+  padding: clamp(0.75rem, 2vmin, 1.5rem);
+  max-block-size: 90dvh;
+  overflow: auto;
+}
+
+picker-heading {
+  display: block;
+  font-weight: 700;
+  font-size: clamp(1rem, 2.6vmin, 1.5rem);
+}
+
+picker-options {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(7rem, 16vmin, 12rem), 1fr));
+  gap: clamp(0.4rem, 1.1vmin, 0.8rem);
+}
+
+picker-surface button {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.35rem, 1vmin, 0.6rem);
+  min-block-size: 44px;
+  padding: clamp(0.35rem, 1vmin, 0.6rem);
+  border: 0;
+  border-radius: clamp(6px, 1vmin, 12px);
+  background: var(--deck-bg);
+  box-shadow: inset 0 0 0 1px var(--slot-edge);
+  color: var(--button-value-color);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  appearance: none;
+  cursor: pointer;
+}
+
+picker-surface button:focus-visible {
+  outline-offset: -4px;
+}
+
+picker-surface button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+picker-icon {
+  display: block;
+  flex: none;
+  inline-size: clamp(1.25rem, 3.2vmin, 1.9rem);
+  aspect-ratio: 1;
+  background-color: var(--button-caption-color);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+picker-error {
+  display: block;
+  grid-column: 1 / -1;
+  color: var(--state-caution-color);
+  font-weight: 700;
+}
+
+picker-error[hidden] {
+  display: none;
+}

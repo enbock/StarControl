@@ -8,6 +8,7 @@ import type ButtonPluginRegistry from '../../../src/Application/Deck/View/Button
 import createDeckButtonRegistry from '../../../src/Application/Deck/View/Buttons/createDeckButtonRegistry.js';
 import DeckGridView, { DECK_GRID_TAG_NAME } from '../../../src/Application/Deck/View/DeckGridView.js';
 import DeckPageView, { DECK_PAGE_TAG_NAME } from '../../../src/Application/Deck/View/DeckPageView.js';
+import DeckPickerView, { DECK_PICKER_TAG_NAME } from '../../../src/Application/Deck/View/DeckPickerView.js';
 import DeckSlotView, { DECK_SLOT_TAG_NAME } from '../../../src/Application/Deck/View/DeckSlotView.js';
 import SettingsButtonView, {
   DECK_SETTINGS_BUTTON_TAG_NAME,
@@ -46,6 +47,7 @@ function defineDeckElements(): void {
   customElements.define(DECK_SLOT_TAG_NAME, DeckSlotView);
   customElements.define(DECK_GRID_TAG_NAME, DeckGridView);
   customElements.define(DECK_SETTINGS_BUTTON_TAG_NAME, SettingsButtonView);
+  customElements.define(DECK_PICKER_TAG_NAME, DeckPickerView);
   customElements.define(DECK_PAGE_TAG_NAME, DeckPageView);
 }
 

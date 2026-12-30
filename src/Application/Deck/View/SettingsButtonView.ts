@@ -1,10 +1,10 @@
+import { EDIT_MODE_ATTRIBUTE, EDIT_MODE_ON_VALUE } from './EditModeAttributes.js';
+
 export const DECK_SETTINGS_BUTTON_TAG_NAME = 'deck-settings-button';
 export const EDIT_MODE_INDICATOR_TAG_NAME = 'edit-mode-indicator';
 export const EDIT_MODE_INDICATOR_TEXT = 'EDIT MODE';
-export const EDIT_MODE_ATTRIBUTE = 'data-edit-mode';
 
 const BUTTON_LABEL = 'Settings';
-const EDIT_MODE_ON_VALUE = 'on';
 const PRESSED_ATTRIBUTE = 'aria-pressed';
 const BUTTON_TAG_NAME = 'button';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';

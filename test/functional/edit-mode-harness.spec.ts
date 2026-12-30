@@ -1,6 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import { BOX_TOLERANCE_PX, SLOT_COUNT, VIEWPORTS, type Box } from './support/deckPage.js';
+import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
 import {
   ACTION_ROUTE,
   ACTION_WARNING_TAG,
@@ -23,11 +24,14 @@ import {
   enterEditMode,
   leaveEditMode,
   mockActionEndpoint,
+  mockLayoutEndpoint,
   onlineSnapshotFor,
   openDeckViewHarness,
   slotAt,
   slotEditButton,
   slotsWith,
+  type ActionAnswer,
+  type LayoutEndpointMock,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import { offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapshots.js';
@@ -66,6 +70,20 @@ interface DeckBoxes {
   readonly slots: readonly Box[];
 }
 
+interface EditModePaint {
+  readonly emptyOpacityToken: number;
+  readonly offlineOpacityToken: number;
+  readonly offlineSlotOpacity: number;
+  readonly emptySlotOpacity: number;
+  readonly bannerOpacity: number;
+  readonly offlineSurface: Surface;
+  readonly emptySurface: Surface;
+  readonly offlineRingColor: string;
+  readonly offlineFocusToken: string;
+  readonly emptyRingColor: string;
+  readonly emptyFocusToken: string;
+}
+
 const STUB_PROBE_TYPE = 'stub-probe';
 const STUB_PROBE_CAPTION = 'STUB';
 const STUB_PROBE_COMMAND = 'gear-toggle';
@@ -84,6 +102,9 @@ const EDIT_RING_COLOUR = 'rgb(250, 200, 72)';
 const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
 const REFUSED_OUTCOME_BODY = '{"status":"refused","reason":"not-available"}';
 const RESPONSE_SETTLE_MS = 150;
+const LAYOUT_GUARD_STATUS = 500;
+const EMPTY_GUARD_BODY = '';
+const MIN_EDIT_TARGET_CONTRAST = 3;
 
 const test = base.extend<{ pageErrors: string[] }>({
   pageErrors: [
@@ -97,6 +118,12 @@ const test = base.extend<{ pageErrors: string[] }>({
 });
 
 test.use({ launchOptions: { args: BROWSER_ARGS } });
+
+let layoutGuard: LayoutEndpointMock | undefined;
+
+test.beforeEach(async ({ page }) => {
+  layoutGuard = await mockLayoutEndpoint(page, () => ({ status: LAYOUT_GUARD_STATUS, body: EMPTY_GUARD_BODY }));
+});
 
 test('Settings toggles edit mode with the EDIT MODE indicator and aria-pressed', async ({ page }) => {
   await openDeckViewHarness(page);
@@ -223,7 +250,7 @@ test('keeps the Tab order to the 15 edit buttons in slot order and then the Sett
   expect(stops).toEqual(expectedStops);
 });
 
-test('sends no action and shows no warning for a slot tap in edit mode, and sends the action again after leaving', async ({
+test('opens the picker without sending an action or showing a warning for a slot tap in edit mode, and sends the action again after leaving', async ({
   page,
 }) => {
   const endpoint = await mockActionEndpoint(page, () => ({ body: ACCEPTED_OUTCOME_BODY }));
@@ -239,14 +266,23 @@ test('sends no action and shows no warning for a slot tap in edit mode, and send
   }
   const centre = { x: slotBox.x + slotBox.width / 2, y: slotBox.y + slotBox.height / 2 };
   await page.mouse.click(centre.x, centre.y);
-  await page.waitForTimeout(NEGATIVE_SETTLE_MS);
 
+  const dialog = page.getByRole('dialog', { name: 'Assign slot 1' });
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(slotEditButton(slot)).toBeFocused();
+  await slotEditButton(slot).blur();
+
+  await page.waitForTimeout(NEGATIVE_SETTLE_MS);
   expect(endpoint.count()).toBe(0);
   expect(await slot.locator(ACTION_WARNING_TAG).count()).toBe(0);
 
   const pluginButton = slot.locator(`${DECK_BUTTON_TAG} > button`);
   await pluginButton.focus();
   await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
   await page.waitForTimeout(NEGATIVE_SETTLE_MS);
   expect(endpoint.count()).toBe(0);
   expect(await pluginButton.evaluate((button) => button === document.activeElement)).toBe(false);
@@ -266,6 +302,7 @@ test('sends no action and shows no warning for a slot tap in edit mode, and send
     },
   ]);
   expect(await slot.locator(ACTION_WARNING_TAG).count()).toBe(0);
+  expect(layoutGuardRequests()).toEqual([]);
 });
 
 test('keeps the edit button node, its label and focus across snapshots, a type change and an offline flip', async ({
@@ -410,6 +447,152 @@ test('draws a dashed caution ring around the slots in edit mode only', async ({ 
 
   expect((await readSlotRing(slot)).content).toBe('none');
 });
+
+test('renders the edit ring, edit button and focus outline at full opacity on empty and offline slots in edit mode', async ({
+  page,
+}) => {
+  const harness = await openDeckViewHarness(page);
+  await harness.send(
+    offlineStateSnapshot({ revision: 1, slots: slotsWith(FIRST_SLOT_INDEX, STUB_PROBE_TYPE) }),
+  );
+  await expect(slotAt(page, FIRST_SLOT_INDEX)).toHaveAttribute(DATA_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
+
+  const before = await readEditModePaint(page);
+  expect(before.emptyOpacityToken).toBeGreaterThan(0);
+  expect(before.emptyOpacityToken).toBeLessThan(1);
+  expect(before.offlineOpacityToken).toBeGreaterThan(0);
+  expect(before.offlineOpacityToken).toBeLessThan(1);
+  expect(before.offlineSlotOpacity).toBeCloseTo(before.offlineOpacityToken, 3);
+  expect(before.emptySlotOpacity).toBeCloseTo(before.emptyOpacityToken, 3);
+  expect(before.bannerOpacity).toBeCloseTo(1, 3);
+
+  await enterEditMode(page);
+
+  const during = await readEditModePaint(page);
+  expect(during.offlineSlotOpacity).toBe(1);
+  expect(during.emptySlotOpacity).toBe(1);
+  expect(during.bannerOpacity).toBeCloseTo(during.offlineOpacityToken, 3);
+  for (const report of [
+    {
+      label: 'offline slot',
+      surface: during.offlineSurface,
+      ring: during.offlineRingColor,
+      focusToken: during.offlineFocusToken,
+    },
+    {
+      label: 'empty slot',
+      surface: during.emptySurface,
+      ring: during.emptyRingColor,
+      focusToken: during.emptyFocusToken,
+    },
+  ]) {
+    expect(
+      report.surface.tileOpacity,
+      `${report.label}: the tile renders at full opacity in edit mode`,
+    ).toBe(1);
+    const ringRatio = contrastOnTile(report.ring, report.surface);
+    expect(
+      ringRatio,
+      `${report.label}: the edit ring contrast is ${ringRatio.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(MIN_EDIT_TARGET_CONTRAST);
+    const focusRatio = contrastOnTile(rgbStringOf(report.focusToken), report.surface);
+    expect(
+      focusRatio,
+      `${report.label}: the focus outline contrast is ${focusRatio.toFixed(2)}:1`,
+    ).toBeGreaterThanOrEqual(MIN_EDIT_TARGET_CONTRAST);
+  }
+
+  await leaveEditMode(page);
+
+  const after = await readEditModePaint(page);
+  expect(after.offlineSlotOpacity).toBeCloseTo(after.offlineOpacityToken, 3);
+  expect(after.emptySlotOpacity).toBeCloseTo(after.emptyOpacityToken, 3);
+  expect(after.bannerOpacity).toBeCloseTo(1, 3);
+});
+
+test('shows no warning and keeps the edit button last when a refused action resolves after entering edit mode', async ({
+  page,
+}) => {
+  const answer = Promise.withResolvers<ActionAnswer>();
+  const endpoint = await mockActionEndpoint(page, () => answer.promise);
+  const harness = await openDeckViewHarness(page);
+  await harness.send(onlineSnapshotFor(FIRST_SLOT_INDEX, STUB_PROBE_TYPE));
+  const slot = slotAt(page, FIRST_SLOT_INDEX);
+  const pluginButton = slot.locator(`${DECK_BUTTON_TAG} > button`);
+  await expect(pluginButton).toBeVisible();
+
+  const response = page.waitForResponse(ACTION_ROUTE);
+  await pluginButton.click();
+  await expect.poll(() => endpoint.count()).toBe(1);
+  await enterEditMode(page);
+  answer.resolve({ body: REFUSED_OUTCOME_BODY });
+  await response;
+  await page.waitForTimeout(NEGATIVE_SETTLE_MS);
+
+  expect(await slot.locator(ACTION_WARNING_TAG).count()).toBe(0);
+  expect(await readSlotChildren(slot)).toEqual([
+    { tag: DECK_BUTTON_TAG, editButton: false, inert: true },
+    { tag: EDIT_BUTTON_TAG, editButton: true, inert: false },
+  ]);
+});
+
+function layoutGuardRequests() {
+  if (layoutGuard === undefined) {
+    throw new Error('The layout guard endpoint was not registered.');
+  }
+  return layoutGuard.requests;
+}
+
+function readEditModePaint(page: Page): Promise<EditModePaint> {
+  return page.evaluate(
+    (selectors) => {
+      const slots = document.querySelectorAll(selectors.slotTag);
+      const offlineSlot = slots[selectors.offlineIndex];
+      const emptySlot = slots[selectors.emptyIndex];
+      if (offlineSlot === undefined || emptySlot === undefined) {
+        throw new Error('The deck is missing the offline or the empty slot.');
+      }
+      const banner = offlineSlot.querySelector(selectors.bannerTag);
+      if (banner === null) {
+        throw new Error('The offline slot has no offline banner.');
+      }
+      const surfaceOf = (slot: Element) => ({
+        tileBackground: getComputedStyle(slot).backgroundColor,
+        tileOpacity: Number(getComputedStyle(slot).opacity),
+        pageBackground: getComputedStyle(document.body).backgroundColor,
+      });
+      const ringColorOf = (slot: Element): string => getComputedStyle(slot, '::after').borderTopColor;
+      const focusTokenOf = (slot: Element): string =>
+        getComputedStyle(slot).getPropertyValue(selectors.focusToken).trim();
+      return {
+        emptyOpacityToken: Number(
+          getComputedStyle(emptySlot).getPropertyValue(selectors.emptyOpacityToken).trim(),
+        ),
+        offlineOpacityToken: Number(
+          getComputedStyle(offlineSlot).getPropertyValue(selectors.offlineOpacityToken).trim(),
+        ),
+        offlineSlotOpacity: Number(getComputedStyle(offlineSlot).opacity),
+        emptySlotOpacity: Number(getComputedStyle(emptySlot).opacity),
+        bannerOpacity: Number(getComputedStyle(banner).opacity),
+        offlineSurface: surfaceOf(offlineSlot),
+        emptySurface: surfaceOf(emptySlot),
+        offlineRingColor: ringColorOf(offlineSlot),
+        offlineFocusToken: focusTokenOf(offlineSlot),
+        emptyRingColor: ringColorOf(emptySlot),
+        emptyFocusToken: focusTokenOf(emptySlot),
+      };
+    },
+    {
+      slotTag: DECK_SLOT_TAG,
+      offlineIndex: FIRST_SLOT_INDEX,
+      emptyIndex: SECOND_SLOT_INDEX,
+      bannerTag: OFFLINE_BANNER_TAG,
+      emptyOpacityToken: '--slot-empty-opacity',
+      offlineOpacityToken: '--slot-offline-opacity',
+      focusToken: '--focus-color',
+    },
+  );
+}
 
 function readDeckBoxes(page: Page): Promise<DeckBoxes> {
   return page.evaluate(

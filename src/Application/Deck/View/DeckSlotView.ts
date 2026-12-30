@@ -173,7 +173,7 @@ export default class DeckSlotView extends HTMLElement {
     } catch {
       outcome = FAILED_ACTION_OUTCOME;
     }
-    if (outcome.status === 'refused' && this.mounted?.instance === instance) {
+    if (outcome.status === 'refused' && this.mounted?.instance === instance && !this.editMode) {
       this.showActionWarning(services.scheduler);
     }
   }
