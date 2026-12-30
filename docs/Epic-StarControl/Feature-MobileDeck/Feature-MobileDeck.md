@@ -992,7 +992,7 @@ Verdict: **feasible with caveats**.
 ### User Story 7 — Decouple toggle
 
 - [x] [Task 36 — Shared no-data placeholder and Decouple display rules](./Tasks/Task-36-DecoupleDisplay.md) — depends on: Task 35 — size: S
-- [ ] [Task 37 — Shared deck server list, offline demo pin and the multi-button server pair](./Tasks/Task-37-SharedDeckServers.md) — depends on: Task 35 — size: S
+- [x] [Task 37 — Shared deck server list, offline demo pin and the multi-button server pair](./Tasks/Task-37-SharedDeckServers.md) — depends on: Task 35 — size: S
 - [ ] [Task 38 — Review follow-up hygiene: manifest content type, icon route pin and shared spec helpers](./Tasks/Task-38-ReviewHygiene.md) — depends on: Task 37 — size: S
 - [ ] [Task 39 — Decouple toggle plugin, production registry, state styles and harness specs](./Tasks/Task-39-DecoupleTogglePlugin.md) — depends on: Task 36, Task 38 — size: M
 - [ ] [Task 40 — Story 7 acceptance tests](./Tasks/Task-40-Story7AcceptanceTests.md) — depends on: Task 37, Task 38, Task 39 — size: M
