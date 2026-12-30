@@ -14,6 +14,8 @@ export const QUANTUM_TRAVEL_CAPTION = 'QDRIVE';
 export default class QuantumTravelPlugin implements ButtonPlugin {
   readonly type = QUANTUM_TRAVEL_BUTTON_TYPE;
   readonly caption = QUANTUM_TRAVEL_CAPTION;
+  readonly title = 'Quantum Travel';
+  readonly icon = null;
   readonly command = null;
 
   create(host: HTMLElement): ButtonPluginInstance {

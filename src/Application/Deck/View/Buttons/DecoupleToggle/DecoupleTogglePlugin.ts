@@ -18,6 +18,8 @@ const UNAVAILABLE_FACE_STATE = 'unavailable';
 export default class DecoupleTogglePlugin implements ButtonPlugin {
   readonly type = DECOUPLE_TOGGLE_BUTTON_TYPE;
   readonly caption = DECOUPLE_TOGGLE_CAPTION;
+  readonly title = 'Decouple';
+  readonly icon = null;
   readonly command = DECOUPLE_COMMAND;
 
   create(host: HTMLElement): ButtonPluginInstance {

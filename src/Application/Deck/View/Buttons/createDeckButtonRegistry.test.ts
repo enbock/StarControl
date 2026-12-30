@@ -9,6 +9,8 @@ test('registers the quantum-travel plugin with caption QDRIVE and no command', (
   }
   assert.equal(plugin.type, 'quantum-travel');
   assert.equal(plugin.caption, 'QDRIVE');
+  assert.equal(plugin.title, 'Quantum Travel');
+  assert.equal(plugin.icon, null);
   assert.equal(plugin.command, null);
 });
 
@@ -19,6 +21,8 @@ test('registers the gear-toggle plugin with caption GEAR and the gear-toggle com
   }
   assert.equal(plugin.type, 'gear-toggle');
   assert.equal(plugin.caption, 'GEAR');
+  assert.equal(plugin.title, 'Gear');
+  assert.equal(plugin.icon, null);
   assert.equal(plugin.command, 'gear-toggle');
 });
 
@@ -29,6 +33,8 @@ test('registers the decouple-toggle plugin with caption DECOUPLE and the decoupl
   }
   assert.equal(plugin.type, 'decouple-toggle');
   assert.equal(plugin.caption, 'DECOUPLE');
+  assert.equal(plugin.title, 'Decouple');
+  assert.equal(plugin.icon, null);
   assert.equal(plugin.command, 'decouple-toggle');
 });
 

@@ -8,6 +8,8 @@ function fakePlugin(type: string): ButtonPlugin {
   return {
     type,
     caption: 'CAPTION',
+    title: 'TITLE',
+    icon: null,
     command: null,
     create() {
       return { update() {}, destroy() {} };

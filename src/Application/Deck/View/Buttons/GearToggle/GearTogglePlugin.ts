@@ -23,6 +23,8 @@ const UNAVAILABLE_FACE_STATE = 'unavailable';
 export default class GearTogglePlugin implements ButtonPlugin {
   readonly type = GEAR_TOGGLE_BUTTON_TYPE;
   readonly caption = GEAR_TOGGLE_CAPTION;
+  readonly title = 'Gear';
+  readonly icon = null;
   readonly command = GEAR_COMMAND;
 
   create(host: HTMLElement): ButtonPluginInstance {

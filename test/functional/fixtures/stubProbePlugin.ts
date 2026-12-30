@@ -87,6 +87,8 @@ function createFaceStubPlugin(
   return {
     type,
     caption,
+    title: caption,
+    icon: null,
     command,
     create(host: HTMLElement): ButtonPluginInstance {
       counters.increment('creates');
@@ -117,6 +119,8 @@ export function createFailingStubPlugin(
   return {
     type,
     caption: FAILING_CAPTION,
+    title: FAILING_CAPTION,
+    icon: null,
     command: null,
     create(host: HTMLElement): ButtonPluginInstance {
       counters.increment('creates');

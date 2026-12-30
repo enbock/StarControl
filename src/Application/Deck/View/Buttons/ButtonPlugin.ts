@@ -10,6 +10,8 @@ export interface ButtonPluginInstance {
 export default interface ButtonPlugin {
   readonly type: ButtonTypeId;
   readonly caption: string;
+  readonly title: string;
+  readonly icon: string | null;
   readonly command: CommandWord | null;
   create(host: HTMLElement): ButtonPluginInstance;
 }
