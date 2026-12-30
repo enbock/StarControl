@@ -205,6 +205,24 @@ export function intersects(first: Box, second: Box): boolean {
   );
 }
 
+export function isInside(inner: Box, outer: Box, tolerance: number): boolean {
+  return (
+    inner.x >= outer.x - tolerance &&
+    inner.y >= outer.y - tolerance &&
+    inner.x + inner.width <= outer.x + outer.width + tolerance &&
+    inner.y + inner.height <= outer.y + outer.height + tolerance
+  );
+}
+
+export function insetBox(box: Box, inset: number): Box {
+  return {
+    x: box.x + inset,
+    y: box.y + inset,
+    width: box.width - 2 * inset,
+    height: box.height - 2 * inset,
+  };
+}
+
 export function slotStatesOf(locator: Locator): Promise<SlotState[]> {
   return locator.evaluateAll((slots) =>
     slots.map((slot) => ({

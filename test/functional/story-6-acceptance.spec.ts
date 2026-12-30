@@ -1,7 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import type { GearDeployment } from '../../src/Core/Deck/VehicleGameState.js';
-import { compositeOver, contrastRatio, parseRgbColor, withOpacity } from './support/contrast.js';
+import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
   GEAR_DECK_URL,
@@ -10,10 +10,11 @@ import {
   VIEWPORTS,
   boxOf,
   expectSnapshotShape,
+  insetBox,
   intersects,
+  isInside,
   openDeckAt,
   watchStateSocket,
-  type Box,
 } from './support/deckPage.js';
 import {
   ACTION_ROUTE,
@@ -65,12 +66,6 @@ interface GearStateShape {
   readonly marker: readonly ClipPoint[] | null;
 }
 
-interface SurfaceReport {
-  readonly tileBackground: string;
-  readonly tileOpacity: number;
-  readonly pageBackground: string;
-}
-
 interface ArtPartReport {
   readonly ariaHidden: string | null;
   readonly display: string;
@@ -102,13 +97,13 @@ interface GearFaceReport {
   readonly contentClientWidth: number;
   readonly contentScrollHeight: number;
   readonly contentClientHeight: number;
-  readonly surface: SurfaceReport;
+  readonly surface: Surface;
 }
 
 interface OfflineBannerReport {
   readonly wordColor: string;
   readonly captionColor: string;
-  readonly surface: SurfaceReport;
+  readonly surface: Surface;
 }
 
 interface FaceSelectors {
@@ -170,7 +165,6 @@ const RETRACTED_COLOUR = 'rgb(159, 176, 194)';
 const DEPLOYING_COLOUR = 'rgb(250, 200, 72)';
 const DEPLOYED_COLOUR = 'rgb(0, 230, 176)';
 const RETRACTING_COLOUR = 'rgb(232, 140, 40)';
-const HEX_COLOUR_PATTERN = /^#[0-9a-f]{6}$/i;
 const GEAR_COMMAND_BODY = `{"command":${JSON.stringify(GEAR_TOGGLE_TYPE)}}`;
 const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
 const REFUSED_OUTCOME_BODY = '{"status":"refused","reason":"not-available"}';
@@ -179,6 +173,7 @@ const ICON_CONTENT_TYPE = 'image/svg+xml';
 const SETTINGS_BUTTON_NAME = 'Settings';
 const ROOT_SELECTOR = `${DECK_BUTTON_TAG} > button`;
 const ACCESSIBLE_NAME_ATTRIBUTE = 'aria-label';
+const ARIA_HIDDEN_VALUE = 'true';
 const CYCLE_SHAPES: readonly string[] = [
   'retracted',
   'deploying',
@@ -324,6 +319,8 @@ for (const viewport of VIEWPORTS) {
         expect(face.values, shape.gear).toEqual([]);
         expect(face.artCount, shape.gear).toBe(1);
         expect(face.artChildCount, shape.gear).toBe(2);
+        expect(face.glyph?.ariaHidden, shape.gear).toBe(ARIA_HIDDEN_VALUE);
+        expect(face.motion?.ariaHidden, shape.gear).toBe(ARIA_HIDDEN_VALUE);
 
         const glyph = face.glyph;
         const motion = face.motion;
@@ -636,8 +633,9 @@ for (const viewport of VIEWPORTS) {
       await expect(slot).toHaveText(OFFLINE_BANNER_TEXT);
       await expect(slot.locator(DECK_BUTTON_TAG)).toHaveCount(0);
       await expect(slot.locator('button')).toHaveCount(0);
+      expect(previousRoot, 'the offline slot had a button root').not.toBeNull();
       expect(
-        previousRoot === null ? true : await previousRoot.evaluate((node) => !node.isConnected),
+        await previousRoot.evaluate((node) => !node.isConnected),
         'the offline banner replaces the previous button',
       ).toBe(true);
 
@@ -890,47 +888,6 @@ function isCycleShape(shape: string): shape is GearFaceState {
   return CYCLE_SHAPES.includes(shape);
 }
 
-function rgbStringOf(hexColour: string): string {
-  if (!HEX_COLOUR_PATTERN.test(hexColour)) {
-    throw new Error(`Expected a #rrggbb colour, received "${hexColour}".`);
-  }
-  const red = Number.parseInt(hexColour.slice(1, 3), 16);
-  const green = Number.parseInt(hexColour.slice(3, 5), 16);
-  const blue = Number.parseInt(hexColour.slice(5, 7), 16);
-  return `rgb(${red}, ${green}, ${blue})`;
-}
-
-function isInside(inner: Box, outer: Box, tolerance: number): boolean {
-  return (
-    inner.x >= outer.x - tolerance &&
-    inner.y >= outer.y - tolerance &&
-    inner.x + inner.width <= outer.x + outer.width + tolerance &&
-    inner.y + inner.height <= outer.y + outer.height + tolerance
-  );
-}
-
-function insetBox(box: Box, inset: number): Box {
-  return {
-    x: box.x + inset,
-    y: box.y + inset,
-    width: box.width - 2 * inset,
-    height: box.height - 2 * inset,
-  };
-}
-
-function contrastOnTile(color: string, surface: SurfaceReport): number {
-  const pageBackground = parseRgbColor(surface.pageBackground);
-  const tileOverPage = compositeOver(
-    withOpacity(parseRgbColor(surface.tileBackground), surface.tileOpacity),
-    pageBackground,
-  );
-  const textOverTile = compositeOver(
-    withOpacity(parseRgbColor(color), surface.tileOpacity),
-    tileOverPage,
-  );
-  return contrastRatio(textOverTile, tileOverPage);
-}
-
 function expectCaptionContrast(face: GearFaceReport, label: string): void {
   const captionRatio = contrastOnTile(face.captionColor ?? '', face.surface);
   expect(
@@ -1044,7 +1001,7 @@ function readGearFace(slot: Locator): Promise<GearFaceReport> {
       contentScrollHeight: content.scrollHeight,
       contentClientHeight: content.clientHeight,
       surface: {
-        tileBackground: getComputedStyle(root).backgroundColor,
+        tileBackground: slotStyle.backgroundColor,
         tileOpacity: Number(slotStyle.opacity),
         pageBackground: getComputedStyle(document.body).backgroundColor,
       },

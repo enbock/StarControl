@@ -61,6 +61,7 @@ export const QDRIVE_CAPTION = 'QDRIVE';
 
 export interface DeckViewHarnessSession {
   readonly sentMessages: readonly string[];
+  readonly servedIcons: readonly string[];
   send(state: StateSnapshotMessage): Promise<void>;
 }
 
@@ -104,6 +105,7 @@ const HARNESS_HTML = `<!doctype html>
 export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSession> {
   const connected = Promise.withResolvers<WebSocketRoute>();
   const sentMessages: string[] = [];
+  const servedIcons: string[] = [];
   await page.route(HARNESS_PAGE_ROUTE, (route) =>
     route.fulfill({ contentType: 'text/html', body: HARNESS_HTML }),
   );
@@ -119,11 +121,12 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
     });
     connected.resolve(socket);
   });
-  await page.route(HARNESS_ICON_ROUTE, (route) => fulfilIconRoute(route));
+  await page.route(HARNESS_ICON_ROUTE, (route) => fulfilIconRoute(route, servedIcons));
   const response = await page.goto(DECK_VIEW_HARNESS_PAGE_URL);
   expect(response?.status()).toBe(200);
   return {
     sentMessages,
+    servedIcons,
     async send(state: StateSnapshotMessage): Promise<void> {
       const socket = await connected.promise;
       socket.send(stateMessageText(state));
@@ -131,7 +134,7 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
   };
 }
 
-async function fulfilIconRoute(route: Route): Promise<void> {
+async function fulfilIconRoute(route: Route, servedIcons: string[]): Promise<void> {
   const iconFileName = iconFileNameOf(route.request().url());
   if (!ICON_FILE_NAME_PATTERN.test(iconFileName)) {
     await route.fulfill({ status: MISSING_ICON_STATUS, body: '' });
@@ -141,6 +144,7 @@ async function fulfilIconRoute(route: Route): Promise<void> {
     path: `${HARNESS_ICON_DIRECTORY}/${iconFileName}`,
     contentType: ICON_CONTENT_TYPE,
   });
+  servedIcons.push(iconFileName);
 }
 
 function iconFileNameOf(requestUrl: string): string {

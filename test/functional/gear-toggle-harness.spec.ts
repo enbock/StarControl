@@ -1,11 +1,13 @@
 import { expect, test as base } from '@playwright/test';
 import type { ElementHandle, JSHandle, Locator, Page } from '@playwright/test';
 import type { GearDeployment } from '../../src/Core/Deck/VehicleGameState.js';
+import { rgbStringOf } from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
   VIEWPORTS,
   boxOf,
   intersects,
+  isInside,
   type Box,
 } from './support/deckPage.js';
 import {
@@ -220,6 +222,7 @@ test('shows the state art, ring colour and accessible name for every gear state'
   page,
 }) => {
   const harness = await openDeckViewHarness(page);
+  expect(harness.servedIcons, 'a fresh harness has served no icon').toEqual([]);
   const slot = slotAt(page, FIRST_SLOT_INDEX);
   const root = slot.locator(BUTTON_ROOT_SELECTOR);
   let revision = 1;
@@ -245,7 +248,7 @@ test('shows the state art, ring colour and accessible name for every gear state'
     expect(glyph.ariaHidden, shape.gear).toBe(ARIA_HIDDEN_VALUE);
     expect(motion.ariaHidden, shape.gear).toBe(ARIA_HIDDEN_VALUE);
     expect(glyph.display, shape.gear).toBe(GLYPH_DISPLAY);
-    expect(glyph.backgroundColor, shape.gear).toBe(rgbOf(shape.colour));
+    expect(glyph.backgroundColor, shape.gear).toBe(rgbStringOf(shape.colour));
     expect(maskImagePath(glyph.maskImage), shape.gear).toBe(`/icons/${shape.glyphFile}`);
     expect(glyph.maskRepeat, shape.gear).toBe(NO_REPEAT);
     expect(glyph.maskPosition, shape.gear).toBe(CENTRE_POSITION);
@@ -255,9 +258,11 @@ test('shows the state art, ring colour and accessible name for every gear state'
     } else {
       expect(motion.display, shape.gear).toBe(MARKER_SHOWN_DISPLAY);
       expect(polygonPoints(motion.clipPath), shape.gear).toEqual(shape.markerPoints);
-      expect(motion.backgroundColor, shape.gear).toBe(rgbOf(shape.colour));
+      expect(motion.backgroundColor, shape.gear).toBe(rgbStringOf(shape.colour));
     }
   }
+  await expect.poll(() => harness.servedIcons).toContain(RETRACTED_GLYPH_FILE);
+  await expect.poll(() => harness.servedIcons).toContain(DEPLOYED_GLYPH_FILE);
 });
 
 test('shows the em dash placeholder for a missing gear state and for a missing vehicle', async ({
@@ -283,7 +288,7 @@ test('shows the em dash placeholder for a missing gear state and for a missing v
     expect(face.values, name).toEqual([NO_DATA_TEXT]);
     expect(face.artCount, name).toBe(0);
     expect(face.accent, name).toBe(SLOT_EDGE_COLOUR);
-    expect(face.valueColour, name).toBe(rgbOf(MUTED_VALUE_COLOUR));
+    expect(face.valueColour, name).toBe(rgbStringOf(MUTED_VALUE_COLOUR));
   }
 });
 
@@ -302,7 +307,6 @@ test('renders the em dash placeholder from a cold start when the first snapshot 
   expect(face.values).toEqual([NO_DATA_TEXT]);
   expect(face.artCount).toBe(0);
   await expect(root.locator(BUTTON_FACE_VALUE_TAG)).toHaveCount(1);
-  await expect(root.locator(BUTTON_FACE_VALUE_TAG)).toHaveText(NO_DATA_TEXT);
 });
 
 test('lays out the gear art as a definite box at both viewports from a cold start', async ({
@@ -571,13 +575,6 @@ function gearCommandBody(): string {
   return `{"command":"${GEAR_COMMAND}"}`;
 }
 
-function rgbOf(hexColour: string): string {
-  const red = Number.parseInt(hexColour.slice(1, 3), 16);
-  const green = Number.parseInt(hexColour.slice(3, 5), 16);
-  const blue = Number.parseInt(hexColour.slice(5, 7), 16);
-  return `rgb(${red}, ${green}, ${blue})`;
-}
-
 function polygonPoints(clipPath: string): readonly ClipPoint[] {
   const match = /^polygon\((.*)\)$/.exec(clipPath);
   const pointList = match?.[1];
@@ -733,17 +730,10 @@ function isDirectChildOfSlot(warning: Locator): Promise<boolean> {
   );
 }
 
-function isInside(inner: Box, outer: Box, tolerance: number): boolean {
-  return (
-    inner.x >= outer.x - tolerance &&
-    inner.y >= outer.y - tolerance &&
-    inner.x + inner.width <= outer.x + outer.width + tolerance &&
-    inner.y + inner.height <= outer.y + outer.height + tolerance
-  );
-}
-
 function sameSize(first: Box, second: Box, tolerance: number): boolean {
   return (
+    Math.abs(first.x - second.x) <= tolerance &&
+    Math.abs(first.y - second.y) <= tolerance &&
     Math.abs(first.width - second.width) <= tolerance &&
     Math.abs(first.height - second.height) <= tolerance
   );

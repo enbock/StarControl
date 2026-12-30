@@ -5,8 +5,15 @@ export interface RgbColor {
   readonly alpha: number;
 }
 
+export interface Surface {
+  readonly tileBackground: string;
+  readonly tileOpacity: number;
+  readonly pageBackground: string;
+}
+
 const RGB_COLOR_PATTERN =
   /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*(?:,\s*(\d*\.?\d+)\s*)?\)$/;
+const HEX_COLOUR_PATTERN = /^#[0-9a-f]{6}$/i;
 const OPAQUE_ALPHA = 1;
 const MAX_CHANNEL = 255;
 const SRGB_LINEAR_OFFSET = 0.03928;
@@ -30,6 +37,16 @@ export function parseRgbColor(text: string): RgbColor {
     blue: Number(match[3]),
     alpha: match[4] === undefined ? OPAQUE_ALPHA : Number(match[4]),
   };
+}
+
+export function rgbStringOf(hexColour: string): string {
+  if (!HEX_COLOUR_PATTERN.test(hexColour)) {
+    throw new Error(`Expected a #rrggbb colour, received "${hexColour}".`);
+  }
+  const red = Number.parseInt(hexColour.slice(1, 3), 16);
+  const green = Number.parseInt(hexColour.slice(3, 5), 16);
+  const blue = Number.parseInt(hexColour.slice(5, 7), 16);
+  return `rgb(${red}, ${green}, ${blue})`;
 }
 
 export function withOpacity(color: RgbColor, opacity: number): RgbColor {
@@ -66,6 +83,19 @@ export function contrastRatio(first: RgbColor, second: RgbColor): number {
   const lighter = Math.max(firstLuminance, secondLuminance);
   const darker = Math.min(firstLuminance, secondLuminance);
   return (lighter + CONTRAST_OFFSET) / (darker + CONTRAST_OFFSET);
+}
+
+export function contrastOnTile(color: string, surface: Surface): number {
+  const pageBackground = parseRgbColor(surface.pageBackground);
+  const tileOverPage = compositeOver(
+    withOpacity(parseRgbColor(surface.tileBackground), surface.tileOpacity),
+    pageBackground,
+  );
+  const textOverTile = compositeOver(
+    withOpacity(parseRgbColor(color), surface.tileOpacity),
+    tileOverPage,
+  );
+  return contrastRatio(textOverTile, tileOverPage);
 }
 
 function compositeChannel(front: number, back: number, frontAlpha: number, backAlpha: number, alpha: number): number {
