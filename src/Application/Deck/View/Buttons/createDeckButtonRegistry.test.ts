@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import createDeckButtonRegistry from './createDeckButtonRegistry.js';
+import { OPERATOR_MODE_ENTRIES } from './OperatorMode/operatorModeCatalog.js';
+
+const EXPECTED_PLUGIN_TYPES: readonly string[] = [
+  'quantum-travel',
+  'gear-toggle',
+  'decouple-toggle',
+  'operator-mode-flight',
+  'operator-mode-combat',
+  'operator-mode-turret',
+  'operator-mode-missile',
+  'operator-mode-scanning',
+  'operator-mode-mining',
+  'operator-mode-quantum-navigation',
+  'operator-mode-refuel',
+  'operator-mode-salvage',
+];
 
 test('registers the quantum-travel plugin with caption QDRIVE and no command', () => {
   const plugin = createDeckButtonRegistry().find('quantum-travel');
@@ -36,6 +52,30 @@ test('registers the decouple-toggle plugin with caption DECOUPLE and the decoupl
   assert.equal(plugin.title, 'Decouple');
   assert.equal(plugin.icon, null);
   assert.equal(plugin.command, 'decouple-toggle');
+});
+
+test('registers the twelve plugins in registration order with the nine operator modes last', () => {
+  assert.deepEqual(
+    createDeckButtonRegistry()
+      .plugins()
+      .map((plugin) => plugin.type),
+    EXPECTED_PLUGIN_TYPES,
+  );
+});
+
+test('registers one operator mode plugin per catalog entry with its metadata and the type as command', () => {
+  const registry = createDeckButtonRegistry();
+  for (const entry of OPERATOR_MODE_ENTRIES) {
+    const plugin = registry.find(entry.type);
+    if (plugin === undefined) {
+      throw new Error(`The production registry has no ${entry.type} plugin.`);
+    }
+    assert.equal(plugin.type, entry.type, entry.mode);
+    assert.equal(plugin.caption, entry.caption, entry.mode);
+    assert.equal(plugin.title, entry.title, entry.mode);
+    assert.equal(plugin.icon, entry.icon, entry.mode);
+    assert.equal(plugin.command, entry.type, entry.mode);
+  }
 });
 
 test('returns a fresh registry with fresh plugins on every call', () => {

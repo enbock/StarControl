@@ -10,13 +10,19 @@
   --button-value-color: #e8eef5;
   --button-caption-color: #9fb0c2;
   --button-muted-color: #7d8b99;
-  --gear-retracted-color: #9fb0c2;
-  --gear-deployed-color: #00e6b0;
-  --gear-deploying-color: #fac848;
-  --gear-retracting-color: #e88c28;
+  --state-nominal-color: #00e6b0;
+  --state-caution-color: #fac848;
+  --state-caution-deep-color: #e88c28;
+  --state-idle-color: #9fb0c2;
+  --gear-retracted-color: var(--state-idle-color);
+  --gear-deployed-color: var(--state-nominal-color);
+  --gear-deploying-color: var(--state-caution-color);
+  --gear-retracting-color: var(--state-caution-deep-color);
   --gear-color: #c7d3e0;
-  --decouple-coupled-color: #00e6b0;
-  --decouple-decoupled-color: #fac848;
+  --decouple-coupled-color: var(--state-nominal-color);
+  --decouple-decoupled-color: var(--state-caution-color);
+  --operator-active-color: var(--state-nominal-color);
+  --operator-inactive-color: var(--state-idle-color);
   --focus-color: #4db8ff;
   --action-warning-bg: #ffb020;
   --action-warning-color: #1a1205;
@@ -145,6 +151,16 @@ deck-button > button[data-state="decoupled"] button-face-value {
   color: var(--decouple-decoupled-color);
 }
 
+deck-button > button[data-state="active"] {
+  --button-accent: var(--operator-active-color);
+  --operator-mode-color: var(--operator-active-color);
+}
+
+deck-button > button[data-state="inactive"] {
+  --button-accent: var(--operator-inactive-color);
+  --operator-mode-color: var(--operator-inactive-color);
+}
+
 button-face-caption {
   display: block;
   color: var(--button-caption-color);
@@ -221,6 +237,85 @@ deck-button > button[data-state="deploying"] gear-art-motion {
 deck-button > button[data-state="retracting"] gear-art-motion {
   display: block;
   clip-path: polygon(50% 0, 0 100%, 100% 100%);
+}
+
+operator-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  row-gap: clamp(2px, 0.6vmin, 6px);
+}
+
+operator-art-glyph {
+  display: block;
+  block-size: 100%;
+  max-inline-size: 100%;
+  aspect-ratio: 1;
+  background-color: var(--operator-mode-color);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+operator-art-marker {
+  display: block;
+  inline-size: 40%;
+  block-size: clamp(0.25rem, 0.9vmin, 0.45rem);
+  border-radius: 999px;
+  background-color: var(--operator-mode-color);
+  visibility: hidden;
+}
+
+deck-button > button[data-state="active"] operator-art-marker {
+  visibility: visible;
+}
+
+[data-button-type="operator-mode-flight"] operator-art-glyph,
+[data-button-type="operator-mode-flight"] picker-icon {
+  mask-image: url("/icons/icon_common_mode_scm_fly.svg");
+}
+
+[data-button-type="operator-mode-combat"] operator-art-glyph,
+[data-button-type="operator-mode-combat"] picker-icon {
+  mask-image: url("/icons/icon_common_mode_scm_gun.svg");
+}
+
+[data-button-type="operator-mode-turret"] operator-art-glyph,
+[data-button-type="operator-mode-turret"] picker-icon {
+  mask-image: url("/icons/icon_common_turret.svg");
+}
+
+[data-button-type="operator-mode-missile"] operator-art-glyph,
+[data-button-type="operator-mode-missile"] picker-icon {
+  mask-image: url("/icons/missile_bomb.svg");
+}
+
+[data-button-type="operator-mode-scanning"] operator-art-glyph,
+[data-button-type="operator-mode-scanning"] picker-icon {
+  mask-image: url("/icons/icon_common_mode_sca.svg");
+}
+
+[data-button-type="operator-mode-mining"] operator-art-glyph,
+[data-button-type="operator-mode-mining"] picker-icon {
+  mask-image: url("/icons/icon_common_mode_scm_min.svg");
+}
+
+[data-button-type="operator-mode-quantum-navigation"] operator-art-glyph,
+[data-button-type="operator-mode-quantum-navigation"] picker-icon {
+  mask-image: url("/icons/quantum_travel.svg");
+}
+
+[data-button-type="operator-mode-refuel"] operator-art-glyph,
+[data-button-type="operator-mode-refuel"] picker-icon {
+  mask-image: url("/icons/icon_services_ship2ship_refuel.svg");
+}
+
+[data-button-type="operator-mode-salvage"] operator-art-glyph,
+[data-button-type="operator-mode-salvage"] picker-icon {
+  mask-image: url("/icons/icon_common_mode_scm_sal.svg");
 }
 
 deck-offline-banner {

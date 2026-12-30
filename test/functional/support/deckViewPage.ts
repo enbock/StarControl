@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test';
+import type { OperatorMode } from '../../../src/Core/Deck/ActorGameState.js';
 import {
   emptySlots,
   onlineStateSnapshot,
@@ -48,6 +49,11 @@ export const GEAR_TOGGLE_TYPE = 'gear-toggle';
 export const GEAR_CAPTION = 'GEAR';
 export const DECOUPLE_TOGGLE_TYPE = 'decouple-toggle';
 export const DECOUPLE_CAPTION = 'DECOUPLE';
+export const OPERATOR_MODE_TYPE_PREFIX = 'operator-mode-';
+export const OPERATOR_ART_TAG = 'operator-art';
+export const OPERATOR_ART_GLYPH_TAG = 'operator-art-glyph';
+export const OPERATOR_ART_MARKER_TAG = 'operator-art-marker';
+export const BUTTON_TYPE_ATTRIBUTE = 'data-button-type';
 export const GEAR_ART_TAG = 'gear-art';
 export const GEAR_ART_GLYPH_TAG = 'gear-art-glyph';
 export const GEAR_ART_MOTION_TAG = 'gear-art-motion';
@@ -213,6 +219,10 @@ export function slotsWith(slotIndex: number, assignment: string | null): (string
   const slots = emptySlots();
   slots[slotIndex] = assignment;
   return slots;
+}
+
+export function operatorModeTypeOf(mode: OperatorMode): string {
+  return `${OPERATOR_MODE_TYPE_PREFIX}${mode}`;
 }
 
 export function onlineSnapshotFor(

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import DECK_COMMANDS from '../../../../../Core/Actions/DeckCommands.js';
 import type { OperatorMode } from '../../../../../Core/Deck/ActorGameState.js';
 import type { OperatorModeEntry } from './operatorModeCatalog.js';
 import operatorModeEntryFor, {
@@ -125,6 +126,13 @@ test('OPERATOR_MODE_BUTTON_TYPES mirrors the entries in order', () => {
     OPERATOR_MODE_BUTTON_TYPES,
     OPERATOR_MODE_ENTRIES.map((entry) => entry.type),
   );
+});
+
+test('links the catalog button types to the operator mode deck command words', () => {
+  const operatorCommands = DECK_COMMANDS.map((entry) => entry.command).filter((command) =>
+    command.startsWith('operator-mode-'),
+  );
+  assert.deepEqual(operatorCommands, OPERATOR_MODE_BUTTON_TYPES);
 });
 
 test('the entries and the lists are frozen', () => {
