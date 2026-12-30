@@ -9,6 +9,7 @@ import type {
 } from '@playwright/test';
 import type { OperatorMode } from '../../../src/Core/Deck/ActorGameState.js';
 import type { Surface } from './contrast.js';
+import { awaitFontsReady } from './deckPage.js';
 import type { Box } from './deckPage.js';
 import {
   emptySlots,
@@ -114,6 +115,7 @@ export const FUEL_UNAVAILABLE_STATE = 'unavailable';
 export interface DeckViewHarnessSession {
   readonly sentMessages: readonly string[];
   readonly servedIcons: readonly string[];
+  readonly servedFonts: readonly string[];
   send(state: StateSnapshotMessage): Promise<void>;
 }
 
@@ -129,7 +131,13 @@ const HARNESS_ICON_ROUTE = '**/icons/*.svg';
 const HARNESS_ICON_DIRECTORY = 'dist/site/icons';
 const ICON_FILE_NAME_PATTERN = /^[a-z0-9_]+\.svg$/;
 const ICON_CONTENT_TYPE = 'image/svg+xml';
-const MISSING_ICON_STATUS = 404;
+const HARNESS_FONT_ROUTE = '**/fonts/*';
+const HARNESS_FONT_DIRECTORY = 'dist/site/fonts';
+const FONT_FILE_NAME_PATTERN = /^[A-Za-z0-9_.-]+\.(ttf|txt)$/;
+const TTF_FILE_EXTENSION = '.ttf';
+const TTF_CONTENT_TYPE = 'font/ttf';
+const TXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
+const MISSING_FILE_STATUS = 404;
 const ACTION_PATH = '/action';
 const LAYOUT_PATH = '/layout';
 const SETTINGS_BUTTON_NAME = 'Settings';
@@ -165,6 +173,7 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
   const connected = Promise.withResolvers<WebSocketRoute>();
   const sentMessages: string[] = [];
   const servedIcons: string[] = [];
+  const servedFonts: string[] = [];
   await page.route(HARNESS_PAGE_ROUTE, (route) =>
     route.fulfill({ contentType: 'text/html', body: HARNESS_HTML }),
   );
@@ -181,11 +190,14 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
     connected.resolve(socket);
   });
   await page.route(HARNESS_ICON_ROUTE, (route) => fulfilIconRoute(route, servedIcons));
+  await page.route(HARNESS_FONT_ROUTE, (route) => fulfilFontRoute(route, servedFonts));
   const response = await page.goto(DECK_VIEW_HARNESS_PAGE_URL);
   expect(response?.status()).toBe(200);
+  await awaitFontsReady(page);
   return {
     sentMessages,
     servedIcons,
+    servedFonts,
     async send(state: StateSnapshotMessage): Promise<void> {
       const socket = await connected.promise;
       socket.send(stateMessageText(state));
@@ -194,9 +206,9 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
 }
 
 async function fulfilIconRoute(route: Route, servedIcons: string[]): Promise<void> {
-  const iconFileName = iconFileNameOf(route.request().url());
+  const iconFileName = fileNameOf(route.request().url());
   if (!ICON_FILE_NAME_PATTERN.test(iconFileName)) {
-    await route.fulfill({ status: MISSING_ICON_STATUS, body: '' });
+    await route.fulfill({ status: MISSING_FILE_STATUS, body: '' });
     return;
   }
   await route.fulfill({
@@ -206,7 +218,20 @@ async function fulfilIconRoute(route: Route, servedIcons: string[]): Promise<voi
   servedIcons.push(iconFileName);
 }
 
-function iconFileNameOf(requestUrl: string): string {
+async function fulfilFontRoute(route: Route, servedFonts: string[]): Promise<void> {
+  const fontFileName = fileNameOf(route.request().url());
+  if (!FONT_FILE_NAME_PATTERN.test(fontFileName)) {
+    await route.fulfill({ status: MISSING_FILE_STATUS, body: '' });
+    return;
+  }
+  await route.fulfill({
+    path: `${HARNESS_FONT_DIRECTORY}/${fontFileName}`,
+    contentType: fontFileName.endsWith(TTF_FILE_EXTENSION) ? TTF_CONTENT_TYPE : TXT_CONTENT_TYPE,
+  });
+  servedFonts.push(fontFileName);
+}
+
+function fileNameOf(requestUrl: string): string {
   const pathname = new URL(requestUrl).pathname;
   return pathname.slice(pathname.lastIndexOf('/') + 1);
 }

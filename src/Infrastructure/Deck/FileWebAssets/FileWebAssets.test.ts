@@ -17,10 +17,12 @@ async function createSite(t: TestContext): Promise<FileWebAssets> {
   await writeFile(path.join(root, 'deck.js'), 'export {};');
   await writeFile(path.join(root, 'data.json'), '{}');
   await writeFile(path.join(root, 'readme.md'), '# StarControl');
+  await writeFile(path.join(root, 'licence.txt'), 'SIL Open Font License');
   await writeFile(path.join(root, 'icon.svg'), '<svg></svg>');
   await writeFile(path.join(root, 'image.png'), 'png');
   await writeFile(path.join(root, 'favicon.ico'), 'ico');
   await writeFile(path.join(root, 'font.woff2'), 'woff2');
+  await writeFile(path.join(root, 'font.ttf'), 'ttf');
   await writeFile(path.join(root, 'unknown.bin'), 'binary');
   await writeFile(path.join(root, 'page with space.html'), 'spaced');
   return new FileWebAssets(root);
@@ -39,10 +41,12 @@ test('serves files with their mapped content types', async (t) => {
     ['deck.js', 'text/javascript; charset=utf-8'],
     ['data.json', 'application/json; charset=utf-8'],
     ['readme.md', 'text/markdown; charset=utf-8'],
+    ['licence.txt', 'text/plain; charset=utf-8'],
     ['icon.svg', 'image/svg+xml'],
     ['image.png', 'image/png'],
     ['favicon.ico', 'image/x-icon'],
     ['font.woff2', 'font/woff2'],
+    ['font.ttf', 'font/ttf'],
     ['unknown.bin', 'application/octet-stream'],
   ];
 

@@ -127,6 +127,17 @@ export async function openDeckAt(page: Page, url: string): Promise<void> {
   expect(response?.status()).toBe(200);
   await expect(page.locator('deck-page')).toBeVisible();
   await expect(page.locator('deck-slot')).toHaveCount(SLOT_COUNT);
+  await awaitFontsReady(page);
+}
+
+export async function awaitFontsReady(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await Promise.all([
+      document.fonts.load('300 16px "Saira Condensed"'),
+      document.fonts.load('700 16px "Saira Condensed"'),
+    ]);
+    await document.fonts.ready;
+  });
 }
 
 export async function openDeck(page: Page): Promise<void> {

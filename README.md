@@ -61,6 +61,8 @@ The Star Citizen icons under `src/Application/Deck/View/Icons/` (the landing-gea
 
 The settings button's glyph is the Material Design "settings" icon, licensed under the Apache License 2.0 (`LICENSES/Apache-2.0.txt`).
 
+The deck typeface is Saira Condensed (Light 300 and Bold 700) from `google/fonts` (`ofl/sairacondensed`, commit `c8e951a1`), used under the SIL Open Font License 1.1. The font files and the licence text are in `src/Application/Deck/View/Fonts/`, and the server ships the licence as `/fonts/OFL.txt`.
+
 StarControl is an unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
 
 ## Test

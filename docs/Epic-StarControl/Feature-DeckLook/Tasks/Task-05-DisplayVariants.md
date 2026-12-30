@@ -40,8 +40,9 @@ Align each tile's value presentation with the StarDeck reference sheet without t
 - Decouple: the word is the face value in the base value style (Light, `--value-size`); the existing `button-face-value` colour rules keep `#00e6b0` (coupled) and `#fac848` (decoupled); `unavailable` stays muted. No decouple-specific font rule.
 - Gear: unchanged DOM/art; ring colour rules unchanged; caption/value styles from the base rules.
 - Operator: unchanged DOM (caption, glyph mask, active bar); colours unchanged; base caption/value styles apply.
-- Fuel: the arc, value and ends keep their rules; `fuel-value` is Light (set in Task 02), `fuel-end` Bold; thresholds and colours unchanged.
+- Fuel: the arc, value and ends keep their rules; `fuel-value` is Light (set in Task 02), `fuel-end` Bold; thresholds and colours unchanged; the dial square is already width-bound at the content width by the Task 03 container-unit sizing.
 - The muted `—` on any tile: Light, `--value-size`, `#7d8b99` (shared `unavailable` rule).
+- Task 04/05 leave the Task 03 portrait art sizing alone (design amendment 2026-12-30): `fuel-art`, `gear-art` and `operator-art` are size containers; `fuel-dial`, `gear-art-glyph` and `operator-art-glyph` are `min(100cqw, ...)` squares; `gear-art` top-aligns the glyph (`align-items: start`) and reserves the bottom chevron row through `--gear-art-marker-size` / `--gear-art-chevron-gap`. Do not restore `place-items: center`, `block-size: 100%` or `aspect-ratio: 1` on the three arts; Task 05 only adds the QDRIVE rules and asserts the fuel, gear and operator looks.
 
 ### `deck-look-variants.spec.ts` (new)
 

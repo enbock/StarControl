@@ -1,1 +1,2 @@
 src/Application/Deck/View/Icons/*.svg -text
+src/Application/Deck/View/Fonts/* -text

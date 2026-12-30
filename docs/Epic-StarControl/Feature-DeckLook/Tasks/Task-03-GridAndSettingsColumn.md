@@ -18,7 +18,7 @@ Arrange the 5 x 3 grid like the mobile reference: one block of fifteen equal 8:7
 
 ## Files to create / change
 
-- `src/Application/Deck/View/deck.css` (`deck-page`, `deck-grid`, `deck-settings-button` layout)
+- `src/Application/Deck/View/deck.css` (`deck-page`, `deck-grid`, `deck-settings-button` layout; the fuel, gear and operator art squares in the narrower content box)
 - `test/functional/deck-layout.spec.ts` (the two old bottom-row assertions)
 - `test/functional/deck-look-layout.spec.ts` (new)
 
@@ -56,6 +56,50 @@ Expected geometry at the two viewports (token-derived; pin them in the spec with
 | free right column | 375.71 px (34.8 % W) | 940.70 px (34.8 % W) |
 | settings button | 44 px at x 1012.48..1056.48, y 422.48..466.48 | 96 px at x 2545.25..2641.25, y 1069.25..1165.25 |
 
+### Art squares in the portrait content box
+
+At the new 8:7 tiles the content box is taller than it is wide (1080 x 490: 105.19 x 112.48 px; 2700 x 1224: 268.23 x 294.52 px). The current height-driven squares - `fuel-dial`, `gear-art-glyph` and `operator-art-glyph` with `block-size: 100%; aspect-ratio: 1; max-inline-size: 100%` - then overflow horizontally: the dial and gear glyph become 112.48 / 294.52 px wide (`button-face-content` `scrollWidth` 112 > 105 and 295 > 268) and the operator glyph 281.33 in a 268.23 content at 2700 x 1224. The existing content `scrollWidth <= clientWidth` assertions of `story-6-acceptance.spec.ts`, `story-8-acceptance.spec.ts`, `story-9-acceptance.spec.ts`, `gear-toggle-harness.spec.ts`, `operator-mode-harness.spec.ts` and `fuel-harness.spec.ts` fail until this is fixed here (Task 05 only asserts the result). Design amendment 2026-12-30 (Gemini): size all three art squares from container units in Task 03, with the 8:7 grid.
+
+```css
+fuel-art { container-type: size; }
+fuel-dial {
+  block-size: min(100cqw, 100cqh);
+  inline-size: min(100cqw, 100cqh);
+}
+
+gear-art {
+  --gear-art-marker-size: clamp(0.8rem, 2.2vmin, 1.3rem);
+  --gear-art-chevron-gap: clamp(2px, 0.6vmin, 6px);
+  container-type: size;
+  align-items: start;
+  justify-items: center;
+}
+gear-art-motion {
+  inline-size: var(--gear-art-marker-size);
+  block-size: var(--gear-art-marker-size);
+}
+gear-art-glyph {
+  block-size: min(100cqw, 100cqh - var(--gear-art-marker-size) - var(--gear-art-chevron-gap));
+  inline-size: min(100cqw, 100cqh - var(--gear-art-marker-size) - var(--gear-art-chevron-gap));
+}
+
+operator-art {
+  --operator-art-marker-block: clamp(0.25rem, 0.9vmin, 0.45rem);
+  --operator-art-gap: clamp(2px, 0.6vmin, 6px);
+  container-type: size;
+  row-gap: var(--operator-art-gap);
+}
+operator-art-marker { block-size: var(--operator-art-marker-block); }
+operator-art-glyph {
+  block-size: min(100cqw, 100cqh - var(--operator-art-marker-block) - var(--operator-art-gap));
+  inline-size: min(100cqw, 100cqh - var(--operator-art-marker-block) - var(--operator-art-gap));
+}
+```
+
+- The three rules replace the `block-size: 100%` / `aspect-ratio: 1` sizing of `fuel-dial`, `gear-art-glyph` and `operator-art-glyph` (drop `aspect-ratio: 1` from all three; `max-inline-size`/`max-block-size` may stay or go); each element keeps its display, position, mask, background and radius rules (`fuel-dial` keeps `position: relative; display: grid; place-items: center`; `gear-art-glyph` and `operator-art-glyph` keep `display: block`). `fuel-art`, `gear-art` and `operator-art` keep `position: absolute; inset: 0; display: grid` and their zero padding/border; `gear-art` replaces `place-items: center` with `align-items: start; justify-items: center`; `operator-art` keeps `grid-template-rows: 1fr auto; justify-items: center; align-items: center`. `gear-art-motion` takes both dimensions from `--gear-art-marker-size` (drop its `aspect-ratio: 1`). The two existing literals of `operator-art` (`row-gap` and the marker's `block-size`) become the custom properties so the `1fr` row and the glyph subtraction cannot drift apart; the marker's 40 % `inline-size` stays. These are the three art roots that get `container-type: size`; container units resolve against the nearest ancestor size container, so never define the `100cqw`/`100cqh` expression on the art root itself, and keep zero padding/border on all three art roots so the container box equals the content box.
+- **Gear chevron**: the glyph is top-aligned in `gear-art` and reserves the marker row plus a gap, so the bottom-right chevron never intersects the glyph box (with a full-width 105.19 / 268.23 square the chevron at the bottom-right overlaps it and `intersects(markerBox, glyphBox) === false` in story-6 and `gear-toggle-harness` fails). The reservation is permanent across the four gear states, so the glyph does not jump when the chevron appears; `gear-art` still fills the content box (`sameFrame`), the marker stays inside the slot and below the face midpoint, and the glyph stays a square inside the content box. Check that no later rule in `deck.css` re-declares `block-size: 100%`, `aspect-ratio: 1` or `place-items: center` on `gear-art`, `fuel-dial`, `gear-art-glyph` or `operator-art-glyph` (cascade order).
+- Measured with the Task 02 type and padding at the geometry above (Chromium 161, real CSS): fuel dial 105.19 / 268.23 px square; gear glyph 96.73 / 267.70 px square with a 2.95 / 6.02 px gap above the 12.8 / 20.8 px chevron (no intersection, marker below the face midpoint); operator glyph 105.13 / 268.23 px square; all three content boxes have `scrollWidth <= clientWidth` and `scrollHeight <= clientHeight`; the glyph boxes lie inside the content box. The gear glyph sits at the content top, flush under the caption row; the icon's own mask padding and the physical-phone look are a manual check (recorded in the feature follow-ups).
+
 ### `deck-layout.spec.ts`
 
 Only the test `'fills the viewport without scrolling and keeps every slot inside'` changes: its two assertions `gridBox.y + gridBox.height <= settingsRowBox.y ...` describe the removed bottom settings row. Replace them with the new relation and keep everything else:
@@ -79,12 +123,12 @@ Own `pageErrors` fixture, `VIEWPORTS` loop on the real demo page 8429 (`openDeck
 
 ## Constraints
 
-- CSS layout only: no DOM change, no behaviour change, no band or variant rules (Tasks 04/05), no new server or config.
+- CSS layout only: no DOM change, no behaviour change, no band or variant rules (Tasks 04/05), no new server or config. The art-square rules above are geometry fitting for the new content box, not a variant restyle: no colour, weight, label or content change.
 - The settings button keeps its `aria-label="Settings"`, `aria-pressed` and the gear SVG; the 44 px minimum and the focus ring inside the viewport hold.
 - No comment; no new dependency.
 
 ## Verification
 
-- `npm run typecheck`, `npm test`, `npm run build`, `npm run build:harness`, `npm run test:functional` all green (the fit specs run at the new narrow tiles: caption/value/art fit assertions must pass unchanged; record the measured caption and value widths for `QUANTUM NAVIGATION`, `DECOUPLED`, the fuel dial value and the operator glyph in the task notes; a clamp token moves only if the measurement says so, recorded in the notes).
-- Probes: box table above at both viewports; `document.documentElement.scrollWidth/Height` equal to the viewport; settings button box and grid edge.
-- Mutation checks: `--tile-width` with a different ratio fails AC 1; gap 5vmin fails the equal-gap/expected-gap assertion; settings moved into the grid row fails the free-column and no-overlap assertions; dropping the contour background fails AC 3.
+- `npm run typecheck`, `npm test`, `npm run build`, `npm run build:harness`, `npm run test:functional` all green (the fit specs run at the new narrow tiles: caption/value/art fit assertions must pass unchanged; the content `scrollWidth`/`scrollHeight` assertions of story-6/8/9 and the gear/operator/fuel harness specs pass only with the three art-square rules in place; record the measured caption and value widths for `QUANTUM NAVIGATION`, `DECOUPLED`, the fuel dial value and the operator glyph in the task notes; a clamp token moves only if the measurement says so, recorded in the notes).
+- Probes: box table above at both viewports; `document.documentElement.scrollWidth/Height` equal to the viewport; settings button box and grid edge; fuel dial, gear glyph and operator glyph boxes and content scroll metrics as listed above; gear chevron disjoint from the glyph box at both viewports.
+- Mutation checks: `--tile-width` with a different ratio fails AC 1; gap 5vmin fails the equal-gap/expected-gap assertion; settings moved into the grid row fails the free-column and no-overlap assertions; dropping the contour background fails AC 3; restoring `block-size: 100%` on `fuel-dial`, `gear-art-glyph` or `operator-art-glyph` (or dropping `container-type: size` on its art root) fails the existing content `scrollWidth` assertions; restoring `place-items: center` on `gear-art` or removing the chevron reservation fails the gear marker non-intersection assertion.
