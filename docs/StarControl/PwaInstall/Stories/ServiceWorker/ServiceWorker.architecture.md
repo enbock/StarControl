@@ -75,7 +75,7 @@ function registerServiceWorker(): void {
 
 ## Out of scope and caveats
 
-- No HTTPS, certificates or local CA: the on-load install prompt exists in secure contexts only; on the LAN phone the browser's own menu entry is the only path (not guaranteed). Manual phone check.
+- HTTPS was out of this story (change request 2026-12-30: the sibling [Optional HTTPS serving](../HttpsServing/HttpsServing.architecture.md) story adds an optional HTTPS mode with a configured certificate and key; plain HTTP stays the default; the worker script, the registration guard and this story's tests are unchanged; over HTTPS the guard passes and the worker registers on the LAN). The on-load install prompt exists in secure contexts only; on the LAN phone the browser's own menu entry is the only path (not guaranteed). Manual phone check.
 - No offline capability (no cache), no push/background sync/periodic sync/share target, no update UI, no in-app install button, no iOS meta/splash screens (feature Out of Scope).
 - Headless Chromium has no install UI: installability is proven by the manifest fields, icons, head link, the worker lifecycle and the pass-through behaviour, not by an install prompt.
 - A worker stays registered in the browser profile of a secure origin until cleared; the reload of a changed `sw.js` is picked up on the next update check (byte comparison, no update UI by decision).
@@ -99,6 +99,6 @@ function registerServiceWorker(): void {
 Verdict: **feasible with caveats**.
 
 - No Blocker; no new dependency; no Core, telemetry, server-logic, config or plugin-contract change. Files: `src/Application/Deck/View/sw.js` (new), `webpack.config.js` (copy rule), `src/CompositionRoot/BrowserMain.ts` (registration), `test/functional/support/deckPage.ts` (`awaitServiceWorkerActive`), `story-1-acceptance.spec.ts` (one assertion removed in Task 03), `pwa-service-worker.spec.ts` (new), `pwa-acceptance.spec.ts` (Task 04).
-- Caveat: on plain HTTP LAN the worker never registers (by design, no error); the install prompt and installed-app behaviour stay a manual phone check.
+- Caveat: on plain HTTP LAN the worker never registers (by design, no error); with the optional HTTPS mode of the sibling HttpsServing story the phone reaches a secure context and the worker registers as here. The install prompt and installed-app behaviour stay a manual phone check.
 - Caveat: the worker adds nothing offline; a lost connection shows the existing offline presentation, not a cached page.
 - Risk: the insecure-origin test depends on Chromium treating route-fulfilled non-loopback `http://` hosts as insecure (probed true on Chromium 161) and on the own opener serving every asset `deck.js` fetches (fonts, contour, icons, manifest) so zero console errors are guaranteed; the full suite runs after Task 03.

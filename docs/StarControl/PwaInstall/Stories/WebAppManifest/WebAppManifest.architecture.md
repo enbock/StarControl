@@ -6,7 +6,7 @@ The story publishes a static web app manifest, three own app icons and the page-
 
 Delivered: `src/Application/Deck/View/manifest.webmanifest` (copied by `CopyPlugin` to `dist/site/manifest.webmanifest`); `FileWebAssets` content type `.webmanifest` -> `application/manifest+json` (and its `FileWebAssets.test.ts` row); `src/Application/Deck/View/AppIcons/` with the SVG masters `icon.svg`, `icon-maskable.svg`, the committed PNGs `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `LICENSE.md`, copied by `CopyPlugin` to `dist/site/app-icons/`; `scripts/generate-app-icons.mjs` (regenerates the PNGs from the masters); `.gitattributes` (`AppIcons/*.svg -text`, `AppIcons/*.png binary`); `README.md` `## Assets`; `index.html` head link + theme-colour meta; `test/functional/pwa-manifest.spec.ts` and the manifest/icon checks of `pwa-acceptance.spec.ts`.
 
-Not in this story: HTTPS (Out of Scope of the feature), the service-worker registration and its tests (sibling story), offline caching, push/background sync, iOS meta tags or splash screens, an in-app install button.
+Not in this story: HTTPS (out of scope of the feature; delivered since change request 2026-12-30 by the sibling [Optional HTTPS serving](../HttpsServing/HttpsServing.architecture.md) story, which serves this manifest, the head link and the icons unchanged over HTTPS), the service-worker registration and its tests (sibling story), offline caching, push/background sync, iOS meta tags or splash screens, an in-app install button.
 
 ## Manifest contract (`/manifest.webmanifest`)
 
@@ -75,7 +75,7 @@ Not in this story: HTTPS (Out of Scope of the feature), the service-worker regis
 
 ## Out of scope and caveats
 
-- **No HTTPS, no certificates, no local CA**: an automatic install prompt depends on the browser's secure-context rules. On the phone's normal `http://<pc-ip>:8429` the browser's own menu entry is the only install path and it is not guaranteed; a real install and the fullscreen-landscape launch are a manual phone check (headless Chromium has no install UI).
+- **HTTPS was out of this story** (change request 2026-12-30: the sibling [Optional HTTPS serving](../HttpsServing/HttpsServing.architecture.md) story adds an optional HTTPS mode with a configured certificate and key; this story's manifest, head link and icons are unchanged by it; the server does not generate certificates or run a local CA): an automatic install prompt depends on the browser's secure-context rules. On the phone's normal `http://<pc-ip>:8429` the browser's own menu entry is the only install path and it is not guaranteed; over the optional HTTPS address the page is a secure context. A real install and the fullscreen-landscape launch are a manual phone check (headless Chromium has no install UI).
 - No offline caching/app-shell/offline page, no push/background sync/periodic sync/share target, no in-app install button or custom install flow, no iOS meta tags or splash screens, no update UI (feature Out of Scope).
 - The icons are rasterised on the dev machine's Playwright Chromium; the committed PNGs are the artifact, the script reproduces them (pixel output may differ across Chromium builds).
 - The `any` icons keep transparent corners outside the rounded backdrop (standard for `purpose: any`); the maskable icon is full-bleed.
