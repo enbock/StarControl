@@ -5,7 +5,7 @@
 As a Star Citizen pilot, I want one button per seat operator mode with the game's icon, and I want to tap the settings button and pick a button type for any slot from a list, so that I can activate any mode with a tap, see which mode is active and arrange the deck for my needs; the assignment is kept for every device.
 
 #### Acceptance Criteria
-- Given the button set is shown for assignment, then it contains one button for each seat operator mode: Flight, Combat, Turret, Missile, Scanning, Mining, Quantum Navigation, Refuel and Salvage, each with the game's icon from the CIG icon assets and the mode name as caption.
+- Given the button set is shown for assignment, then it contains one button for each seat operator mode: Flight, Combat, Turret, Missile, Scanning, Mining, Quantum Nav., Refuel and Salvage, each with the game's icon from the CIG icon assets and the mode name as caption (`QUANTUM NAV.` on the tile and `Quantum Nav.` in the picker for the seventh mode).
 - Given the deck shows live state and I am in a seat, when telemetry reports `actor.state.operator_mode`, then the button of that mode is shown as active and every other operator mode button is shown as not active.
 - Given the deck shows live state, when I tap an operator mode button, then it sends the command word of that mode (User Story 4), and the active highlight changes only when telemetry reports the new mode.
 - Given telemetry reports no operator mode (for example on foot or not in a seat), then no operator mode button is highlighted and the buttons stay tappable; a refusal by the game is shown as in User Story 4.
