@@ -48,6 +48,7 @@
 - Icons: CIG game icons from the CIG repos (sc-stardeck-plugin/tools/sc-icons, CIG Asset License, non-commercial Star Citizen use); gear state art and mode icons from there.
 - Config: game connection host/port/passphrase (and demo mode) via server config file / ENV, not UI.
 - Edit mode: gear tap → edit mode (no actions sent); tap slot → list of all button types + Empty; choice applied immediately; list closes; stays in edit mode until gear tapped again.
+- Story 8 scope (user decision 2026-12-30): **User Story 8 = Operator mode buttons, edit mode and slot assignment** — the edit-mode/assignment ACs were added to Story 8 in the feature doc (formerly only the operator-mode ACs); all design references "edit mode (Story 8)" stay valid. No separate story 10.
 
 ## Conventions
 - Project stack (from instructions): TypeScript, Node 24 unit tests, Playwright functional tests, Webpack.
