@@ -65,6 +65,8 @@ The deck typeface is Saira Condensed (Light 300 and Bold 700) from `google/fonts
 
 The contour-line page background `src/Application/Deck/View/Assets/contour.svg` is own work of this project.
 
+The app icons under `src/Application/Deck/View/AppIcons/` are own work of this project (no third-party assets). Their SVG masters (`icon.svg` for the `any` icons, `icon-maskable.svg` for the maskable icon) are turned into the committed PNGs by `scripts/generate-app-icons.mjs` (`node scripts/generate-app-icons.mjs`, after the one-time `npx playwright install chromium` described under Test); the licence note is shipped as `/app-icons/LICENSE.md`.
+
 StarControl is an unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
 
 ## Test

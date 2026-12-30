@@ -45,6 +45,8 @@ export default [
           { context: path.resolve(viewDirectory, 'Fonts'), from: '*.ttf', to: 'fonts/[name][ext]' },
           { from: path.resolve(viewDirectory, 'Fonts/OFL.txt'), to: 'fonts/OFL.txt' },
           { context: path.resolve(viewDirectory, 'Assets'), from: '*.svg', to: 'assets/[name][ext]' },
+          { context: path.resolve(viewDirectory, 'AppIcons'), from: '*.png', to: 'app-icons/[name][ext]' },
+          { from: path.resolve(viewDirectory, 'AppIcons/LICENSE.md'), to: 'app-icons/LICENSE.md' },
         ],
       }),
     ],
