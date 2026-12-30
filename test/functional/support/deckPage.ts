@@ -1,6 +1,8 @@
 import { expect, test as base } from '@playwright/test';
-import type { Locator, Page, WebSocket } from '@playwright/test';
+import type { APIResponse, Locator, Page, Route, WebSocket } from '@playwright/test';
 import { recordPageErrors } from './pageErrors.js';
+import { stateMessageText } from './stateSnapshots.js';
+import type { StateSnapshotMessage } from './stateSnapshots.js';
 
 export interface Box {
   x: number;
@@ -93,6 +95,54 @@ export interface StateSocketWatch {
   readonly firstSnapshot: Promise<StateSnapshot>;
 }
 
+export interface FocusableControl {
+  readonly tag: string;
+  readonly inSettingsButton: boolean;
+}
+
+export interface ManifestIcon {
+  readonly src: string;
+  readonly sizes: string;
+  readonly type: string;
+  readonly purpose: string;
+}
+
+export interface WebManifest {
+  readonly name: string;
+  readonly short_name: string;
+  readonly start_url: string;
+  readonly scope: string;
+  readonly display: string;
+  readonly orientation: string;
+  readonly background_color: string;
+  readonly theme_color: string;
+  readonly icons: readonly ManifestIcon[];
+}
+
+export interface ManifestAnswer {
+  readonly response: APIResponse;
+  readonly manifest: WebManifest;
+  readonly manifestUrl: URL;
+}
+
+export interface PngHeader {
+  readonly width: number;
+  readonly height: number;
+}
+
+export type IconColourName = 'page' | 'contour' | 'tile' | 'cyan' | 'green' | 'amber';
+export type RgbColour = readonly [number, number, number];
+
+export interface IconPixelReport {
+  readonly width: number;
+  readonly height: number;
+  readonly cornerAlpha: number;
+  readonly minimumAlpha: number;
+  readonly opaqueColourCounts: Readonly<Record<string, number>>;
+  readonly outsideSafeCircleCount: number;
+  readonly outsideSafeCircleBlendViolations: number;
+}
+
 export const SLOT_COUNT = 15;
 export const OFFLINE_DECK_URL = 'http://127.0.0.1:8430/';
 export const LAYOUT_DECK_URL = 'http://127.0.0.1:8431/';
@@ -109,11 +159,49 @@ export const GRID_ROW_COUNT = 3;
 export const MIN_SETTINGS_BUTTON_SIZE_PX = 44;
 export const SETTINGS_MIN_CENTRE_X_RATIO = 0.75;
 export const SETTINGS_MIN_CENTRE_Y_RATIO = 0.85;
+export const MANIFEST_PATH = '/manifest.webmanifest';
+export const DECK_PALETTE: Record<IconColourName, RgbColour> = {
+  page: [0x1a, 0x23, 0x2d],
+  contour: [0x26, 0x31, 0x3d],
+  tile: [0x0e, 0x14, 0x1b],
+  cyan: [0x4d, 0xb8, 0xff],
+  green: [0x00, 0xe6, 0xb0],
+  amber: [0xfa, 0xc8, 0x48],
+};
+export const ANY_ICON_COLOURS: readonly IconColourName[] = ['page', 'tile', 'cyan', 'green', 'amber'];
+export const INSECURE_ORIGIN = 'http://starcontrol.test';
+export const INSECURE_PAGE_URL = `${INSECURE_ORIGIN}/`;
 
 const STATE_SOCKET_PATH = '/state';
+const STATE_SOCKET_ROUTE = '**/state';
 const SETTINGS_BUTTON_NAME = 'Settings';
+const SETTINGS_BUTTON_TAG = 'deck-settings-button';
 const FOCUSABLE_SELECTOR = 'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
 const EXTRA_TAB_PRESSES = 3;
+const OK_STATUS = 200;
+const NOT_FOUND_STATUS = 404;
+const TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+const IHDR_TYPE_START = 12;
+const IHDR_WIDTH_START = 16;
+const IHDR_HEIGHT_START = 20;
+const PER_CHANNEL_TOLERANCE = 2;
+const SAFE_CIRCLE_RATIO = 0.8;
+const FULLY_OPAQUE_ALPHA = 255;
+const INSECURE_ORIGIN_ROUTE = `${INSECURE_ORIGIN}/**`;
+const SITE_DIRECTORY = 'dist/site';
+const INDEX_FILE = 'index.html';
+const UNSAFE_PATH_SEGMENT = '..';
+const ASSET_MEDIA_TYPES = new Map<string, string>([
+  ['.html', 'text/html; charset=utf-8'],
+  ['.css', 'text/css; charset=utf-8'],
+  ['.js', 'text/javascript; charset=utf-8'],
+  ['.ttf', 'font/ttf'],
+  ['.svg', 'image/svg+xml'],
+  ['.png', 'image/png'],
+  ['.webmanifest', 'application/manifest+json'],
+]);
+const SERVICE_WORKER_ACTIVATION_TIMEOUT_MS = 10000;
 
 export const VIEWPORTS: Viewport[] = [
   { name: 'landscape 2700 x 1224', size: { width: 2700, height: 1224 } },
@@ -167,14 +255,26 @@ export async function openDeckAt(page: Page, url: string): Promise<void> {
 }
 
 export async function awaitServiceWorkerActive(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (navigator.serviceWorker.controller === null) {
-      await new Promise<void>((resolve) => {
-        navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
-      });
-    }
-  });
+  const outcome = await page.evaluate(async (timeoutMs) => {
+    const activation = (async () => {
+      await navigator.serviceWorker.ready;
+      if (navigator.serviceWorker.controller === null) {
+        await new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
+        });
+      }
+      return 'active' as const;
+    })();
+    const timeout = new Promise<'timeout'>((resolve) => {
+      setTimeout(() => resolve('timeout'), timeoutMs);
+    });
+    return Promise.race([activation, timeout]);
+  }, SERVICE_WORKER_ACTIVATION_TIMEOUT_MS);
+  if (outcome === 'timeout') {
+    throw new Error(
+      `The service worker did not become active and claim the page within ${SERVICE_WORKER_ACTIVATION_TIMEOUT_MS} ms.`,
+    );
+  }
 }
 
 export async function awaitFontsReady(page: Page): Promise<void> {
@@ -185,6 +285,134 @@ export async function awaitFontsReady(page: Page): Promise<void> {
     ]);
     await document.fonts.ready;
   });
+}
+
+export async function requestManifest(page: Page): Promise<ManifestAnswer> {
+  const response = await page.request.get(MANIFEST_PATH);
+  expect(response.status()).toBe(OK_STATUS);
+  return {
+    response,
+    manifest: JSON.parse(await response.text()) as WebManifest,
+    manifestUrl: new URL(response.url()),
+  };
+}
+
+export function readPngHeader(bytes: Buffer): PngHeader {
+  expect([...bytes.subarray(0, PNG_SIGNATURE.length)]).toEqual([...PNG_SIGNATURE]);
+  expect(bytes.subarray(IHDR_TYPE_START, IHDR_WIDTH_START).toString('latin1')).toBe('IHDR');
+  return {
+    width: bytes.readUInt32BE(IHDR_WIDTH_START),
+    height: bytes.readUInt32BE(IHDR_HEIGHT_START),
+  };
+}
+
+export function readIconPixels(page: Page, source: string): Promise<IconPixelReport> {
+  const options = {
+    source,
+    palette: DECK_PALETTE,
+    blendColours: [DECK_PALETTE.page, DECK_PALETTE.contour],
+    tolerance: PER_CHANNEL_TOLERANCE,
+    safeCircleRatio: SAFE_CIRCLE_RATIO,
+  };
+  return page.evaluate(async (probeOptions) => {
+    const image = new Image();
+    image.src = probeOptions.source;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (context === null) {
+      throw new Error('The icon probe canvas has no 2d context.');
+    }
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const opaqueColourCounts: Record<string, number> = {};
+    for (const name of Object.keys(probeOptions.palette)) {
+      opaqueColourCounts[name] = 0;
+    }
+    let minimumAlpha = 255;
+    for (let pixel = 0; pixel < canvas.width * canvas.height; pixel += 1) {
+      const offset = pixel * 4;
+      const alpha = data[offset + 3] ?? 0;
+      minimumAlpha = Math.min(minimumAlpha, alpha);
+      if (alpha !== 255) {
+        continue;
+      }
+      for (const [name, colour] of Object.entries(probeOptions.palette)) {
+        const matches =
+          Math.abs((data[offset] ?? 0) - colour[0]) <= probeOptions.tolerance &&
+          Math.abs((data[offset + 1] ?? 0) - colour[1]) <= probeOptions.tolerance &&
+          Math.abs((data[offset + 2] ?? 0) - colour[2]) <= probeOptions.tolerance;
+        if (matches) {
+          opaqueColourCounts[name] = (opaqueColourCounts[name] ?? 0) + 1;
+        }
+      }
+    }
+    const centre = canvas.width / 2;
+    const safeRadius = centre * probeOptions.safeCircleRatio;
+    let outsideSafeCircleCount = 0;
+    let outsideSafeCircleBlendViolations = 0;
+    for (let y = 0; y < canvas.height; y += 1) {
+      for (let x = 0; x < canvas.width; x += 1) {
+        if (Math.hypot(x + 0.5 - centre, y + 0.5 - centre) <= safeRadius) {
+          continue;
+        }
+        outsideSafeCircleCount += 1;
+        const offset = (y * canvas.width + x) * 4;
+        let liesOnBlend = true;
+        for (let channel = 0; channel < 3; channel += 1) {
+          const first = probeOptions.blendColours[0]?.[channel] ?? 0;
+          const second = probeOptions.blendColours[1]?.[channel] ?? 0;
+          const low = Math.min(first, second) - probeOptions.tolerance;
+          const high = Math.max(first, second) + probeOptions.tolerance;
+          const value = data[offset + channel] ?? 0;
+          if (value < low || value > high) {
+            liesOnBlend = false;
+            break;
+          }
+        }
+        if (!liesOnBlend) {
+          outsideSafeCircleBlendViolations += 1;
+        }
+      }
+    }
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      cornerAlpha: data[3] ?? 0,
+      minimumAlpha,
+      opaqueColourCounts,
+      outsideSafeCircleCount,
+      outsideSafeCircleBlendViolations,
+    };
+  }, options);
+}
+
+export async function serveInsecureOrigin(page: Page, snapshot: StateSnapshotMessage): Promise<void> {
+  await page.route(INSECURE_ORIGIN_ROUTE, (route) => fulfilSiteFile(route));
+  await page.routeWebSocket(STATE_SOCKET_ROUTE, (socket) => {
+    socket.send(stateMessageText(snapshot));
+  });
+}
+
+async function fulfilSiteFile(route: Route): Promise<void> {
+  const requestPath = new URL(route.request().url()).pathname;
+  const relativePath = requestPath === '/' ? INDEX_FILE : requestPath.slice(1);
+  const contentType = mediaTypeOf(relativePath);
+  if (contentType === undefined || relativePath.includes(UNSAFE_PATH_SEGMENT)) {
+    await route.fulfill({ status: NOT_FOUND_STATUS, contentType: TEXT_CONTENT_TYPE, body: '' });
+    return;
+  }
+  await route.fulfill({ path: `${SITE_DIRECTORY}/${relativePath}`, contentType });
+}
+
+function mediaTypeOf(filePath: string): string | undefined {
+  const extensionStart = filePath.lastIndexOf('.');
+  if (extensionStart < 0) {
+    return undefined;
+  }
+  return ASSET_MEDIA_TYPES.get(filePath.slice(extensionStart).toLowerCase());
 }
 
 export async function openDeck(page: Page): Promise<void> {
@@ -429,6 +657,17 @@ export function frameText(payload: string | Buffer): string {
   return typeof payload === 'string' ? payload : payload.toString('utf8');
 }
 
+export function focusableControlsOf(page: Page): Promise<FocusableControl[]> {
+  return page.evaluate(
+    ({ selector, settingsTag }) =>
+      Array.from(document.querySelectorAll(selector)).map((element) => ({
+        tag: element.localName,
+        inSettingsButton: element.closest(settingsTag) !== null,
+      })),
+    { selector: FOCUSABLE_SELECTOR, settingsTag: SETTINGS_BUTTON_TAG },
+  );
+}
+
 async function expectAccessibilitySmoke(page: Page): Promise<void> {
   await expect(page.getByRole('main')).toHaveCount(1);
   const deckGrid = page.getByRole('group');
@@ -438,15 +677,7 @@ async function expectAccessibilitySmoke(page: Page): Promise<void> {
   await expect(settingsButton).toHaveCount(1);
   await expect(settingsButton).toHaveAccessibleName(SETTINGS_BUTTON_NAME);
 
-  const focusableControls = await page.evaluate(
-    (selector) =>
-      Array.from(document.querySelectorAll(selector)).map((element) => ({
-        tag: element.localName,
-        inSettingsButton: element.closest('deck-settings-button') !== null,
-      })),
-    FOCUSABLE_SELECTOR,
-  );
-  expect(focusableControls).toEqual([{ tag: 'button', inSettingsButton: true }]);
+  expect(await focusableControlsOf(page)).toEqual([{ tag: 'button', inSettingsButton: true }]);
 
   await clearFocus(page);
   await page.keyboard.press('Tab');

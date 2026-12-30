@@ -1,11 +1,16 @@
 import { expect, test as base } from '@playwright/test';
 import type { Page, Route } from '@playwright/test';
 import {
+  INSECURE_ORIGIN,
+  INSECURE_PAGE_URL,
+  MANIFEST_PATH,
   SLOT_COUNT,
   VIEWPORTS,
   expectSnapshotShape,
+  focusableControlsOf,
   openDeck,
   readPageStructure,
+  serveInsecureOrigin,
   slotStatesOf,
   watchStateSocket,
 } from './support/deckPage.js';
@@ -19,52 +24,25 @@ import {
   mockLayoutEndpoint,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
-import {
-  emptySlots,
-  onlineStateSnapshot,
-  stateMessageText,
-} from './support/stateSnapshots.js';
-import type { StateSnapshotMessage } from './support/stateSnapshots.js';
+import { emptySlots, onlineStateSnapshot } from './support/stateSnapshots.js';
 
 const SERVICE_WORKER_PATH = '/sw.js';
 const SERVICE_WORKER_MEDIA_TYPE = 'text/javascript; charset=utf-8';
 const ACTIVATED_STATE = 'activated';
 const OK_STATUS = 200;
-const NOT_FOUND_STATUS = 404;
-const MANIFEST_PATH = '/manifest.webmanifest';
-const MANIFEST_ROUTE = '**/manifest.webmanifest';
+const MANIFEST_ROUTE = `**${MANIFEST_PATH}`;
 const MANIFEST_NAME = 'StarControl';
 const ACTION_PATH = '/action';
 const LAYOUT_PATH = '/layout';
-const STATE_SOCKET_ROUTE = '**/state';
 const DECK_STYLE_PATH = '/deck.css';
 const SENTINEL_ROUTED_BODY = '{"probe":"routed"}';
 const ACTION_ACCEPTED_BODY = '{"status":"accepted"}';
 const LAYOUT_SAVED_BODY = '{"status":"saved"}';
 const ACTION_COMMAND_BODY = '{"command":"gear-toggle"}';
 const JSON_CONTENT_TYPE = 'application/json';
-const TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
-const INSECURE_ORIGIN = 'http://starcontrol.test';
-const INSECURE_PAGE_URL = `${INSECURE_ORIGIN}/`;
-const INSECURE_ORIGIN_ROUTE = `${INSECURE_ORIGIN}/**`;
-const SITE_DIRECTORY = 'dist/site';
-const INDEX_FILE = 'index.html';
-const UNSAFE_PATH_SEGMENT = '..';
 const ASSIGNED_SLOT_INDEX = 0;
 const DECK_PAGE_CHILDREN = ['deck-grid', 'deck-settings-button'];
 const SETTINGS_IMAGERY = [{ tag: 'svg', inSettingsButton: true }];
-const SETTINGS_BUTTON_TAG = 'deck-settings-button';
-const FOCUSABLE_SELECTOR =
-  'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
-const ASSET_MEDIA_TYPES = new Map<string, string>([
-  ['.html', 'text/html; charset=utf-8'],
-  ['.css', 'text/css; charset=utf-8'],
-  ['.js', 'text/javascript; charset=utf-8'],
-  ['.ttf', 'font/ttf'],
-  ['.svg', 'image/svg+xml'],
-  ['.png', 'image/png'],
-  ['.webmanifest', 'application/manifest+json'],
-]);
 
 interface WorkerReport {
   readonly activeState: string | null;
@@ -97,32 +75,6 @@ function fulfilSentinel(route: Route): Promise<void> {
     contentType: JSON_CONTENT_TYPE,
     body: SENTINEL_ROUTED_BODY,
   });
-}
-
-async function serveInsecureOrigin(page: Page, snapshot: StateSnapshotMessage): Promise<void> {
-  await page.route(INSECURE_ORIGIN_ROUTE, (route) => fulfilSiteFile(route));
-  await page.routeWebSocket(STATE_SOCKET_ROUTE, (socket) => {
-    socket.send(stateMessageText(snapshot));
-  });
-}
-
-async function fulfilSiteFile(route: Route): Promise<void> {
-  const requestPath = new URL(route.request().url()).pathname;
-  const relativePath = requestPath === '/' ? INDEX_FILE : requestPath.slice(1);
-  const contentType = mediaTypeOf(relativePath);
-  if (contentType === undefined || relativePath.includes(UNSAFE_PATH_SEGMENT)) {
-    await route.fulfill({ status: NOT_FOUND_STATUS, contentType: TEXT_CONTENT_TYPE, body: '' });
-    return;
-  }
-  await route.fulfill({ path: `${SITE_DIRECTORY}/${relativePath}`, contentType });
-}
-
-function mediaTypeOf(filePath: string): string | undefined {
-  const extensionStart = filePath.lastIndexOf('.');
-  if (extensionStart < 0) {
-    return undefined;
-  }
-  return ASSET_MEDIA_TYPES.get(filePath.slice(extensionStart).toLowerCase());
 }
 
 function fetchAnswerInPage(page: Page, url: string): Promise<FetchAnswer> {
@@ -309,16 +261,7 @@ for (const viewport of VIEWPORTS) {
       expect(structure.pageChildren).toEqual(DECK_PAGE_CHILDREN);
       expect(structure.texts).toEqual([]);
       expect(structure.imagery).toEqual(SETTINGS_IMAGERY);
-
-      const focusableControls = await page.evaluate(
-        ({ selector, settingsTag }) =>
-          Array.from(document.querySelectorAll(selector)).map((element) => ({
-            tag: element.localName,
-            inSettingsButton: element.closest(settingsTag) !== null,
-          })),
-        { selector: FOCUSABLE_SELECTOR, settingsTag: SETTINGS_BUTTON_TAG },
-      );
-      expect(focusableControls).toEqual([{ tag: 'button', inSettingsButton: true }]);
+      expect(await focusableControlsOf(page)).toEqual([{ tag: 'button', inSettingsButton: true }]);
     });
   });
 }

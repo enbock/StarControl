@@ -1,17 +1,20 @@
 import { expect, test as base } from '@playwright/test';
-import type { APIResponse, Page } from '@playwright/test';
 import {
+  ANY_ICON_COLOURS,
+  MANIFEST_PATH,
   SLOT_COUNT,
   VIEWPORTS,
   expectSnapshotShape,
   openDeck,
+  readIconPixels,
   readPageStructure,
+  readPngHeader,
+  requestManifest,
   watchStateSocket,
 } from './support/deckPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 
 const APP_NAME = 'StarControl';
-const MANIFEST_PATH = '/manifest.webmanifest';
 const MANIFEST_MEDIA_TYPE = 'application/manifest+json';
 const PNG_MEDIA_TYPE = 'image/png';
 const MARKDOWN_MEDIA_TYPE = 'text/markdown; charset=utf-8';
@@ -29,76 +32,9 @@ const REQUIRED_ICONS = [
   { sizes: '512x512', purpose: 'any' },
   { sizes: '512x512', purpose: 'maskable' },
 ] as const;
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
-const IHDR_TYPE_START = 12;
-const IHDR_WIDTH_START = 16;
-const IHDR_HEIGHT_START = 20;
 const SETTINGS_BUTTON_NAME = 'Settings';
-const PER_CHANNEL_TOLERANCE = 2;
-const SAFE_CIRCLE_RATIO = 0.8;
 const FULLY_OPAQUE_ALPHA = 255;
 const TRANSPARENT_ALPHA = 0;
-
-type ColourName = 'page' | 'contour' | 'tile' | 'cyan' | 'green' | 'amber';
-type RgbColour = readonly [number, number, number];
-
-const DECK_PALETTE: Record<ColourName, RgbColour> = {
-  page: [0x1a, 0x23, 0x2d],
-  contour: [0x26, 0x31, 0x3d],
-  tile: [0x0e, 0x14, 0x1b],
-  cyan: [0x4d, 0xb8, 0xff],
-  green: [0x00, 0xe6, 0xb0],
-  amber: [0xfa, 0xc8, 0x48],
-};
-const ANY_ICON_COLOURS: readonly ColourName[] = ['page', 'tile', 'cyan', 'green', 'amber'];
-
-interface ManifestIcon {
-  readonly src: string;
-  readonly sizes: string;
-  readonly type: string;
-  readonly purpose: string;
-}
-
-interface WebManifest {
-  readonly name: string;
-  readonly short_name: string;
-  readonly start_url: string;
-  readonly scope: string;
-  readonly display: string;
-  readonly orientation: string;
-  readonly background_color: string;
-  readonly theme_color: string;
-  readonly icons: readonly ManifestIcon[];
-}
-
-interface ManifestAnswer {
-  readonly response: APIResponse;
-  readonly manifest: WebManifest;
-  readonly manifestUrl: URL;
-}
-
-interface PngHeader {
-  readonly width: number;
-  readonly height: number;
-}
-
-interface PixelProbeOptions {
-  readonly source: string;
-  readonly palette: Record<ColourName, RgbColour>;
-  readonly blendColours: readonly RgbColour[];
-  readonly tolerance: number;
-  readonly safeCircleRatio: number;
-}
-
-interface IconPixelReport {
-  readonly width: number;
-  readonly height: number;
-  readonly cornerAlpha: number;
-  readonly minimumAlpha: number;
-  readonly opaqueColourCounts: Readonly<Record<string, number>>;
-  readonly outsideSafeCircleCount: number;
-  readonly outsideSafeCircleBlendViolations: number;
-}
 
 const test = base.extend<{ pageErrors: string[] }>({
   pageErrors: [
@@ -110,108 +46,6 @@ const test = base.extend<{ pageErrors: string[] }>({
     { auto: true },
   ],
 });
-
-async function requestManifest(page: Page): Promise<ManifestAnswer> {
-  const response = await page.request.get(MANIFEST_PATH);
-  expect(response.status()).toBe(OK_STATUS);
-  return {
-    response,
-    manifest: JSON.parse(await response.text()) as WebManifest,
-    manifestUrl: new URL(response.url()),
-  };
-}
-
-function readPngHeader(bytes: Buffer): PngHeader {
-  expect([...bytes.subarray(0, PNG_SIGNATURE.length)]).toEqual([...PNG_SIGNATURE]);
-  expect(bytes.subarray(IHDR_TYPE_START, IHDR_WIDTH_START).toString('latin1')).toBe('IHDR');
-  return {
-    width: bytes.readUInt32BE(IHDR_WIDTH_START),
-    height: bytes.readUInt32BE(IHDR_HEIGHT_START),
-  };
-}
-
-function readIconPixels(page: Page, source: string): Promise<IconPixelReport> {
-  const options: PixelProbeOptions = {
-    source,
-    palette: DECK_PALETTE,
-    blendColours: [DECK_PALETTE.page, DECK_PALETTE.contour],
-    tolerance: PER_CHANNEL_TOLERANCE,
-    safeCircleRatio: SAFE_CIRCLE_RATIO,
-  };
-  return page.evaluate(async (probeOptions) => {
-    const image = new Image();
-    image.src = probeOptions.source;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (context === null) {
-      throw new Error('The icon probe canvas has no 2d context.');
-    }
-    context.drawImage(image, 0, 0);
-    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-    const opaqueColourCounts: Record<string, number> = {};
-    for (const name of Object.keys(probeOptions.palette)) {
-      opaqueColourCounts[name] = 0;
-    }
-    let minimumAlpha = 255;
-    for (let pixel = 0; pixel < canvas.width * canvas.height; pixel += 1) {
-      const offset = pixel * 4;
-      const alpha = data[offset + 3] ?? 0;
-      minimumAlpha = Math.min(minimumAlpha, alpha);
-      if (alpha !== 255) {
-        continue;
-      }
-      for (const [name, colour] of Object.entries(probeOptions.palette)) {
-        const matches =
-          Math.abs((data[offset] ?? 0) - colour[0]) <= probeOptions.tolerance &&
-          Math.abs((data[offset + 1] ?? 0) - colour[1]) <= probeOptions.tolerance &&
-          Math.abs((data[offset + 2] ?? 0) - colour[2]) <= probeOptions.tolerance;
-        if (matches) {
-          opaqueColourCounts[name] = (opaqueColourCounts[name] ?? 0) + 1;
-        }
-      }
-    }
-    const centre = canvas.width / 2;
-    const safeRadius = centre * probeOptions.safeCircleRatio;
-    let outsideSafeCircleCount = 0;
-    let outsideSafeCircleBlendViolations = 0;
-    for (let y = 0; y < canvas.height; y += 1) {
-      for (let x = 0; x < canvas.width; x += 1) {
-        if (Math.hypot(x + 0.5 - centre, y + 0.5 - centre) <= safeRadius) {
-          continue;
-        }
-        outsideSafeCircleCount += 1;
-        const offset = (y * canvas.width + x) * 4;
-        let liesOnBlend = true;
-        for (let channel = 0; channel < 3; channel += 1) {
-          const first = probeOptions.blendColours[0]?.[channel] ?? 0;
-          const second = probeOptions.blendColours[1]?.[channel] ?? 0;
-          const low = Math.min(first, second) - probeOptions.tolerance;
-          const high = Math.max(first, second) + probeOptions.tolerance;
-          const value = data[offset + channel] ?? 0;
-          if (value < low || value > high) {
-            liesOnBlend = false;
-            break;
-          }
-        }
-        if (!liesOnBlend) {
-          outsideSafeCircleBlendViolations += 1;
-        }
-      }
-    }
-    return {
-      width: canvas.width,
-      height: canvas.height,
-      cornerAlpha: data[3] ?? 0,
-      minimumAlpha,
-      opaqueColourCounts,
-      outsideSafeCircleCount,
-      outsideSafeCircleBlendViolations,
-    };
-  }, options);
-}
 
 for (const viewport of VIEWPORTS) {
   test.describe(viewport.name, () => {
@@ -230,6 +64,7 @@ for (const viewport of VIEWPORTS) {
       expect(startUrl.origin).toBe(manifestUrl.origin);
       expect(scopeUrl.origin).toBe(manifestUrl.origin);
       expect(scopeUrl.pathname).toBe(siteRoot.pathname);
+      expect(startUrl.pathname).toBe(siteRoot.pathname);
       expect(startUrl.pathname.startsWith(scopeUrl.pathname)).toBe(true);
       expect(manifest.display).toBe(DISPLAY_MODE);
       expect(manifest.orientation).toBe(ORIENTATION);
