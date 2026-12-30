@@ -26,11 +26,11 @@ PwaInstall has its own Tasks folder and numbering (`Tasks/<NN>-<Slug>.task.md`);
 - [x] [Task 02 — Web app manifest, MIME type and page head](./Tasks/02-ManifestAndPageHead.task.md) — depends on: Task 01 — size: S
 - [x] [Task 03 — Minimal service worker and registration](./Tasks/03-ServiceWorkerAndRegistration.task.md) — depends on: Task 02 — size: M
 - [x] [Task 04 — PwaInstall acceptance tests](./Tasks/04-PwaAcceptanceTests.task.md) — depends on: Task 03 — size: M
-- [ ] [Task 05 — TLS config and credential loading](./Tasks/05-TlsConfigAndCredentials.task.md) — depends on: none — size: M
-- [ ] [Task 06 — Scheme-aware request admission](./Tasks/06-SchemeAwareAdmission.task.md) — depends on: none — size: S
+- [x] [Task 05 — TLS config and credential loading](./Tasks/05-TlsConfigAndCredentials.task.md) — depends on: none — size: M
+- [x] [Task 06 — Scheme-aware request admission](./Tasks/06-SchemeAwareAdmission.task.md) — depends on: none — size: S
 - [ ] [Task 07 — HTTPS in NodeWebServer](./Tasks/07-HttpsNodeWebServer.task.md) — depends on: Task 05, Task 06 — size: M
 - [ ] [Task 08 — HTTPS wiring and startup in ServerMain](./Tasks/08-HttpsServerMain.task.md) — depends on: Task 07 — size: S
-- [ ] [Task 09 — README: HTTPS variables and phone-trust notes](./Tasks/09-HttpsReadme.task.md) — depends on: none — size: S
+- [x] [Task 09 — README: HTTPS variables and phone-trust notes](./Tasks/09-HttpsReadme.task.md) — depends on: none — size: S
 - [ ] [Task 10 — Playwright HTTPS acceptance spec](./Tasks/10-HttpsAcceptanceSpec.task.md) — depends on: Task 08 (and Task 05's certificate fixture) — size: M
 
 ## Suggested Implementation Order

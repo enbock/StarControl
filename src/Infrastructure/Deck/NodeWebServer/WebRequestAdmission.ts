@@ -7,17 +7,51 @@ export interface WebRequestHeaders {
   readonly headers: Readonly<Record<string, HeaderValue>>;
 }
 
+export type WebRequestScheme = 'http' | 'https';
+
+export interface WebRequestAdmissionOptions {
+  readonly scheme: WebRequestScheme;
+  readonly checkHost?: (hostname: string) => boolean;
+}
+
 interface HeaderLookup {
   readonly present: boolean;
   readonly value: string | undefined;
 }
 
-const HTTP_PROTOCOL = 'http:';
-const HOST_AUTHORITY_PREFIX = 'http://';
-const HTTP_DEFAULT_PORT = 80;
+interface SchemeFormat {
+  readonly protocol: string;
+  readonly authorityPrefix: string;
+  readonly defaultPort: number;
+}
 
-export default function isAdmittedWebRequest(request: WebRequestHeaders): boolean {
-  const hostUrl = admittedHostUrl(request);
+const HTTP_SCHEME: WebRequestScheme = 'http';
+const HTTPS_SCHEME: WebRequestScheme = 'https';
+const HTTP_PROTOCOL = 'http:';
+const HTTPS_PROTOCOL = 'https:';
+const HTTP_AUTHORITY_PREFIX = 'http://';
+const HTTPS_AUTHORITY_PREFIX = 'https://';
+const HTTP_DEFAULT_PORT = 80;
+const HTTPS_DEFAULT_PORT = 443;
+
+const SCHEME_FORMATS: Readonly<Record<WebRequestScheme, SchemeFormat>> = {
+  [HTTP_SCHEME]: {
+    protocol: HTTP_PROTOCOL,
+    authorityPrefix: HTTP_AUTHORITY_PREFIX,
+    defaultPort: HTTP_DEFAULT_PORT,
+  },
+  [HTTPS_SCHEME]: {
+    protocol: HTTPS_PROTOCOL,
+    authorityPrefix: HTTPS_AUTHORITY_PREFIX,
+    defaultPort: HTTPS_DEFAULT_PORT,
+  },
+};
+
+export default function isAdmittedWebRequest(
+  request: WebRequestHeaders,
+  options: WebRequestAdmissionOptions = { scheme: HTTP_SCHEME },
+): boolean {
+  const hostUrl = admittedHostUrl(request, options);
   if (hostUrl === undefined) {
     return false;
   }
@@ -25,19 +59,25 @@ export default function isAdmittedWebRequest(request: WebRequestHeaders): boolea
   if (!origin.present) {
     return true;
   }
-  return origin.value !== undefined && isAcceptedOrigin(origin.value, hostUrl);
+  return origin.value !== undefined && isAcceptedOrigin(origin.value, hostUrl, options);
 }
 
-function admittedHostUrl(request: WebRequestHeaders): URL | undefined {
+function admittedHostUrl(request: WebRequestHeaders, options: WebRequestAdmissionOptions): URL | undefined {
   const host = lookupSingleHeader(request, 'host');
   if (host.value === undefined) {
     return undefined;
   }
-  const url = parseUrl(`${HOST_AUTHORITY_PREFIX}${host.value}`);
-  if (url === undefined || url.protocol !== HTTP_PROTOCOL || !isAuthorityOnly(url) || !matchesRawHost(host.value, url)) {
+  const format = SCHEME_FORMATS[options.scheme];
+  const url = parseUrl(`${format.authorityPrefix}${host.value}`);
+  if (
+    url === undefined ||
+    url.protocol !== format.protocol ||
+    !isAuthorityOnly(url) ||
+    !matchesRawHost(host.value, url, format.defaultPort)
+  ) {
     return undefined;
   }
-  return isLocalHostname(url.hostname) ? url : undefined;
+  return isAdmittedHostname(url.hostname, options) ? url : undefined;
 }
 
 function lookupSingleHeader(request: WebRequestHeaders, name: string): HeaderLookup {
@@ -72,11 +112,21 @@ function isAuthorityOnly(url: URL): boolean {
   );
 }
 
-function matchesRawHost(rawHost: string, url: URL): boolean {
+function matchesRawHost(rawHost: string, url: URL, defaultPort: number): boolean {
   if (rawHost === url.host) {
     return true;
   }
-  return url.port === '' && rawHost === `${url.hostname}:${HTTP_DEFAULT_PORT}`;
+  return url.port === '' && rawHost === `${url.hostname}:${defaultPort}`;
+}
+
+function isAdmittedHostname(hostname: string, options: WebRequestAdmissionOptions): boolean {
+  if (isLocalHostname(hostname)) {
+    return true;
+  }
+  if (options.scheme !== HTTPS_SCHEME) {
+    return false;
+  }
+  return options.checkHost?.(hostname) === true;
 }
 
 function isLocalHostname(hostname: string): boolean {
@@ -90,16 +140,19 @@ function stripIpv6Brackets(hostname: string): string {
   return hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
 }
 
-function isAcceptedOrigin(originValue: string, hostUrl: URL): boolean {
+function isAcceptedOrigin(originValue: string, hostUrl: URL, options: WebRequestAdmissionOptions): boolean {
   const url = parseUrl(originValue);
-  if (url === undefined || url.protocol !== hostUrl.protocol) {
+  if (url === undefined || url.protocol !== SCHEME_FORMATS[options.scheme].protocol) {
     return false;
   }
   return url.origin === originValue && url.hostname === hostUrl.hostname && effectivePort(url) === effectivePort(hostUrl);
 }
 
 function effectivePort(url: URL): number {
-  return url.port === '' ? HTTP_DEFAULT_PORT : Number(url.port);
+  if (url.port !== '') {
+    return Number(url.port);
+  }
+  return url.protocol === HTTPS_PROTOCOL ? HTTPS_DEFAULT_PORT : HTTP_DEFAULT_PORT;
 }
 
 function parseUrl(text: string): URL | undefined {
