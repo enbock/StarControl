@@ -1,3 +1,4 @@
+import { FUEL_BUTTON_TYPES } from '../../../src/Application/Deck/View/Buttons/Fuel/fuelCatalog.js';
 import { OPERATOR_MODE_BUTTON_TYPES } from '../../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
 import DeckLayout from '../../../src/Core/Deck/DeckLayout.js';
 
@@ -37,6 +38,7 @@ export const SHARED_LAYOUT: readonly (string | null)[] = layoutStartingWith(
   'gear-toggle',
   'decouple-toggle',
   ...OPERATOR_MODE_BUTTON_TYPES,
+  ...FUEL_BUTTON_TYPES,
 );
 
 export function layoutSlotIndex(buttonType: string): number {

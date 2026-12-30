@@ -874,7 +874,7 @@ for (const viewport of VIEWPORTS) {
       const tabStops = expectedTabStops();
       expect(
         tabStops.map((stop) => stop.caption),
-        'the shared layout assigns GEAR, DECOUPLE and the nine operator mode tiles',
+        'the shared layout assigns GEAR, DECOUPLE and the nine operator mode tiles; the display-only QDRIVE, H2 FUEL and QT FUEL tiles are skipped',
       ).toEqual(SHARED_TAB_CAPTIONS);
       for (const tabStop of tabStops) {
         const root = slotAt(page, tabStop.slotIndex).locator(ROOT_SELECTOR);

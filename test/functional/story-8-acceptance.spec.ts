@@ -186,7 +186,6 @@ const GEAR_DEPLOYED_STATE = 'deployed';
 const MIN_OPTION_HEIGHT_PX = 44;
 const HARNESS_OPTION_COUNT = 22;
 const SHARED_OPTION_COUNT = 15;
-const TWELVE_PRODUCTION_TYPES = 12;
 const DIALOG_EDGE_INSET_PX = 2;
 const BACKDROP_CLICK_X = 4;
 const BACKDROP_CLICK_Y = 4;
@@ -237,8 +236,8 @@ const SHARED_EDIT_LABELS: readonly string[] = [
   'Assign slot 10: Quantum Navigation',
   'Assign slot 11: Refuel',
   'Assign slot 12: Salvage',
-  'Assign slot 13: empty',
-  'Assign slot 14: empty',
+  'Assign slot 13: H2 Fuel',
+  'Assign slot 14: QT Fuel',
   'Assign slot 15: empty',
 ];
 
@@ -1168,13 +1167,8 @@ for (const viewport of VIEWPORTS) {
       expect(snapshot.state.slots).toEqual([...SHARED_LAYOUT]);
       expect(
         SHARED_LAYOUT,
-        'the shared layout assigns the twelve first production buttons in registry order',
-      ).toEqual([
-        ...PRODUCTION_OPTIONS.slice(0, TWELVE_PRODUCTION_TYPES).map((option) => option.type),
-        null,
-        null,
-        null,
-      ]);
+        'the shared layout assigns the fourteen production buttons in registry order',
+      ).toEqual([...PRODUCTION_OPTIONS.map((option) => option.type), null]);
 
       await enterEditMode(page);
 
@@ -1256,11 +1250,6 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
-
-test.skip(
-  'Given the list is open, then H2 Fuel and QT Fuel appear as entries once Story 9 registers their buttons',
-  async () => {},
-);
 
 async function expectOperatorHighlight(
   page: Page,
