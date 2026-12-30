@@ -18,27 +18,38 @@ import {
   BUTTON_FACE_TAG,
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
+  BUTTON_TYPE_ATTRIBUTE,
   DATA_STATE_ATTRIBUTE,
   DECK_BUTTON_TAG,
+  DECK_PAGE_TAG,
+  DECK_PICKER_TAG,
   DECK_SLOT_TAG,
+  EDIT_MODE_ATTRIBUTE,
+  EDIT_MODE_ON_VALUE,
   EMPTY_SLOT_STATE,
   FIRST_SLOT_INDEX,
   NEGATIVE_SETTLE_MS,
   OFFLINE_BANNER_TAG,
   OFFLINE_SLOT_STATE,
+  PICKER_OPTIONS_TAG,
   QDRIVE_CAPTION,
   QUANTUM_TRAVEL_TYPE,
   activeElementInSlot,
   anyActiveElementInSlot,
+  enterEditMode,
   expectTabNeverFocusesSlots,
+  leaveEditMode,
   mockActionEndpoint,
+  mockLayoutEndpoint,
   openDeckViewHarness,
+  openPickerForSlot,
   recordActionRequests,
   slotAt,
   slotsWith,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import {
+  emptySlots,
   offlineStateSnapshot,
   onlineStateSnapshot,
   type OnlineStateSnapshot,
@@ -499,7 +510,43 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-test.skip('Given the button is assigned: edit mode assignment, persistence and the saved server layout (Story 8)', async () => {});
+test('Given the button is assigned: edit mode assigns quantum-travel to slot 0 and the tile shows the travelling values', async ({
+  page,
+}) => {
+  const harness = await openDeckViewHarness(page);
+  await harness.send(onlineStateSnapshot({ revision: 1, slots: emptySlots() }));
+  await expect(slotAt(page, FIRST_SLOT_INDEX)).toHaveAttribute(DATA_STATE_ATTRIBUTE, EMPTY_SLOT_STATE);
+
+  const assignedSlots = slotsWith(FIRST_SLOT_INDEX, QUANTUM_TRAVEL_TYPE);
+  const expectedBody = JSON.stringify({ slots: assignedSlots });
+  const layoutEndpoint = await mockLayoutEndpoint(page, () => ({ body: expectedBody }));
+  await enterEditMode(page);
+  await openPickerForSlot(page, FIRST_SLOT_INDEX);
+  await page
+    .locator(`${PICKER_OPTIONS_TAG} button[${BUTTON_TYPE_ATTRIBUTE}="${QUANTUM_TRAVEL_TYPE}"]`)
+    .click();
+  await expect(page.locator(`${DECK_PICKER_TAG} dialog`)).toBeHidden();
+  expect(layoutEndpoint.requests).toEqual([
+    { method: 'PUT', contentType: 'application/json', body: expectedBody },
+  ]);
+  await expect(page.locator(DECK_PAGE_TAG)).toHaveAttribute(EDIT_MODE_ATTRIBUTE, EDIT_MODE_ON_VALUE);
+
+  await harness.send(
+    onlineStateSnapshot({
+      revision: 2,
+      slots: assignedSlots,
+      quantumTravel: { phase: 'traveling', etaSeconds: 42, remainingDistanceM: 8_390_000_000 },
+    }),
+  );
+  const slot = slotAt(page, FIRST_SLOT_INDEX);
+  await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+  const face = slot.locator(BUTTON_FACE_TAG);
+  await expect(face).toHaveAttribute(DATA_STATE_ATTRIBUTE, 'traveling');
+  await expect(face.locator(BUTTON_FACE_CAPTION_TAG)).toHaveText(QDRIVE_CAPTION);
+  await expect(face.locator(BUTTON_FACE_VALUE_TAG)).toHaveText(['0:42', '8.39 Gm']);
+
+  await leaveEditMode(page);
+});
 
 function qdriveSlots(): (string | null)[] {
   return slotsWith(FIRST_SLOT_INDEX, QUANTUM_TRAVEL_TYPE);

@@ -1,6 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { OPERATOR_MODE_ENTRIES } from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
+import createDeckButtonRegistry from '../../src/Application/Deck/View/Buttons/createDeckButtonRegistry.js';
 import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
 import { SHARED_LAYOUT } from './support/deckServers.js';
 import {
@@ -26,11 +26,16 @@ import {
   BUTTON_FACE_TAG,
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
+  BUTTON_TYPE_ATTRIBUTE,
   DATA_STATE_ATTRIBUTE,
   DECOUPLE_CAPTION,
   DECOUPLE_TOGGLE_TYPE,
   DECK_BUTTON_TAG,
+  DECK_PAGE_TAG,
+  DECK_PICKER_TAG,
   DECK_SLOT_TAG,
+  EDIT_MODE_ATTRIBUTE,
+  EDIT_MODE_ON_VALUE,
   EMPTY_SLOT_STATE,
   FIRST_SLOT_INDEX,
   GEAR_CAPTION,
@@ -38,18 +43,24 @@ import {
   NEGATIVE_SETTLE_MS,
   OFFLINE_BANNER_TAG,
   OFFLINE_SLOT_STATE,
+  PICKER_OPTIONS_TAG,
   QDRIVE_CAPTION,
   QUANTUM_TRAVEL_TYPE,
   activeElementInSlot,
   anyActiveElementInSlot,
+  enterEditMode,
+  leaveEditMode,
   mockActionEndpoint,
+  mockLayoutEndpoint,
   openDeckViewHarness,
+  openPickerForSlot,
   recordActionRequests,
   slotAt,
   slotsWith,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import {
+  emptySlots,
   offlineStateSnapshot,
   onlineStateSnapshot,
   type OnlineStateSnapshot,
@@ -198,11 +209,13 @@ const PLACEHOLDER_SLOT_INDEXES: readonly number[] = SHARED_LAYOUT.map((entry, in
   entry === null ? index : -1,
 ).filter((index) => index >= 0);
 const CYCLE_SHAPES: readonly string[] = [COUPLED_STATE, DECOUPLED_STATE, UNAVAILABLE_STATE];
-const SHARED_TAB_CAPTIONS: readonly string[] = [
-  GEAR_CAPTION,
-  DECOUPLE_CAPTION,
-  ...OPERATOR_MODE_ENTRIES.map((entry) => entry.caption),
-];
+const INTERACTIVE_PLUGINS = createDeckButtonRegistry()
+  .plugins()
+  .filter((plugin) => plugin.command !== null);
+const SHARED_TAB_CAPTIONS: readonly string[] = INTERACTIVE_PLUGINS.map((plugin) => plugin.caption);
+const INTERACTIVE_CAPTION_BY_TYPE: ReadonlyMap<string, string> = new Map(
+  INTERACTIVE_PLUGINS.map((plugin) => [plugin.type, plugin.caption]),
+);
 
 const STATE_SHAPES: readonly DecoupleStateShape[] = [
   {
@@ -938,7 +951,39 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-test.skip('Given the button is assigned: edit mode assignment, persistence and the saved server layout (Story 8)', async () => {});
+test('Given the button is assigned: edit mode assigns decouple-toggle to slot 0 and the tile shows COUPLED', async ({
+  page,
+}) => {
+  const harness = await openDeckViewHarness(page);
+  await harness.send(onlineStateSnapshot({ revision: 1, slots: emptySlots() }));
+  await expect(slotAt(page, FIRST_SLOT_INDEX)).toHaveAttribute(DATA_STATE_ATTRIBUTE, EMPTY_SLOT_STATE);
+
+  const assignedSlots = slotsWith(FIRST_SLOT_INDEX, DECOUPLE_TOGGLE_TYPE);
+  const expectedBody = JSON.stringify({ slots: assignedSlots });
+  const layoutEndpoint = await mockLayoutEndpoint(page, () => ({ body: expectedBody }));
+  await enterEditMode(page);
+  await openPickerForSlot(page, FIRST_SLOT_INDEX);
+  await page
+    .locator(`${PICKER_OPTIONS_TAG} button[${BUTTON_TYPE_ATTRIBUTE}="${DECOUPLE_TOGGLE_TYPE}"]`)
+    .click();
+  await expect(page.locator(`${DECK_PICKER_TAG} dialog`)).toBeHidden();
+  expect(layoutEndpoint.requests).toEqual([
+    { method: 'PUT', contentType: 'application/json', body: expectedBody },
+  ]);
+  await expect(page.locator(DECK_PAGE_TAG)).toHaveAttribute(EDIT_MODE_ATTRIBUTE, EDIT_MODE_ON_VALUE);
+
+  await harness.send(
+    onlineStateSnapshot({ revision: 2, slots: assignedSlots, ifcsCoupled: true }),
+  );
+  const slot = slotAt(page, FIRST_SLOT_INDEX);
+  await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+  const root = slot.locator(ROOT_SELECTOR);
+  await expect(root).toHaveAttribute(DATA_STATE_ATTRIBUTE, COUPLED_STATE);
+  await expect(root.locator(BUTTON_FACE_CAPTION_TAG)).toHaveText(DECOUPLE_CAPTION);
+  await expect(root.locator(BUTTON_FACE_VALUE_TAG)).toHaveText(COUPLED_WORD);
+
+  await leaveEditMode(page);
+});
 
 function layoutSlotIndex(buttonType: string): number {
   const index = SHARED_LAYOUT.indexOf(buttonType);
@@ -961,25 +1006,13 @@ function onlineSnapshot(revision: number, options: SnapshotOptions): OnlineState
 }
 
 function expectedTabStops(): readonly TabStop[] {
-  return SHARED_LAYOUT.flatMap((buttonType, slotIndex) =>
-    buttonType === null || buttonType === QUANTUM_TRAVEL_TYPE
-      ? []
-      : [{ slotIndex, caption: captionOfSharedButton(buttonType) }],
-  );
-}
-
-function captionOfSharedButton(buttonType: string): string {
-  if (buttonType === GEAR_TOGGLE_TYPE) {
-    return GEAR_CAPTION;
-  }
-  if (buttonType === DECOUPLE_TOGGLE_TYPE) {
-    return DECOUPLE_CAPTION;
-  }
-  const modeEntry = OPERATOR_MODE_ENTRIES.find((entry) => entry.type === buttonType);
-  if (modeEntry === undefined) {
-    throw new Error(`No tile caption is known for the shared button type "${buttonType}".`);
-  }
-  return modeEntry.caption;
+  return SHARED_LAYOUT.flatMap((buttonType, slotIndex) => {
+    if (buttonType === null) {
+      return [];
+    }
+    const caption = INTERACTIVE_CAPTION_BY_TYPE.get(buttonType);
+    return caption === undefined ? [] : [{ slotIndex, caption }];
+  });
 }
 
 function readOutline(root: Locator): Promise<OutlineReport> {

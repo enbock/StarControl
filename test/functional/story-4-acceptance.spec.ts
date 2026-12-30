@@ -1,6 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { openDeck, SLOT_COUNT, VIEWPORTS, watchStateSocket } from './support/deckPage.js';
+import { boxOf, openDeck, SLOT_COUNT, VIEWPORTS, watchStateSocket } from './support/deckPage.js';
 import {
   ACTION_ROUTE,
   ACTION_WARNING_TAG,
@@ -13,6 +13,8 @@ import {
   OFFLINE_BANNER_TAG,
   OFFLINE_SLOT_STATE,
   SECOND_SLOT_INDEX,
+  enterEditMode,
+  leaveEditMode,
   mockActionEndpoint,
   onlineSnapshotFor,
   openDeckViewHarness,
@@ -287,7 +289,35 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-test.skip('AC 1 / AC 5: in edit mode a tap sends no action (Story 8)', async () => {});
+test('AC 1 / AC 5: in edit mode a tile tap sends no action and opens the picker', async ({ page }) => {
+  const endpoint = await mockActionEndpoint(page, () => ({ body: ACCEPTED_OUTCOME_BODY }));
+  const harness = await openDeckViewHarness(page);
+  await harness.send(onlineSnapshotFor(FIRST_SLOT_INDEX, STUB_PROBE_TYPE));
+  const slot = slotAt(page, FIRST_SLOT_INDEX);
+  await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, BUTTON_SLOT_STATE);
+  await enterEditMode(page);
+
+  const slotBox = await boxOf(slot);
+  const centre = { x: slotBox.x + slotBox.width / 2, y: slotBox.y + slotBox.height / 2 };
+  await page.mouse.click(centre.x, centre.y);
+  const dialog = page.getByRole('dialog', { name: 'Assign slot 1' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.waitForTimeout(NEGATIVE_SETTLE_MS);
+  expect(endpoint.count()).toBe(0);
+  expect(await slot.locator(ACTION_WARNING_TAG).count()).toBe(0);
+
+  await leaveEditMode(page);
+  const response = page.waitForResponse(ACTION_ROUTE);
+  await page.mouse.click(centre.x, centre.y);
+  await response;
+  await page.waitForTimeout(NEGATIVE_SETTLE_MS);
+
+  expect(endpoint.requests).toEqual([EXPECTED_REQUEST]);
+  expect(await slot.locator(ACTION_WARNING_TAG).count()).toBe(0);
+});
 
 test('AC 7: the real deck page sends no action for taps on placeholder slots', async ({ page }) => {
   const actionRequests: string[] = [];

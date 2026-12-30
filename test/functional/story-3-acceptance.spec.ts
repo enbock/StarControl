@@ -8,17 +8,29 @@ import {
   BUTTON_FACE_CAPTION_TAG,
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
+  BUTTON_TYPE_ATTRIBUTE,
   DATA_STATE_ATTRIBUTE,
+  DECK_PAGE_TAG,
+  DECK_PICKER_TAG,
+  EDIT_MODE_ATTRIBUTE,
+  EDIT_MODE_ON_VALUE,
   EMPTY_SLOT_STATE,
   FIRST_SLOT_INDEX,
   NEGATIVE_SETTLE_MS,
   OFFLINE_BANNER_TAG,
   OFFLINE_SLOT_STATE,
+  PICKER_OPTIONS_TAG,
+  QDRIVE_CAPTION,
+  QUANTUM_TRAVEL_TYPE,
   SECOND_SLOT_INDEX,
   activeElementInSlot,
   anyActiveElementInSlot,
+  enterEditMode,
+  leaveEditMode,
   mockActionEndpoint,
+  mockLayoutEndpoint,
   openDeckViewHarness,
+  openPickerForSlot,
   readProbeCounts,
   slotAt,
   slotsWith,
@@ -312,7 +324,41 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator(OFFLINE_BANNER_TAG)).toHaveCount(0);
     });
 
-    test.skip('AC 4: edit mode slot assignment works while the server is offline (Story 8)', async () => {});
+    test('AC 4: edit mode slot assignment works while the server is offline', async ({ page }) => {
+      const harness = await openDeckViewHarness(page);
+      const offlineSlots = slotsWith(FIRST_SLOT_INDEX, STUB_PROBE_TYPE);
+      await harness.send(offlineStateSnapshot({ revision: 1, slots: offlineSlots }));
+      const slot = slotAt(page, FIRST_SLOT_INDEX);
+      await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
+      await expect(slot.locator(OFFLINE_BANNER_TAG)).toHaveCount(1);
+
+      const assignedSlots = slotsWith(FIRST_SLOT_INDEX, QUANTUM_TRAVEL_TYPE);
+      const expectedBody = JSON.stringify({ slots: assignedSlots });
+      const layoutEndpoint = await mockLayoutEndpoint(page, () => ({ body: expectedBody }));
+      await enterEditMode(page);
+      await openPickerForSlot(page, FIRST_SLOT_INDEX);
+      await page
+        .locator(`${PICKER_OPTIONS_TAG} button[${BUTTON_TYPE_ATTRIBUTE}="${QUANTUM_TRAVEL_TYPE}"]`)
+        .click();
+      await expect(page.locator(`${DECK_PICKER_TAG} dialog`)).toBeHidden();
+      expect(layoutEndpoint.requests).toEqual([
+        { method: 'PUT', contentType: 'application/json', body: expectedBody },
+      ]);
+      await expect(page.locator(DECK_PAGE_TAG)).toHaveAttribute(
+        EDIT_MODE_ATTRIBUTE,
+        EDIT_MODE_ON_VALUE,
+      );
+
+      await harness.send(offlineStateSnapshot({ revision: 2, slots: assignedSlots }));
+      await expect(slot).toHaveAttribute(DATA_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
+      const banner = slot.locator(OFFLINE_BANNER_TAG);
+      await expect(banner).toHaveCount(1);
+      await expect(banner.locator(BUTTON_FACE_CAPTION_TAG)).toHaveText(QDRIVE_CAPTION);
+      await expect(banner.locator(BUTTON_FACE_VALUE_TAG)).toHaveText(OFFLINE_BANNER_WORD);
+      await expect(banner).toHaveText(`${QDRIVE_CAPTION} ${OFFLINE_BANNER_WORD}`);
+
+      await leaveEditMode(page);
+    });
 
     test('AC 2: the Action dispatch refuses to send while offline', async ({ page }) => {
       const endpoint = await mockActionEndpoint(page, () => ({ body: ACCEPTED_OUTCOME_BODY }));
