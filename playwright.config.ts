@@ -7,7 +7,7 @@ const DEMO_SERVER_PORT = 8429;
 const WEB_SERVER_TIMEOUT_MS = 30000;
 
 function webServerEntry(server: DeckServer) {
-  const { port, online, layout } = server;
+  const { port, online, layout, layoutFile } = server;
   return {
     command: SERVER_COMMAND,
     url: `http://127.0.0.1:${port}/`,
@@ -15,7 +15,8 @@ function webServerEntry(server: DeckServer) {
       STARCONTROL_HOST: '127.0.0.1',
       STARCONTROL_PORT: String(port),
       STARCONTROL_SITE_DIR: 'dist/site',
-      STARCONTROL_LAYOUT: layoutEntries(layout),
+      STARCONTROL_LAYOUT: layout === null ? '' : layoutEntries(layout),
+      STARCONTROL_LAYOUT_FILE: layoutFile,
       ...(online
         ? { STARCONTROL_DEMO: '1' }
         : { STARCONTROL_DEMO: '', STARCONTROL_GAME_PASSPHRASE: 'test-passphrase', STARCONTROL_GAME_PORT: '1' }),

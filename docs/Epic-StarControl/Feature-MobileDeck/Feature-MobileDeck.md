@@ -1128,7 +1128,7 @@ Verdict: **feasible with caveats**.
 - [x] [Task 46 — Browser layout client and view services wiring](./Tasks/Task-46-BrowserLayoutClient.md) — depends on: Task 44 — size: S
 - [x] [Task 47 — Edit mode shell: settings toggle, slot edit controls and edit styles](./Tasks/Task-47-EditModeShell.md) — depends on: Task 42, Task 43, Task 46 — size: M
 - [x] [Task 48 — Assignment picker dialog and save flow](./Tasks/Task-48-AssignmentPicker.md) — depends on: Task 46, Task 47 — size: M
-- [ ] [Task 49 — Shared layout with operator modes and the editable server pair](./Tasks/Task-49-SharedLayoutAndEditableServers.md) — depends on: Task 43, Task 45 — size: M
+- [x] [Task 49 — Shared layout with operator modes and the editable server pair](./Tasks/Task-49-SharedLayoutAndEditableServers.md) — depends on: Task 43, Task 45 — size: M
 - [ ] [Task 50 — Story 8 operator mode acceptance tests and the Story 3-7 un-skips](./Tasks/Task-50-Story8OperatorModeAcceptance.md) — depends on: Task 43, Task 48, Task 49 — size: M
 - [ ] [Task 51 — Story 8 edit mode, picker and assignment acceptance tests](./Tasks/Task-51-Story8EditModeAcceptance.md) — depends on: Task 46, Task 47, Task 48, Task 49, Task 50 — size: L
 

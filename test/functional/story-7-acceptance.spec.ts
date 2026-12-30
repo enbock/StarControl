@@ -1,14 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import {
-  compositeOver,
-  contrastOnTile,
-  contrastRatio,
-  parseRgbColor,
-  rgbStringOf,
-  withOpacity,
-  type Surface,
-} from './support/contrast.js';
+import { OPERATOR_MODE_ENTRIES } from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
+import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
 import { SHARED_LAYOUT } from './support/deckServers.js';
 import {
   BOX_TOLERANCE_PX,
@@ -150,6 +143,11 @@ interface FaceSelectors {
   readonly accentProperty: string;
 }
 
+interface TabStop {
+  readonly slotIndex: number;
+  readonly caption: string;
+}
+
 const COUPLED_STATE = 'coupled';
 const DECOUPLED_STATE = 'decoupled';
 const UNAVAILABLE_STATE = 'unavailable';
@@ -165,8 +163,7 @@ const UNAVAILABLE_ACCENT = '#2c3947';
 const MUTED_VALUE_COLOUR = 'rgb(125, 139, 153)';
 const DECOUPLE_COMMAND_BODY = `{"command":${JSON.stringify(DECOUPLE_TOGGLE_TYPE)}}`;
 const OK_STATUS = 200;
-const ACCEPTED_BODY = '{"status":"accepted"}';
-const ACCEPTED_OUTCOME_BODY = ACCEPTED_BODY;
+const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
 const REFUSED_OUTCOME_BODY = '{"status":"refused","reason":"not-available"}';
 const MIN_TEXT_CONTRAST = 4.5;
 const MIN_RING_CONTRAST = 3;
@@ -201,6 +198,11 @@ const PLACEHOLDER_SLOT_INDEXES: readonly number[] = SHARED_LAYOUT.map((entry, in
   entry === null ? index : -1,
 ).filter((index) => index >= 0);
 const CYCLE_SHAPES: readonly string[] = [COUPLED_STATE, DECOUPLED_STATE, UNAVAILABLE_STATE];
+const SHARED_TAB_CAPTIONS: readonly string[] = [
+  GEAR_CAPTION,
+  DECOUPLE_CAPTION,
+  ...OPERATOR_MODE_ENTRIES.map((entry) => entry.caption),
+];
 
 const STATE_SHAPES: readonly DecoupleStateShape[] = [
   {
@@ -415,7 +417,7 @@ for (const viewport of VIEWPORTS) {
           `${checkpoint.name}: the caption contrast ${captionRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
         if (checkpoint.ringMinContrast !== null) {
-          const ringRatio = contrastOfHexToken(fit.accent, fit.surface);
+          const ringRatio = contrastOnTile(rgbStringOf(fit.accent), fit.surface);
           expect(
             ringRatio,
             `${checkpoint.name}: the ring contrast ${ringRatio.toFixed(2)}:1`,
@@ -823,7 +825,7 @@ for (const viewport of VIEWPORTS) {
       expect(request.headers()['content-type']).toBe('application/json');
       expect(request.postData()).toBe(DECOUPLE_COMMAND_BODY);
       expect(response.status()).toBe(OK_STATUS);
-      expect(await response.text()).toBe(ACCEPTED_BODY);
+      expect(await response.text()).toBe(ACCEPTED_OUTCOME_BODY);
 
       await page.waitForTimeout(NEGATIVE_SETTLE_MS);
       expect(actionEndpoint.requests).toEqual(['POST /action']);
@@ -849,21 +851,29 @@ for (const viewport of VIEWPORTS) {
         .toBe(true);
     });
 
-    test('Keyboard order: Tab focuses the GEAR button, then the DECOUPLE button, then the Settings button', async ({
+    test('Keyboard order: Tab walks the assigned slots in layout order and then the Settings button', async ({
       page,
     }) => {
       const { firstSnapshot } = watchStateSocket(page);
       await openDeckAt(page, SHARED_DECK_URL);
       await firstSnapshot;
-      const gearRoot = slotAt(page, GEAR_SLOT_INDEX).locator(ROOT_SELECTOR);
-      const decoupleRoot = slotAt(page, DECOUPLE_SLOT_INDEX).locator(ROOT_SELECTOR);
-      await expect(gearRoot, 'the GEAR button is mounted').toBeVisible();
-      await expect(decoupleRoot, 'the DECOUPLE button is mounted').toBeVisible();
+      await expect(
+        slotAt(page, QDRIVE_SLOT_INDEX).locator(BUTTON_FACE_TAG),
+        'the display-only QDRIVE tile is mounted and skipped by Tab',
+      ).toHaveCount(1);
 
-      await page.keyboard.press('Tab');
-      await expect(gearRoot, 'the display-only QDRIVE tile is skipped').toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(decoupleRoot).toBeFocused();
+      const tabStops = expectedTabStops();
+      expect(
+        tabStops.map((stop) => stop.caption),
+        'the shared layout assigns GEAR, DECOUPLE and the nine operator mode tiles',
+      ).toEqual(SHARED_TAB_CAPTIONS);
+      for (const tabStop of tabStops) {
+        const root = slotAt(page, tabStop.slotIndex).locator(ROOT_SELECTOR);
+        await expect(root, `slot ${tabStop.slotIndex} holds a button`).toBeVisible();
+        await page.keyboard.press('Tab');
+        await expect(root, `Tab focuses slot ${tabStop.slotIndex} (${tabStop.caption})`).toBeFocused();
+        await expect(root.locator(BUTTON_FACE_CAPTION_TAG)).toHaveText(tabStop.caption);
+      }
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', { name: SETTINGS_BUTTON_NAME })).toBeFocused();
     });
@@ -950,13 +960,26 @@ function onlineSnapshot(revision: number, options: SnapshotOptions): OnlineState
   });
 }
 
-function contrastOfHexToken(token: string, surface: Surface): number {
-  const foreground = parseRgbColor(rgbStringOf(token));
-  const tile = compositeOver(
-    withOpacity(parseRgbColor(surface.tileBackground), surface.tileOpacity),
-    parseRgbColor(surface.pageBackground),
+function expectedTabStops(): readonly TabStop[] {
+  return SHARED_LAYOUT.flatMap((buttonType, slotIndex) =>
+    buttonType === null || buttonType === QUANTUM_TRAVEL_TYPE
+      ? []
+      : [{ slotIndex, caption: captionOfSharedButton(buttonType) }],
   );
-  return contrastRatio(foreground, tile);
+}
+
+function captionOfSharedButton(buttonType: string): string {
+  if (buttonType === GEAR_TOGGLE_TYPE) {
+    return GEAR_CAPTION;
+  }
+  if (buttonType === DECOUPLE_TOGGLE_TYPE) {
+    return DECOUPLE_CAPTION;
+  }
+  const modeEntry = OPERATOR_MODE_ENTRIES.find((entry) => entry.type === buttonType);
+  if (modeEntry === undefined) {
+    throw new Error(`No tile caption is known for the shared button type "${buttonType}".`);
+  }
+  return modeEntry.caption;
 }
 
 function readOutline(root: Locator): Promise<OutlineReport> {
