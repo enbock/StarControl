@@ -213,8 +213,8 @@ const PRODUCTION_OPTIONS: readonly PickerOptionExpectation[] = [
   { type: 'operator-mode-salvage', title: 'Salvage', icon: 'icon_common_mode_scm_sal.svg' },
   { type: H2_FUEL_TYPE, title: 'H2 Fuel', icon: null },
   { type: QT_FUEL_TYPE, title: 'QT Fuel', icon: null },
-  { type: 'landing-request', title: 'Request Landing', icon: null },
-  { type: 'docking-request', title: 'Request Docking', icon: null },
+  { type: 'landing-request', title: 'Request Landing', icon: 'hud_message_bubble_atc.svg' },
+  { type: 'docking-request', title: 'Request Docking', icon: 'icon_common_mode_scm_doc.svg' },
   { type: 'unlock-all-ports', title: 'Unlock All Ports', icon: null },
 ];
 const SHARED_LAYOUT_TYPES: readonly string[] = [

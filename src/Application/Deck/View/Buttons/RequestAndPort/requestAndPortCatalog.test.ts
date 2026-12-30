@@ -1,16 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isButtonTypeId } from '../../../../../Core/Deck/ButtonTypeId.js';
-import type { RequestAndPortEntry } from './requestAndPortCatalog.js';
+import type { RequestAndPortEntry, RequestEntry } from './requestAndPortCatalog.js';
 import requestAndPortEntryFor, {
   REQUEST_BUTTON_TYPES,
   REQUEST_ENTRIES,
   UNLOCK_ALL_PORTS_ENTRY,
 } from './requestAndPortCatalog.js';
 
-const EXPECTED_REQUEST_ENTRIES: readonly RequestAndPortEntry[] = [
-  { type: 'landing-request', caption: 'LANDING', title: 'Request Landing' },
-  { type: 'docking-request', caption: 'DOCKING', title: 'Request Docking' },
+const REQUEST_ICON_PATTERN = /^[a-z0-9_]+\.svg$/;
+
+const EXPECTED_REQUEST_ENTRIES: readonly RequestEntry[] = [
+  {
+    type: 'landing-request',
+    caption: 'LANDING',
+    title: 'Request Landing',
+    icon: 'hud_message_bubble_atc.svg',
+  },
+  {
+    type: 'docking-request',
+    caption: 'DOCKING',
+    title: 'Request Docking',
+    icon: 'icon_common_mode_scm_doc.svg',
+  },
 ];
 
 const ALL_ENTRIES: readonly RequestAndPortEntry[] = [...REQUEST_ENTRIES, UNLOCK_ALL_PORTS_ENTRY];
@@ -20,12 +32,21 @@ test('lists the two request entries in the order landing then docking', () => {
   assert.equal(REQUEST_ENTRIES.length, 2);
 });
 
-test('pins the unlock-all-ports entry type, caption and title', () => {
+test('pins the unlock-all-ports entry type, caption, title and no icon', () => {
   assert.deepEqual(UNLOCK_ALL_PORTS_ENTRY, {
     type: 'unlock-all-ports',
     caption: 'UNLOCK PORTS',
     title: 'Unlock All Ports',
+    icon: null,
   });
+});
+
+test('the two request icons are distinct svg file names', () => {
+  const icons = REQUEST_ENTRIES.map((entry) => entry.icon);
+  for (const icon of icons) {
+    assert.equal(REQUEST_ICON_PATTERN.test(icon), true, icon);
+  }
+  assert.equal(new Set(icons).size, icons.length, icons.join(', '));
 });
 
 test('every request and port type id is a kebab-case button type id', () => {
@@ -85,6 +106,7 @@ test('the catalog module builds its entries without a document', () => {
     type: 'landing-request',
     caption: 'LANDING',
     title: 'Request Landing',
+    icon: 'hud_message_bubble_atc.svg',
   });
   assert.equal(requestAndPortEntryFor('unlock-all-ports'), UNLOCK_ALL_PORTS_ENTRY);
 });

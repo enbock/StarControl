@@ -353,6 +353,25 @@ deck-button > button[data-state="retracting"] gear-art-motion {
   clip-path: polygon(50% 0, 0 100%, 100% 100%);
 }
 
+request-art {
+  container-type: size;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+request-art-glyph {
+  display: block;
+  inline-size: calc(var(--tile-art-scale) * min(100cqw, 100cqh));
+  block-size: calc(var(--tile-art-scale) * min(100cqw, 100cqh));
+  background-color: var(--operator-inactive-color);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
 operator-art {
   --operator-art-marker-block: clamp(0.25rem, 0.9vmin, 0.45rem);
   --operator-art-gap: clamp(2px, 0.6vmin, 6px);
@@ -433,6 +452,16 @@ deck-button > button[data-state="active"] operator-art-marker {
 [data-button-type="operator-mode-salvage"] operator-art-glyph,
 [data-button-type="operator-mode-salvage"] picker-icon {
   mask-image: url("/icons/icon_common_mode_scm_sal.svg");
+}
+
+[data-button-type="landing-request"] request-art-glyph,
+[data-button-type="landing-request"] picker-icon {
+  mask-image: url("/icons/hud_message_bubble_atc.svg");
+}
+
+[data-button-type="docking-request"] request-art-glyph,
+[data-button-type="docking-request"] picker-icon {
+  mask-image: url("/icons/icon_common_mode_scm_doc.svg");
 }
 
 fuel-art { container-type: size; position: absolute; inset: 0; display: grid; place-items: center; }

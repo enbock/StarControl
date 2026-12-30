@@ -119,7 +119,7 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 - [x] [Task 58 — Request and port button plugins, commands and picker pins](./Tasks/58-RequestAndPortButtons.task.md) — depends on: Task 57 — size: M
 - [x] [Task 59 — Story 10 functional coverage: harness spec, acceptance spec and servers](./Tasks/59-Story10Acceptance.task.md) — depends on: Task 57, Task 58 — size: M
 - [x] [Task 60 — Request button icon assets and provenance](./Tasks/60-RequestButtonIconAssets.task.md) — depends on: none — size: S
-- [ ] [Task 61 — Request button glyphs in catalog, plugin, CSS, picker and specs](./Tasks/61-RequestButtonGlyphs.task.md) — depends on: Task 60 — size: M
+- [x] [Task 61 — Request button glyphs in catalog, plugin, CSS, picker and specs](./Tasks/61-RequestButtonGlyphs.task.md) — depends on: Task 60 — size: M
 
 ## Suggested Implementation Order
 

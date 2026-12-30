@@ -115,7 +115,7 @@ test('the quantum-navigation operator mode renders the quantum_travel.svg restin
   assert.deepEqual(plugin.offlineArt, { kind: 'glyph', icon: 'quantum_travel.svg' });
 });
 
-test('registers one request plugin per catalog entry with its metadata, no icon, no offline art and the type as command', () => {
+test('registers one request plugin per catalog entry with its metadata, catalog icon, glyph offline art and the type as command', () => {
   const registry = createDeckButtonRegistry();
   for (const entry of REQUEST_ENTRIES) {
     const plugin = registry.find(entry.type);
@@ -125,8 +125,8 @@ test('registers one request plugin per catalog entry with its metadata, no icon,
     assert.equal(plugin.type, entry.type, entry.type);
     assert.equal(plugin.caption, entry.caption, entry.type);
     assert.equal(plugin.title, entry.title, entry.type);
-    assert.equal(plugin.icon, null, entry.type);
-    assert.equal(plugin.offlineArt, null, entry.type);
+    assert.equal(plugin.icon, entry.icon, entry.type);
+    assert.deepEqual(plugin.offlineArt, { kind: 'glyph', icon: entry.icon }, entry.type);
     assert.equal(plugin.command, entry.type, entry.type);
   }
 });

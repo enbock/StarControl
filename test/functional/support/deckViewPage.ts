@@ -74,6 +74,8 @@ export const BUTTON_TYPE_ATTRIBUTE = 'data-button-type';
 export const GEAR_ART_TAG = 'gear-art';
 export const GEAR_ART_GLYPH_TAG = 'gear-art-glyph';
 export const GEAR_ART_MOTION_TAG = 'gear-art-motion';
+export const REQUEST_ART_TAG = 'request-art';
+export const REQUEST_ART_GLYPH_TAG = 'request-art-glyph';
 export const ACTION_WARNING_TAG = 'deck-action-warning';
 export const ACTION_WARNING_TEXT = 'Action refused';
 export const NEGATIVE_SETTLE_MS = 200;
@@ -655,9 +657,9 @@ export function readTileFit(slot: Locator, rootSelector: string): Promise<TileFi
       contentTag: BUTTON_FACE_CONTENT_TAG,
       captionTag: BUTTON_FACE_CAPTION_TAG,
       valueTag: BUTTON_FACE_VALUE_TAG,
-      artSelector: `${GEAR_ART_TAG}, ${OPERATOR_ART_TAG}, ${FUEL_ART_TAG}`,
+      artSelector: `${GEAR_ART_TAG}, ${OPERATOR_ART_TAG}, ${FUEL_ART_TAG}, ${REQUEST_ART_TAG}`,
       dialTag: FUEL_DIAL_TAG,
-      glyphSelector: `${OPERATOR_ART_GLYPH_TAG}, ${GEAR_ART_GLYPH_TAG}`,
+      glyphSelector: `${OPERATOR_ART_GLYPH_TAG}, ${GEAR_ART_GLYPH_TAG}, ${REQUEST_ART_GLYPH_TAG}`,
       fuelValueTag: FUEL_VALUE_TAG,
       stateAttribute: DATA_STATE_ATTRIBUTE,
     },
