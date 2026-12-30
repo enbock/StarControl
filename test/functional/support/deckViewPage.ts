@@ -9,7 +9,7 @@ import type {
 } from '@playwright/test';
 import type { OperatorMode } from '../../../src/Core/Deck/ActorGameState.js';
 import type { Surface } from './contrast.js';
-import { awaitFontsReady } from './deckPage.js';
+import { BOX_TOLERANCE_PX, awaitFontsReady, insetBox, isInside } from './deckPage.js';
 import type { Box } from './deckPage.js';
 import {
   emptySlots,
@@ -466,13 +466,19 @@ export function isFocusedAndConnected(element: ElementHandle): Promise<boolean> 
 export interface OutlineReport {
   readonly style: string;
   readonly width: string;
+  readonly colour: string;
   readonly offset: string;
 }
 
 export function readOutline(root: Locator): Promise<OutlineReport> {
   return root.evaluate((element) => {
     const style = getComputedStyle(element);
-    return { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset };
+    return {
+      style: style.outlineStyle,
+      width: style.outlineWidth,
+      colour: style.outlineColor,
+      offset: style.outlineOffset,
+    };
   });
 }
 
@@ -505,6 +511,381 @@ export function readTypography(locator: Locator): Promise<TypographyReport> {
       clientHeight: element.clientHeight,
     };
   });
+}
+
+export interface WordTextReport {
+  readonly text: string;
+  readonly whiteSpace: string;
+  readonly lineCount: number;
+}
+
+export function readWordText(slot: Locator): Promise<WordTextReport> {
+  return slot.evaluate(
+    (slotElement, tagNames) => {
+      const word = slotElement.querySelector(tagNames.banner)?.querySelector(tagNames.value);
+      if (!(word instanceof HTMLElement)) {
+        throw new Error(`The offline banner has no ${tagNames.value} element.`);
+      }
+      const range = document.createRange();
+      range.selectNodeContents(word);
+      return {
+        text: word.textContent ?? '',
+        whiteSpace: getComputedStyle(word).whiteSpace,
+        lineCount: range.getClientRects().length,
+      };
+    },
+    { banner: OFFLINE_BANNER_TAG, value: BUTTON_FACE_VALUE_TAG },
+  );
+}
+
+export interface ValueFit {
+  readonly text: string;
+  readonly box: Box;
+  readonly lineCount: number;
+}
+
+export interface TileFitReport {
+  readonly face: Box;
+  readonly content: Box;
+  readonly caption: Box;
+  readonly captionLineCount: number;
+  readonly captionTextWidth: number;
+  readonly values: readonly ValueFit[];
+  readonly art: Box | null;
+  readonly artTag: string | null;
+  readonly dial: Box | null;
+  readonly glyph: Box | null;
+  readonly fuelValue: Box | null;
+  readonly contentScrollWidth: number;
+  readonly contentClientWidth: number;
+  readonly contentScrollHeight: number;
+  readonly contentClientHeight: number;
+  readonly faceState: string | null;
+}
+
+export function readTileFit(slot: Locator, rootSelector: string): Promise<TileFitReport> {
+  return slot.evaluate(
+    (slotElement, selectors) => {
+      function toBox(element: Element): Box {
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      }
+      function boxOf(element: Element | null): Box | null {
+        return element === null ? null : toBox(element);
+      }
+      const root = slotElement.querySelector(selectors.rootSelector);
+      const content = root?.querySelector(selectors.contentTag) ?? null;
+      const caption = root?.querySelector(selectors.captionTag) ?? null;
+      if (
+        !(root instanceof HTMLElement) ||
+        !(content instanceof HTMLElement) ||
+        !(caption instanceof HTMLElement)
+      ) {
+        throw new Error('The tile is missing its face root, content or caption.');
+      }
+      const captionRange = document.createRange();
+      captionRange.selectNodeContents(caption);
+      const captionRects = Array.from(captionRange.getClientRects());
+      const art = root.querySelector(selectors.artSelector);
+      return {
+        face: toBox(root),
+        content: toBox(content),
+        caption: toBox(caption),
+        captionLineCount: captionRects.length,
+        captionTextWidth: captionRects.reduce((widest, rect) => Math.max(widest, rect.width), 0),
+        values: Array.from(content.querySelectorAll(selectors.valueTag)).map((element) => {
+          const valueRange = document.createRange();
+          valueRange.selectNodeContents(element);
+          return {
+            text: element.textContent ?? '',
+            box: toBox(element),
+            lineCount: valueRange.getClientRects().length,
+          };
+        }),
+        art: boxOf(art),
+        artTag: art?.localName ?? null,
+        dial: boxOf(root.querySelector(selectors.dialTag)),
+        glyph: boxOf(root.querySelector(selectors.glyphSelector)),
+        fuelValue: boxOf(root.querySelector(selectors.fuelValueTag)),
+        contentScrollWidth: content.scrollWidth,
+        contentClientWidth: content.clientWidth,
+        contentScrollHeight: content.scrollHeight,
+        contentClientHeight: content.clientHeight,
+        faceState: root.getAttribute(selectors.stateAttribute),
+      };
+    },
+    {
+      rootSelector,
+      contentTag: BUTTON_FACE_CONTENT_TAG,
+      captionTag: BUTTON_FACE_CAPTION_TAG,
+      valueTag: BUTTON_FACE_VALUE_TAG,
+      artSelector: `${GEAR_ART_TAG}, ${OPERATOR_ART_TAG}, ${FUEL_ART_TAG}`,
+      dialTag: FUEL_DIAL_TAG,
+      glyphSelector: `${OPERATOR_ART_GLYPH_TAG}, ${GEAR_ART_GLYPH_TAG}`,
+      fuelValueTag: FUEL_VALUE_TAG,
+      stateAttribute: DATA_STATE_ATTRIBUTE,
+    },
+  );
+}
+
+export interface PartStyleReport {
+  readonly backgroundColor: string;
+  readonly visibility: string;
+}
+
+export function readPartStyle(locator: Locator): Promise<PartStyleReport> {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { backgroundColor: style.backgroundColor, visibility: style.visibility };
+  });
+}
+
+export interface RingReport {
+  readonly colour: string;
+  readonly spreadPx: number;
+  readonly inset: boolean;
+}
+
+export function parseRing(boxShadow: string): RingReport {
+  const colour = /rgba?\([^)]*\)/.exec(boxShadow)?.[0];
+  const spread = boxShadow.match(/-?\d+(?:\.\d+)?px/g)?.[3];
+  if (colour === undefined || spread === undefined) {
+    throw new Error(`Unexpected computed box-shadow: "${boxShadow}".`);
+  }
+  return {
+    colour,
+    spreadPx: Number.parseFloat(spread),
+    inset: boxShadow.includes('inset'),
+  };
+}
+
+export function ringColourOf(boxShadow: string, label: string): string {
+  const colour = /rgba?\([^)]*\)/.exec(boxShadow)?.[0];
+  if (colour === undefined) {
+    throw new Error(`${label}: unexpected computed box-shadow "${boxShadow}".`);
+  }
+  return colour;
+}
+
+export interface PickerSurfaceReport {
+  readonly dialogBackground: string;
+  readonly dialogRadiusPx: number;
+  readonly optionBackground: string;
+}
+
+export function readPickerSurfaces(page: Page): Promise<PickerSurfaceReport> {
+  return page.evaluate(
+    (selectors) => {
+      const dialog = document.querySelector(selectors.dialogSelector);
+      const option = document.querySelector(selectors.optionSelector);
+      if (dialog === null || option === null) {
+        throw new Error('The picker dialog or its first option is missing.');
+      }
+      const dialogStyle = getComputedStyle(dialog);
+      return {
+        dialogBackground: dialogStyle.backgroundColor,
+        dialogRadiusPx: Number.parseFloat(dialogStyle.borderTopLeftRadius),
+        optionBackground: getComputedStyle(option).backgroundColor,
+      };
+    },
+    {
+      dialogSelector: `${DECK_PICKER_TAG} dialog`,
+      optionSelector: `${PICKER_OPTIONS_TAG} button`,
+    },
+  );
+}
+
+export interface SlotAfterReport {
+  readonly content: string;
+  readonly borderStyle: string;
+  readonly borderColour: string;
+  readonly radiusPx: number;
+}
+
+export function readSlotAfter(slot: Locator): Promise<SlotAfterReport> {
+  return slot.evaluate((element) => {
+    const after = getComputedStyle(element, '::after');
+    return {
+      content: after.content,
+      borderStyle: after.borderTopStyle,
+      borderColour: after.borderTopColor,
+      radiusPx: Number.parseFloat(after.borderTopLeftRadius),
+    };
+  });
+}
+
+export interface BannerRingReport {
+  readonly content: string;
+  readonly boxShadow: string;
+  readonly pointerEvents: string;
+  readonly zIndex: string;
+  readonly bandZIndex: string;
+}
+
+export function readBannerRing(slot: Locator): Promise<BannerRingReport> {
+  return slot.evaluate(
+    (slotElement, tagNames) => {
+      const banner = slotElement.querySelector(tagNames.banner);
+      if (banner === null) {
+        throw new Error('The slot has no offline banner.');
+      }
+      const after = getComputedStyle(banner, '::after');
+      const band = banner.querySelector(tagNames.value);
+      return {
+        content: after.content,
+        boxShadow: after.boxShadow,
+        pointerEvents: after.pointerEvents,
+        zIndex: after.zIndex,
+        bandZIndex: band === null ? '' : getComputedStyle(band).zIndex,
+      };
+    },
+    { banner: OFFLINE_BANNER_TAG, value: BUTTON_FACE_VALUE_TAG },
+  );
+}
+
+export interface TileLookReport {
+  readonly slotState: string | null;
+  readonly slotBackground: string;
+  readonly slotOpacity: number;
+  readonly slotRingColour: string | null;
+  readonly pageBackground: string;
+  readonly faceState: string | null;
+  readonly faceBackground: string | null;
+  readonly ringColour: string | null;
+  readonly face: Box | null;
+  readonly caption: Box | null;
+  readonly captionText: string | null;
+  readonly content: Box | null;
+  readonly group: Box | null;
+  readonly valueCount: number;
+  readonly hasArt: boolean;
+}
+
+export function readTileLook(slot: Locator): Promise<TileLookReport> {
+  return slot.evaluate(
+    (slotElement, selectors) => {
+      function toBox(element: Element): Box {
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      }
+      function boxOf(element: Element | null): Box | null {
+        return element === null ? null : toBox(element);
+      }
+      function ringColourOfShadow(boxShadow: string): string | null {
+        return /rgba?\([^)]*\)/.exec(boxShadow)?.[0] ?? null;
+      }
+      const slotStyle = getComputedStyle(slotElement);
+      const root = slotElement.querySelector(selectors.rootSelector);
+      const face = root === null ? null : getComputedStyle(root);
+      const caption = root?.querySelector(selectors.captionTag) ?? null;
+      const content = root?.querySelector(selectors.contentTag) ?? null;
+      const art = content?.querySelector(selectors.artSelector) ?? null;
+      const values = root === null ? [] : Array.from(root.querySelectorAll(selectors.valueTag));
+      const groupElements: Element[] = art !== null ? [art] : values;
+      const groupBoxes = groupElements.map(toBox);
+      const groupLeft = Math.min(...groupBoxes.map((box) => box.x));
+      const groupTop = Math.min(...groupBoxes.map((box) => box.y));
+      const groupRight = Math.max(...groupBoxes.map((box) => box.x + box.width));
+      const groupBottom = Math.max(...groupBoxes.map((box) => box.y + box.height));
+      return {
+        slotState: slotElement.getAttribute(selectors.stateAttribute),
+        slotBackground: slotStyle.backgroundColor,
+        slotOpacity: Number(slotStyle.opacity),
+        slotRingColour: ringColourOfShadow(slotStyle.boxShadow),
+        pageBackground: getComputedStyle(document.body).backgroundColor,
+        faceState: root?.getAttribute(selectors.stateAttribute) ?? null,
+        faceBackground: face?.backgroundColor ?? null,
+        ringColour: face === null ? null : ringColourOfShadow(face.boxShadow),
+        face: boxOf(root),
+        caption: boxOf(caption),
+        captionText: caption?.textContent ?? null,
+        content: boxOf(content),
+        group:
+          groupBoxes.length === 0
+            ? null
+            : { x: groupLeft, y: groupTop, width: groupRight - groupLeft, height: groupBottom - groupTop },
+        valueCount: values.length,
+        hasArt: art !== null,
+      };
+    },
+    {
+      rootSelector: `${DECK_BUTTON_TAG} > button, ${DECK_BUTTON_TAG} > ${BUTTON_FACE_TAG}`,
+      captionTag: BUTTON_FACE_CAPTION_TAG,
+      contentTag: BUTTON_FACE_CONTENT_TAG,
+      artSelector: `${GEAR_ART_TAG}, ${OPERATOR_ART_TAG}, ${FUEL_ART_TAG}`,
+      valueTag: BUTTON_FACE_VALUE_TAG,
+      stateAttribute: DATA_STATE_ATTRIBUTE,
+    },
+  );
+}
+
+export function readStyleTokens(
+  page: Page,
+  names: readonly string[],
+): Promise<Record<string, string>> {
+  return page.evaluate((propertyNames) => {
+    const style = getComputedStyle(document.documentElement);
+    const values: Record<string, string> = {};
+    for (const name of propertyNames) {
+      values[name] = style.getPropertyValue(name).trim();
+    }
+    return values;
+  }, [...names]);
+}
+
+export interface FontFaceReport {
+  readonly family: string;
+  readonly weight: string;
+  readonly status: string;
+}
+
+export interface FontFamilyProbeReport {
+  readonly faces: readonly FontFaceReport[];
+  readonly lightWidth: number;
+  readonly lightFallbackWidth: number;
+  readonly boldWidth: number;
+  readonly boldFallbackWidth: number;
+}
+
+const FONT_FAMILY = 'Saira Condensed';
+const FALLBACK_FONT_FAMILY = 'sans-serif';
+const FONT_PROBE_TEXT = 'QUANTUM NAVIGATION 0123456789';
+const FONT_PROBE_SIZE_PX = 64;
+const FONT_LIGHT_WEIGHT = '300';
+const FONT_BOLD_WEIGHT = '700';
+
+export function readFontFamilyProbe(page: Page): Promise<FontFamilyProbeReport> {
+  return page.evaluate(
+    ({ family, fallbackFamily, text, probeSizePx, lightWeight, boldWeight }) => {
+      const measure = (font: string): number => {
+        const context = document.createElement('canvas').getContext('2d');
+        if (context === null) {
+          throw new Error('The canvas probe has no 2d context.');
+        }
+        context.font = font;
+        return context.measureText(text).width;
+      };
+      return {
+        faces: Array.from(document.fonts).map((face) => ({
+          family: face.family,
+          weight: face.weight,
+          status: face.status,
+        })),
+        lightWidth: measure(`${lightWeight} ${probeSizePx}px "${family}"`),
+        lightFallbackWidth: measure(`${lightWeight} ${probeSizePx}px ${fallbackFamily}`),
+        boldWidth: measure(`${boldWeight} ${probeSizePx}px "${family}"`),
+        boldFallbackWidth: measure(`${boldWeight} ${probeSizePx}px ${fallbackFamily}`),
+      };
+    },
+    {
+      family: FONT_FAMILY,
+      fallbackFamily: FALLBACK_FONT_FAMILY,
+      text: FONT_PROBE_TEXT,
+      probeSizePx: FONT_PROBE_SIZE_PX,
+      lightWeight: FONT_LIGHT_WEIGHT,
+      boldWeight: FONT_BOLD_WEIGHT,
+    },
+  );
 }
 
 export function pickerDialog(page: Page): Locator {
@@ -590,12 +971,9 @@ export interface PickerLayoutReport {
 export function readPickerLayout(page: Page): Promise<PickerLayoutReport> {
   return page.evaluate(
     (selectors) => {
-      const toBox = (rect: DOMRect): Box => ({
-        x: rect.x,
-        y: rect.y,
-        width: rect.width,
-        height: rect.height,
-      });
+      function toBox(rect: DOMRect): Box {
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      }
       const dialog = document.querySelector(selectors.dialogSelector);
       const surface = document.querySelector(selectors.surfaceTag);
       if (dialog === null || surface === null) {
@@ -785,10 +1163,10 @@ export function readOperatorTile(
   selectors: OperatorTileSelectors,
 ): Promise<OperatorTileReport> {
   return slot.evaluate((slotElement, tileSelectors) => {
-    const toBox = (element: Element): Box => {
+    function toBox(element: Element): Box {
       const rect = element.getBoundingClientRect();
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-    };
+    }
     const root = slotElement.querySelector(tileSelectors.rootSelector);
     if (!(root instanceof HTMLElement)) {
       throw new Error('The operator slot has no native button root.');
@@ -1057,14 +1435,14 @@ export function readFuelFit(
   selectors: FuelFitSelectors,
 ): Promise<FuelFitReport> {
   return slot.evaluate((slotElement, fitSelectors) => {
-    const toBox = (element: Element): Box => {
+    function toBox(element: Element): Box {
       const rect = element.getBoundingClientRect();
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-    };
-    const boxOfQuery = (scope: Element, tag: string): Box | null => {
+    }
+    function boxOfQuery(scope: Element, tag: string): Box | null {
       const element = scope.querySelector(tag);
       return element === null ? null : toBox(element);
-    };
+    }
     const root = slotElement.querySelector(fitSelectors.rootSelector);
     if (!(root instanceof HTMLElement)) {
       throw new Error('The fuel slot has no button-face root.');
@@ -1105,6 +1483,82 @@ export function readFuelFit(
   }, selectors);
 }
 
+export function expectContentFits(fit: TileFitReport, label: string): void {
+  expect(fit.captionLineCount, `${label}: the caption renders on one line`).toBe(1);
+  expect(
+    fit.captionTextWidth,
+    `${label}: caption text ${fit.captionTextWidth}px fits the ${fit.content.width}px content box`,
+  ).toBeLessThanOrEqual(fit.content.width + BOX_TOLERANCE_PX);
+  expect(
+    isInside(fit.caption, fit.face, BOX_TOLERANCE_PX),
+    `${label}: the caption box lies inside the face`,
+  ).toBe(true);
+  expect(
+    fit.contentScrollWidth,
+    `${label}: the content has no horizontal scroll overflow`,
+  ).toBeLessThanOrEqual(fit.contentClientWidth);
+  expect(
+    fit.contentScrollHeight,
+    `${label}: the content has no vertical scroll overflow`,
+  ).toBeLessThanOrEqual(fit.contentClientHeight);
+}
+
+export function expectValuesInsideContent(fit: TileFitReport, label: string): void {
+  for (const [index, value] of fit.values.entries()) {
+    expect(value.lineCount, `${label}: value ${index} "${value.text}" renders on one line`).toBe(1);
+    expect(
+      isInside(value.box, fit.content, BOX_TOLERANCE_PX),
+      `${label}: value ${index} "${value.text}" lies inside the content box`,
+    ).toBe(true);
+  }
+}
+
+export function expectFuelDialFits(fit: FuelFitReport, label: string): void {
+  expect(fit.captionLineCount, `${label}: the caption renders on one line`).toBe(1);
+  expect(
+    isInside(fit.caption, fit.face, BOX_TOLERANCE_PX),
+    `${label}: the caption box lies inside the face`,
+  ).toBe(true);
+  expect(
+    fit.contentScrollWidth,
+    `${label}: the content has no horizontal scroll overflow`,
+  ).toBeLessThanOrEqual(fit.contentClientWidth);
+  expect(
+    fit.contentScrollHeight,
+    `${label}: the content has no vertical scroll overflow`,
+  ).toBeLessThanOrEqual(fit.contentClientHeight);
+  const dial = fit.dial;
+  if (dial === null) {
+    throw new Error(`${label}: the fuel tile has no dial.`);
+  }
+  const thickness = fit.arcThickness;
+  if (thickness === null) {
+    throw new Error(`${label}: the fuel arc has no ring thickness.`);
+  }
+  expect(dial.width, `${label}: the dial has a positive width`).toBeGreaterThan(0);
+  expect(dial.height, `${label}: the dial has a positive height`).toBeGreaterThan(0);
+  expect(
+    Math.abs(dial.width - fit.content.width),
+    `${label}: dial width ${dial.width}px equals the ${fit.content.width}px content width`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    Math.abs(dial.width - dial.height),
+    `${label}: the dial is a square`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    isInside(dial, fit.content, BOX_TOLERANCE_PX),
+    `${label}: the dial lies inside the content box`,
+  ).toBe(true);
+  const value = fit.value;
+  if (value === null) {
+    throw new Error(`${label}: the fuel tile has no value.`);
+  }
+  expect(
+    isInside(value, insetBox(dial, thickness), BOX_TOLERANCE_PX),
+    `${label}: the fuel value lies inside the ring hole`,
+  ).toBe(true);
+}
+
 export interface OfflineBannerReport {
   readonly wordColor: string;
   readonly captionColor: string;
@@ -1132,10 +1586,10 @@ export function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
       if (!(caption instanceof HTMLElement) || !(word instanceof HTMLElement)) {
         throw new Error('The offline banner needs a caption and a value element.');
       }
-      const toBox = (element: Element): Box => {
+      function toBox(element: Element): Box {
         const rect = element.getBoundingClientRect();
         return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-      };
+      }
       const wordStyle = getComputedStyle(word);
       const slotStyle = getComputedStyle(slotElement);
       const pageBackground = getComputedStyle(document.body).backgroundColor;
@@ -1180,6 +1634,25 @@ export function wordMinimumContrast(fontSizePx: number, fontWeight: number): num
   return fontSizePx >= LARGE_TEXT_MIN_SIZE_PX && fontWeight >= LARGE_TEXT_MIN_WEIGHT
     ? LARGE_TEXT_MIN_CONTRAST
     : TEXT_MIN_CONTRAST;
+}
+
+export function expectOfflineBandSpansSlot(report: OfflineBannerReport, label: string): void {
+  expect(
+    Math.abs(report.band.x - report.slot.x),
+    `${label}: band left ${report.band.x} against slot left ${report.slot.x}`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    Math.abs(report.band.x + report.band.width - (report.slot.x + report.slot.width)),
+    `${label}: band right edge against slot right edge`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    Math.abs(report.band.width - report.slot.width),
+    `${label}: band width ${report.band.width} against slot width ${report.slot.width}`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    Math.abs(report.band.y + report.band.height - (report.slot.y + report.slot.height)),
+    `${label}: band bottom ${report.band.y + report.band.height} against slot bottom ${report.slot.y + report.slot.height}`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
 }
 
 export interface MutationProbe {

@@ -1,5 +1,4 @@
 import { expect, test as base } from '@playwright/test';
-import type { Page } from '@playwright/test';
 import { parseRgbColor, relativeLuminance } from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
@@ -12,18 +11,40 @@ import {
   VIEWPORTS,
   boxListOf,
   boxOf,
+  clusterDistinct,
+  expectClose,
+  expectLayoutInsideViewport,
+  gapsBetween,
   isInside,
   intersects,
+  measureLayout,
+  normalisedLayoutOf,
   openDeck,
+  readPageStructure,
+  readSurfaceStyles,
   viewportMetricsOf,
-  type Box,
 } from './support/deckPage.js';
+import {
+  FREE_COLUMN_MIN_WIDTH_RATIO,
+  FREE_COLUMN_RATIO_DIFF_TOLERANCE,
+  GAP_RATIO_DIFF_TOLERANCE,
+  MARGIN_RATIO_DIFF_TOLERANCE,
+  TILE_ASPECT_RATIO,
+  TILE_ASPECT_TOLERANCE,
+  TILE_RATIO_DIFF_TOLERANCE,
+  blockMarginPx,
+  freeColumnWidthPx,
+  gapPx,
+  gridHeightPx,
+  gridWidthPx,
+  leftMarginPx,
+  settingsSizePx,
+  tileHeightPx,
+  tileRadiusPx,
+  tileWidthPx,
+  type ViewportSize,
+} from './support/deckLook.js';
 import { recordPageErrors } from './support/pageErrors.js';
-
-interface ViewportSize {
-  readonly width: number;
-  readonly height: number;
-}
 
 interface AnswerRecord {
   readonly pathname: string;
@@ -31,58 +52,9 @@ interface AnswerRecord {
   readonly contentType: string;
 }
 
-interface SurfaceStyleReport {
-  readonly pageBackgroundImage: string;
-  readonly pageBackground: string;
-  readonly slotBackgrounds: readonly string[];
-  readonly slotRadiiPx: readonly number[];
-}
-
-interface PageStructureReport {
-  readonly pageChildren: readonly string[];
-  readonly gridInnerText: string;
-  readonly gridChildren: readonly string[];
-  readonly texts: readonly string[];
-  readonly imagery: readonly { readonly tag: string; readonly inSettingsButton: boolean }[];
-  readonly customTags: readonly string[];
-}
-
-interface LayoutSample {
-  readonly innerWidth: number;
-  readonly innerHeight: number;
-  readonly scrollWidth: number;
-  readonly scrollHeight: number;
-  readonly tileBox: Box;
-  readonly gridBox: Box;
-  readonly slotBoxes: readonly Box[];
-  readonly settingsBox: Box;
-}
-
-interface NormalisedLayout {
-  readonly tileRatio: number;
-  readonly gapToHeight: number;
-  readonly leftMarginToHeight: number;
-  readonly blockMarginToHeight: number;
-  readonly freeColumnToWidth: number;
-}
-
 const CONTOUR_PATH = '/assets/contour.svg';
 const CONTOUR_CONTENT_TYPE = 'image/svg+xml';
 const OK_STATUS = 200;
-const GAP_VMIN = 3.6;
-const BLOCK_MARGIN_VMIN = 4.8;
-const LEFT_MARGIN_VMIN = 8;
-const SETTINGS_VMIN = 8;
-const SETTINGS_MAX_PX = 96;
-const TILE_RADIUS_MIN_PX = 8;
-const TILE_RADIUS_VMIN = 2.6;
-const TILE_ASPECT_RATIO = 8 / 7;
-const TILE_ASPECT_TOLERANCE = 0.01;
-const FREE_COLUMN_MIN_WIDTH_RATIO = 0.3;
-const TILE_RATIO_DIFF_TOLERANCE = 0.005;
-const GAP_RATIO_DIFF_TOLERANCE = 0.003;
-const MARGIN_RATIO_DIFF_TOLERANCE = 0.005;
-const FREE_COLUMN_RATIO_DIFF_TOLERANCE = 0.005;
 const TABLET_VIEWPORT: ViewportSize = { width: 2700, height: 1224 };
 const PHONE_VIEWPORT: ViewportSize = { width: 1080, height: 490 };
 const DECK_PAGE_CHILDREN = ['deck-grid', 'deck-settings-button'];
@@ -105,195 +77,6 @@ const test = base.extend<{ pageErrors: string[] }>({
   ],
 });
 
-function vminOf(viewportSize: ViewportSize): number {
-  return Math.min(viewportSize.width, viewportSize.height) / 100;
-}
-
-function clampPx(minimumPx: number, preferredPx: number, maximumPx: number): number {
-  return Math.min(Math.max(preferredPx, minimumPx), maximumPx);
-}
-
-function gapPx(viewportSize: ViewportSize): number {
-  return GAP_VMIN * vminOf(viewportSize);
-}
-
-function blockMarginPx(viewportSize: ViewportSize): number {
-  return BLOCK_MARGIN_VMIN * vminOf(viewportSize);
-}
-
-function leftMarginPx(viewportSize: ViewportSize): number {
-  return LEFT_MARGIN_VMIN * vminOf(viewportSize);
-}
-
-function tileHeightPx(viewportSize: ViewportSize): number {
-  const availableHeight =
-    viewportSize.height - 2 * blockMarginPx(viewportSize) - 2 * gapPx(viewportSize);
-  return availableHeight / GRID_ROW_COUNT;
-}
-
-function tileWidthPx(viewportSize: ViewportSize): number {
-  return (tileHeightPx(viewportSize) / 8) * 7;
-}
-
-function gridWidthPx(viewportSize: ViewportSize): number {
-  return (
-    GRID_COLUMN_COUNT * tileWidthPx(viewportSize) + (GRID_COLUMN_COUNT - 1) * gapPx(viewportSize)
-  );
-}
-
-function gridHeightPx(viewportSize: ViewportSize): number {
-  return (
-    GRID_ROW_COUNT * tileHeightPx(viewportSize) + (GRID_ROW_COUNT - 1) * gapPx(viewportSize)
-  );
-}
-
-function freeColumnWidthPx(viewportSize: ViewportSize): number {
-  return viewportSize.width - leftMarginPx(viewportSize) - gridWidthPx(viewportSize);
-}
-
-function settingsSizePx(viewportSize: ViewportSize): number {
-  return clampPx(MIN_SETTINGS_BUTTON_SIZE_PX, SETTINGS_VMIN * vminOf(viewportSize), SETTINGS_MAX_PX);
-}
-
-function tileRadiusPx(viewportSize: ViewportSize): number {
-  return Math.max(TILE_RADIUS_MIN_PX, TILE_RADIUS_VMIN * vminOf(viewportSize));
-}
-
-function expectPxClose(actual: number, expected: number, message: string): void {
-  expect(Math.abs(actual - expected), `${message}: ${actual}px against ${expected}px`).toBeLessThanOrEqual(
-    BOX_TOLERANCE_PX,
-  );
-}
-
-function clusterDistinct(values: readonly number[]): number[] {
-  const sorted = [...values].sort((first, second) => first - second);
-  const clusters: number[] = [];
-  for (const value of sorted) {
-    const last = clusters.at(-1);
-    if (last === undefined || value - last > BOX_TOLERANCE_PX) {
-      clusters.push(value);
-    }
-  }
-  return clusters;
-}
-
-function gapsBetween(starts: readonly number[], tileSpan: number): number[] {
-  return starts.slice(1).map((start, index) => start - (starts[index] ?? start) - tileSpan);
-}
-
-function readSurfaceStyles(page: Page): Promise<SurfaceStyleReport> {
-  return page.evaluate(() => {
-    const deckPage = document.querySelector('deck-page');
-    if (deckPage === null) {
-      throw new Error('The deck page is missing.');
-    }
-    const slots = Array.from(document.querySelectorAll('deck-slot'));
-    const slotStyles = slots.map((slot) => getComputedStyle(slot));
-    return {
-      pageBackgroundImage: getComputedStyle(deckPage).backgroundImage,
-      pageBackground: getComputedStyle(deckPage).backgroundColor,
-      slotBackgrounds: slotStyles.map((style) => style.backgroundColor),
-      slotRadiiPx: slotStyles.map((style) => Number.parseFloat(style.borderTopLeftRadius)),
-    };
-  });
-}
-
-function readPageStructure(page: Page): Promise<PageStructureReport> {
-  return page.evaluate(() => {
-    const deckPage = document.querySelector('deck-page');
-    const grid = document.querySelector('deck-grid');
-    if (deckPage === null || grid === null) {
-      throw new Error('The deck page or grid is missing.');
-    }
-    const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const texts: string[] = [];
-    for (let node = textWalker.nextNode(); node !== null; node = textWalker.nextNode()) {
-      const text = (node.textContent ?? '').trim();
-      if (text !== '') {
-        texts.push(text);
-      }
-    }
-    const imagery = Array.from(
-      document.body.querySelectorAll('img, svg, [role="img"], canvas, picture'),
-    ).map((element) => ({
-      tag: element.localName,
-      inSettingsButton: element.closest('deck-settings-button') !== null,
-    }));
-    const customTags = Array.from(
-      new Set(
-        Array.from(document.body.querySelectorAll('*'))
-          .map((element) => element.localName)
-          .filter((tag) => tag.includes('-')),
-      ),
-    ).sort();
-    return {
-      pageChildren: Array.from(deckPage.children).map((child) => child.localName),
-      gridInnerText: (grid as HTMLElement).innerText,
-      gridChildren: Array.from(grid.children).map((child) => child.localName),
-      texts,
-      imagery,
-      customTags,
-    };
-  });
-}
-
-function measureLayout(page: Page): Promise<LayoutSample> {
-  return page.evaluate(() => {
-    const rectOf = (element: Element): Box => {
-      const rect = element.getBoundingClientRect();
-      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-    };
-    const grid = document.querySelector('deck-grid');
-    const settingsButton = document.querySelector('deck-settings-button button');
-    const slots = Array.from(document.querySelectorAll('deck-slot'));
-    const firstSlot = slots[0];
-    if (grid === null || settingsButton === null || firstSlot === undefined) {
-      throw new Error('The deck layout is incomplete.');
-    }
-    return {
-      innerWidth: window.innerWidth,
-      innerHeight: window.innerHeight,
-      scrollWidth: document.documentElement.scrollWidth,
-      scrollHeight: document.documentElement.scrollHeight,
-      tileBox: rectOf(firstSlot),
-      gridBox: rectOf(grid),
-      slotBoxes: slots.map(rectOf),
-      settingsBox: rectOf(settingsButton),
-    };
-  });
-}
-
-function normalisedLayoutOf(sample: LayoutSample): NormalisedLayout {
-  const columnStarts = clusterDistinct(sample.slotBoxes.map((box) => box.x));
-  const gap =
-    columnStarts.length > 1
-      ? (columnStarts[1] ?? 0) - (columnStarts[0] ?? 0) - sample.tileBox.width
-      : Number.NaN;
-  const gridRight = sample.gridBox.x + sample.gridBox.width;
-  return {
-    tileRatio: sample.tileBox.height / sample.tileBox.width,
-    gapToHeight: gap / sample.innerHeight,
-    leftMarginToHeight: sample.gridBox.x / sample.innerHeight,
-    blockMarginToHeight: sample.gridBox.y / sample.innerHeight,
-    freeColumnToWidth: (sample.innerWidth - gridRight) / sample.innerWidth,
-  };
-}
-
-function expectLayoutInsideViewport(sample: LayoutSample): void {
-  expect(sample.scrollWidth, 'no horizontal scrollbar').toBeLessThanOrEqual(sample.innerWidth);
-  expect(sample.scrollHeight, 'no vertical scrollbar').toBeLessThanOrEqual(sample.innerHeight);
-  const viewportBox: Box = { x: 0, y: 0, width: sample.innerWidth, height: sample.innerHeight };
-  for (const slotBox of sample.slotBoxes) {
-    expect(isInside(slotBox, viewportBox, BOX_TOLERANCE_PX), 'every slot lies inside the viewport').toBe(
-      true,
-    );
-  }
-  expect(
-    isInside(sample.settingsBox, viewportBox, BOX_TOLERANCE_PX),
-    'the settings button lies inside the viewport',
-  ).toBe(true);
-}
-
 for (const viewport of VIEWPORTS) {
   test.describe(viewport.name, () => {
     test.use({ viewport: viewport.size });
@@ -309,8 +92,8 @@ for (const viewport of VIEWPORTS) {
       const expectedHeight = tileHeightPx(viewport.size);
       const expectedGap = gapPx(viewport.size);
       for (const slotBox of slotBoxes) {
-        expectPxClose(slotBox.width, expectedWidth, 'tile width');
-        expectPxClose(slotBox.height, expectedHeight, 'tile height');
+        expectClose(slotBox.width, expectedWidth, 'tile width');
+        expectClose(slotBox.height, expectedHeight, 'tile height');
         expect(
           Math.abs(slotBox.height / slotBox.width - TILE_ASPECT_RATIO),
           `tile ratio ${slotBox.height / slotBox.width} against 8:7`,
@@ -328,7 +111,7 @@ for (const viewport of VIEWPORTS) {
       ];
       expect(gaps).toHaveLength(GRID_COLUMN_COUNT - 1 + GRID_ROW_COUNT - 1);
       for (const gap of gaps) {
-        expectPxClose(gap, expectedGap, 'tile gap');
+        expectClose(gap, expectedGap, 'tile gap');
       }
       expect(
         Math.max(...gaps) - Math.min(...gaps),
@@ -341,17 +124,17 @@ for (const viewport of VIEWPORTS) {
       const gridBox = await boxOf(page.locator('deck-grid'));
       const metrics = await viewportMetricsOf(page);
 
-      expectPxClose(gridBox.x, leftMarginPx(viewport.size), 'left margin');
-      expectPxClose(gridBox.y, blockMarginPx(viewport.size), 'top margin');
-      expectPxClose(gridBox.width, gridWidthPx(viewport.size), 'grid width');
-      expectPxClose(gridBox.height, gridHeightPx(viewport.size), 'grid height');
+      expectClose(gridBox.x, leftMarginPx(viewport.size), 'left margin');
+      expectClose(gridBox.y, blockMarginPx(viewport.size), 'top margin');
+      expectClose(gridBox.width, gridWidthPx(viewport.size), 'grid width');
+      expectClose(gridBox.height, gridHeightPx(viewport.size), 'grid height');
       const bottomMargin = metrics.innerHeight - (gridBox.y + gridBox.height);
-      expectPxClose(bottomMargin, blockMarginPx(viewport.size), 'bottom margin');
-      expectPxClose(bottomMargin, gridBox.y, 'top and bottom margins are equal');
+      expectClose(bottomMargin, blockMarginPx(viewport.size), 'bottom margin');
+      expectClose(bottomMargin, gridBox.y, 'top and bottom margins are equal');
 
       const gridRight = gridBox.x + gridBox.width;
       const freeColumnWidth = metrics.innerWidth - gridRight;
-      expectPxClose(freeColumnWidth, freeColumnWidthPx(viewport.size), 'free right column width');
+      expectClose(freeColumnWidth, freeColumnWidthPx(viewport.size), 'free right column width');
       expect(
         freeColumnWidth,
         `the free column is at least ${FREE_COLUMN_MIN_WIDTH_RATIO * 100}% of the width`,
@@ -400,7 +183,7 @@ for (const viewport of VIEWPORTS) {
       const expectedRadius = tileRadiusPx(viewport.size);
       expect(styles.slotRadiiPx).toHaveLength(SLOT_COUNT);
       for (const radiusPx of styles.slotRadiiPx) {
-        expectPxClose(radiusPx, expectedRadius, 'empty placeholder corner radius');
+        expectClose(radiusPx, expectedRadius, 'empty placeholder corner radius');
       }
     });
 
@@ -413,8 +196,8 @@ for (const viewport of VIEWPORTS) {
       const buttonBox = await boxOf(settingsButton);
       expect(buttonBox.width).toBeGreaterThanOrEqual(MIN_SETTINGS_BUTTON_SIZE_PX);
       expect(buttonBox.height).toBeGreaterThanOrEqual(MIN_SETTINGS_BUTTON_SIZE_PX);
-      expectPxClose(buttonBox.width, settingsSizePx(viewport.size), 'settings button width');
-      expectPxClose(buttonBox.height, settingsSizePx(viewport.size), 'settings button height');
+      expectClose(buttonBox.width, settingsSizePx(viewport.size), 'settings button width');
+      expectClose(buttonBox.height, settingsSizePx(viewport.size), 'settings button height');
 
       const gridBox = await boxOf(page.locator('deck-grid'));
       const gridRight = gridBox.x + gridBox.width;
@@ -425,7 +208,7 @@ for (const viewport of VIEWPORTS) {
       const centreY = buttonBox.y + buttonBox.height / 2;
       expect(centreX).toBeGreaterThan(metrics.innerWidth * SETTINGS_MIN_CENTRE_X_RATIO);
       expect(centreY).toBeGreaterThan(metrics.innerHeight * SETTINGS_MIN_CENTRE_Y_RATIO);
-      expectPxClose(
+      expectClose(
         buttonBox.y + buttonBox.height,
         gridBox.y + gridBox.height,
         'settings button bottom edge',
@@ -468,8 +251,16 @@ test('AC 6: the same proportions hold at both viewports without scrollbars', asy
 
   await page.setViewportSize(TABLET_VIEWPORT);
   const tabletSample = await measureLayout(page);
+  expect(
+    { width: tabletSample.innerWidth, height: tabletSample.innerHeight },
+    'the tablet sample is taken at the tablet viewport',
+  ).toEqual(TABLET_VIEWPORT);
   await page.setViewportSize(PHONE_VIEWPORT);
   const phoneSample = await measureLayout(page);
+  expect(
+    { width: phoneSample.innerWidth, height: phoneSample.innerHeight },
+    'the phone sample is taken at the phone viewport',
+  ).toEqual(PHONE_VIEWPORT);
 
   expectLayoutInsideViewport(tabletSample);
   expectLayoutInsideViewport(phoneSample);

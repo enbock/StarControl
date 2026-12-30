@@ -1,5 +1,4 @@
 import { expect, test as base } from '@playwright/test';
-import type { Locator } from '@playwright/test';
 import operatorModeEntryFor from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
 import type { QuantumTravelPhase, QuantumTravelState } from '../../src/Core/Deck/VehicleGameState.js';
 import { rgbStringOf } from './support/contrast.js';
@@ -7,10 +6,9 @@ import {
   BOX_TOLERANCE_PX,
   VIEWPORTS,
   boxOf,
-  insetBox,
   isInside,
-  type Box,
 } from './support/deckPage.js';
+import { labelSizePx, secondarySizePx, valueSizePx } from './support/deckLook.js';
 import {
   BROWSER_ARGS,
   BUTTON_FACE_CAPTION_TAG,
@@ -41,13 +39,18 @@ import {
   OPERATOR_ART_TAG,
   QDRIVE_CAPTION,
   QUANTUM_TRAVEL_TYPE,
+  expectContentFits,
+  expectFuelDialFits,
+  expectValuesInsideContent,
   operatorModeTypeOf,
   openDeckViewHarness,
   readFuelFit,
   readFuelTile,
+  readPartStyle,
+  readTileFit,
   readTypography,
+  ringColourOf,
   slotAt,
-  type FuelFitReport,
   type FuelFitSelectors,
   type TypographyReport,
 } from './support/deckViewPage.js';
@@ -58,42 +61,6 @@ import {
   type OnlineStateSnapshot,
   type OnlineStateSnapshotOptions,
 } from './support/stateSnapshots.js';
-
-interface ViewportSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-interface ValueFit {
-  readonly text: string;
-  readonly box: Box;
-  readonly lineCount: number;
-}
-
-interface TileFitReport {
-  readonly face: Box;
-  readonly content: Box;
-  readonly caption: Box;
-  readonly captionLineCount: number;
-  readonly captionTextWidth: number;
-  readonly values: readonly ValueFit[];
-  readonly contentScrollWidth: number;
-  readonly contentClientWidth: number;
-  readonly contentScrollHeight: number;
-  readonly contentClientHeight: number;
-}
-
-interface TileFitSelectors {
-  readonly rootSelector: string;
-  readonly contentTag: string;
-  readonly captionTag: string;
-  readonly valueTag: string;
-}
-
-interface OperatorPartStyle {
-  readonly backgroundColor: string;
-  readonly visibility: string;
-}
 
 const FACE_ROOT_SELECTOR = `${DECK_BUTTON_TAG} > ${BUTTON_FACE_TAG}`;
 const BUTTON_ROOT_SELECTOR = `${DECK_BUTTON_TAG} > button`;
@@ -122,16 +89,8 @@ const GEAR_DEPLOYED_STATE = 'deployed';
 const ACTIVE_STATE = 'active';
 const INACTIVE_STATE = 'inactive';
 const VISIBLE = 'visible';
-const ROOT_FONT_SIZE_PX = 16;
-const VALUE_SIZE_MIN_PX = 1 * ROOT_FONT_SIZE_PX;
-const VALUE_SIZE_VMIN = 3.6;
-const VALUE_SIZE_MAX_PX = 3.2 * ROOT_FONT_SIZE_PX;
-const SECONDARY_SIZE_MIN_PX = 0.85 * ROOT_FONT_SIZE_PX;
-const SECONDARY_SIZE_VMIN = 2.4;
-const SECONDARY_SIZE_MAX_PX = 2 * ROOT_FONT_SIZE_PX;
-const LABEL_SIZE_MIN_PX = 0.62 * ROOT_FONT_SIZE_PX;
-const LABEL_SIZE_VMIN = 1.5;
-const LABEL_SIZE_MAX_PX = 1.15 * ROOT_FONT_SIZE_PX;
+const STATE_WORD_LETTER_SPACING_EM = 0.08;
+const LETTER_SPACING_TOLERANCE_PX = 0.02;
 const SIZE_TOLERANCE_PX = 0.05;
 const QDRIVE_SLOT_INDEX = 0;
 const DECOUPLE_SLOT_INDEX = 1;
@@ -151,12 +110,6 @@ const TRAVELING_QUANTUM_TRAVEL: QuantumTravelState = {
   phase: TRAVELING_STATE,
   etaSeconds: 42,
   remainingDistanceM: 23_500_000,
-};
-
-const TILE_FIT_SELECTORS: Omit<TileFitSelectors, 'rootSelector'> = {
-  contentTag: BUTTON_FACE_CONTENT_TAG,
-  captionTag: BUTTON_FACE_CAPTION_TAG,
-  valueTag: BUTTON_FACE_VALUE_TAG,
 };
 
 const FUEL_FIT_SELECTORS: FuelFitSelectors = {
@@ -194,30 +147,6 @@ const test = base.extend<{ pageErrors: string[] }>({
 });
 
 test.use({ launchOptions: { args: BROWSER_ARGS } });
-
-function vminOf(viewportSize: ViewportSize): number {
-  return Math.min(viewportSize.width, viewportSize.height) / 100;
-}
-
-function clampPx(minimumPx: number, preferredPx: number, maximumPx: number): number {
-  return Math.min(Math.max(preferredPx, minimumPx), maximumPx);
-}
-
-function valueSizePx(viewportSize: ViewportSize): number {
-  return clampPx(VALUE_SIZE_MIN_PX, VALUE_SIZE_VMIN * vminOf(viewportSize), VALUE_SIZE_MAX_PX);
-}
-
-function secondarySizePx(viewportSize: ViewportSize): number {
-  return clampPx(
-    SECONDARY_SIZE_MIN_PX,
-    SECONDARY_SIZE_VMIN * vminOf(viewportSize),
-    SECONDARY_SIZE_MAX_PX,
-  );
-}
-
-function labelSizePx(viewportSize: ViewportSize): number {
-  return clampPx(LABEL_SIZE_MIN_PX, LABEL_SIZE_VMIN * vminOf(viewportSize), LABEL_SIZE_MAX_PX);
-}
 
 function harnessSlots(operatorType: string): (string | null)[] {
   const slots = emptySlots();
@@ -260,142 +189,6 @@ function expectValueStyle(
   expect(report.fontWeight, `${label}: Light weight`).toBe(LIGHT_WEIGHT);
   expectPxClose(report.fontSizePx, expectedSizePx, `${label}: value size`);
   expect(report.color, `${label}: colour`).toBe(expectedColour);
-}
-
-function ringColourOf(boxShadow: string, label: string): string {
-  const colour = /rgba?\([^)]*\)/.exec(boxShadow)?.[0];
-  if (colour === undefined) {
-    throw new Error(`${label}: unexpected computed box-shadow "${boxShadow}".`);
-  }
-  return colour;
-}
-
-function readTileFit(slot: Locator, rootSelector: string): Promise<TileFitReport> {
-  return slot.evaluate(
-    (slotElement, selectors) => {
-      const toBox = (element: Element): Box => {
-        const rect = element.getBoundingClientRect();
-        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-      };
-      const root = slotElement.querySelector(selectors.rootSelector);
-      const content = root?.querySelector(selectors.contentTag) ?? null;
-      const caption = root?.querySelector(selectors.captionTag) ?? null;
-      if (
-        !(root instanceof HTMLElement) ||
-        !(content instanceof HTMLElement) ||
-        !(caption instanceof HTMLElement)
-      ) {
-        throw new Error('The tile is missing its face root, content or caption.');
-      }
-      const captionRange = document.createRange();
-      captionRange.selectNodeContents(caption);
-      const captionRects = Array.from(captionRange.getClientRects());
-      return {
-        face: toBox(root),
-        content: toBox(content),
-        caption: toBox(caption),
-        captionLineCount: captionRects.length,
-        captionTextWidth: captionRects.reduce((widest, rect) => Math.max(widest, rect.width), 0),
-        values: Array.from(content.querySelectorAll(selectors.valueTag)).map((element) => {
-          const valueRange = document.createRange();
-          valueRange.selectNodeContents(element);
-          return {
-            text: element.textContent ?? '',
-            box: toBox(element),
-            lineCount: valueRange.getClientRects().length,
-          };
-        }),
-        contentScrollWidth: content.scrollWidth,
-        contentClientWidth: content.clientWidth,
-        contentScrollHeight: content.scrollHeight,
-        contentClientHeight: content.clientHeight,
-      };
-    },
-    { rootSelector, ...TILE_FIT_SELECTORS },
-  );
-}
-
-function readPartStyle(locator: Locator): Promise<OperatorPartStyle> {
-  return locator.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { backgroundColor: style.backgroundColor, visibility: style.visibility };
-  });
-}
-
-function expectContentFits(fit: TileFitReport, label: string): void {
-  expect(fit.captionLineCount, `${label}: the caption renders on one line`).toBe(1);
-  expect(
-    fit.captionTextWidth,
-    `${label}: caption text ${fit.captionTextWidth}px fits the ${fit.content.width}px content box`,
-  ).toBeLessThanOrEqual(fit.content.width + BOX_TOLERANCE_PX);
-  expect(
-    isInside(fit.caption, fit.face, BOX_TOLERANCE_PX),
-    `${label}: the caption box lies inside the face`,
-  ).toBe(true);
-  expect(
-    fit.contentScrollWidth,
-    `${label}: the content has no horizontal scroll overflow`,
-  ).toBeLessThanOrEqual(fit.contentClientWidth);
-  expect(
-    fit.contentScrollHeight,
-    `${label}: the content has no vertical scroll overflow`,
-  ).toBeLessThanOrEqual(fit.contentClientHeight);
-}
-
-function expectValuesInsideContent(fit: TileFitReport, label: string): void {
-  for (const [index, value] of fit.values.entries()) {
-    expect(value.lineCount, `${label}: value ${index} "${value.text}" renders on one line`).toBe(1);
-    expect(
-      isInside(value.box, fit.content, BOX_TOLERANCE_PX),
-      `${label}: value ${index} "${value.text}" lies inside the content box`,
-    ).toBe(true);
-  }
-}
-
-function expectFuelDialFits(fit: FuelFitReport, label: string): void {
-  expect(fit.captionLineCount, `${label}: the caption renders on one line`).toBe(1);
-  expect(
-    isInside(fit.caption, fit.face, BOX_TOLERANCE_PX),
-    `${label}: the caption box lies inside the face`,
-  ).toBe(true);
-  expect(
-    fit.contentScrollWidth,
-    `${label}: the content has no horizontal scroll overflow`,
-  ).toBeLessThanOrEqual(fit.contentClientWidth);
-  expect(
-    fit.contentScrollHeight,
-    `${label}: the content has no vertical scroll overflow`,
-  ).toBeLessThanOrEqual(fit.contentClientHeight);
-  const dial = fit.dial;
-  if (dial === null) {
-    throw new Error(`${label}: the fuel tile has no dial.`);
-  }
-  const thickness = fit.arcThickness;
-  if (thickness === null) {
-    throw new Error(`${label}: the fuel arc has no ring thickness.`);
-  }
-  expect(dial.width, `${label}: the dial has a positive width`).toBeGreaterThan(0);
-  expect(dial.height, `${label}: the dial has a positive height`).toBeGreaterThan(0);
-  expect(
-    Math.abs(dial.width - fit.content.width),
-    `${label}: dial width ${dial.width}px equals the ${fit.content.width}px content width`,
-  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-  expect(
-    Math.abs(dial.width - dial.height),
-    `${label}: the dial is a square`,
-  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-  expect(
-    isInside(dial, fit.content, BOX_TOLERANCE_PX),
-    `${label}: the dial lies inside the content box`,
-  ).toBe(true);
-  const value = fit.value;
-  if (value === null) {
-    throw new Error(`${label}: the fuel tile has no value.`);
-  }
-  expect(
-    isInside(value, insetBox(dial, thickness), BOX_TOLERANCE_PX),
-    `${label}: the fuel value lies inside the ring hole`,
-  ).toBe(true);
 }
 
 for (const viewport of VIEWPORTS) {
@@ -472,6 +265,10 @@ for (const viewport of VIEWPORTS) {
         expect(wordStyle.fontWeight, `${label}: Bold weight`).toBe(BOLD_WEIGHT);
         expectPxClose(wordStyle.fontSizePx, labelSizePx(viewport.size), `${label}: label size`);
         expect(wordStyle.letterSpacingPx, `${label}: positive letter spacing`).toBeGreaterThan(0);
+        expect(
+          Math.abs(wordStyle.letterSpacingPx - STATE_WORD_LETTER_SPACING_EM * wordStyle.fontSizePx),
+          `${label}: letter spacing ${wordStyle.letterSpacingPx}px is ${STATE_WORD_LETTER_SPACING_EM}em of ${wordStyle.fontSizePx}px`,
+        ).toBeLessThanOrEqual(LETTER_SPACING_TOLERANCE_PX);
         expect(wordStyle.color, `${label}: accent colour`).toBe(CYAN_COLOUR);
       }
 
@@ -699,7 +496,7 @@ for (const viewport of VIEWPORTS) {
 
       await harness.send(
         variantsSnapshot(2, {
-          quantumTravel: { phase: 'off', etaSeconds: null, remainingDistanceM: null },
+          quantumTravel: { phase: 'aligning', etaSeconds: null, remainingDistanceM: null },
           ifcsCoupled: false,
           gear: null,
           operatorMode: null,
@@ -709,12 +506,12 @@ for (const viewport of VIEWPORTS) {
 
       await expect(qdriveSlot.locator(FACE_ROOT_SELECTOR)).toHaveAttribute(
         DATA_STATE_ATTRIBUTE,
-        'off',
+        'aligning',
       );
       const stateWordFit = await readTileFit(qdriveSlot, FACE_ROOT_SELECTOR);
-      expect(stateWordFit.values.map((value) => value.text)).toEqual(['OFF']);
-      expectContentFits(stateWordFit, 'QDRIVE off');
-      expectValuesInsideContent(stateWordFit, 'QDRIVE off');
+      expect(stateWordFit.values.map((value) => value.text)).toEqual(['ALIGNING']);
+      expectContentFits(stateWordFit, 'QDRIVE aligning');
+      expectValuesInsideContent(stateWordFit, 'QDRIVE aligning');
 
       await expect(decoupleSlot.locator(BUTTON_ROOT_SELECTOR)).toHaveAttribute(
         DATA_STATE_ATTRIBUTE,

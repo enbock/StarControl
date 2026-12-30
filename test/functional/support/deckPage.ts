@@ -19,6 +19,41 @@ export interface ViewportMetrics {
   innerHeight: number;
 }
 
+export interface SurfaceStyleReport {
+  readonly pageBackgroundImage: string;
+  readonly pageBackground: string;
+  readonly slotBackgrounds: readonly string[];
+  readonly slotRadiiPx: readonly number[];
+}
+
+export interface PageStructureReport {
+  readonly pageChildren: readonly string[];
+  readonly gridInnerText: string;
+  readonly gridChildren: readonly string[];
+  readonly texts: readonly string[];
+  readonly imagery: readonly { readonly tag: string; readonly inSettingsButton: boolean }[];
+  readonly customTags: readonly string[];
+}
+
+export interface LayoutSample {
+  readonly innerWidth: number;
+  readonly innerHeight: number;
+  readonly scrollWidth: number;
+  readonly scrollHeight: number;
+  readonly tileBox: Box;
+  readonly gridBox: Box;
+  readonly slotBoxes: readonly Box[];
+  readonly settingsBox: Box;
+}
+
+export interface NormalisedLayout {
+  readonly tileRatio: number;
+  readonly gapToHeight: number;
+  readonly leftMarginToHeight: number;
+  readonly blockMarginToHeight: number;
+  readonly freeColumnToWidth: number;
+}
+
 export interface SlotState {
   state: string | null;
   opacity: number;
@@ -195,8 +230,137 @@ export function viewportMetricsOf(page: Page): Promise<ViewportMetrics> {
   return page.evaluate(() => ({ innerWidth: window.innerWidth, innerHeight: window.innerHeight }));
 }
 
-export function expectClose(actual: number, expected: number): void {
-  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+export function expectClose(actual: number, expected: number, message?: string): void {
+  expect(Math.abs(actual - expected), message).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+}
+
+export function clusterDistinct(values: readonly number[]): number[] {
+  const sorted = [...values].sort((first, second) => first - second);
+  const clusters: number[] = [];
+  for (const value of sorted) {
+    const last = clusters.at(-1);
+    if (last === undefined || value - last > BOX_TOLERANCE_PX) {
+      clusters.push(value);
+    }
+  }
+  return clusters;
+}
+
+export function gapsBetween(starts: readonly number[], tileSpan: number): number[] {
+  return starts.slice(1).map((start, index) => start - (starts[index] ?? start) - tileSpan);
+}
+
+export function readSurfaceStyles(page: Page): Promise<SurfaceStyleReport> {
+  return page.evaluate(() => {
+    const deckPage = document.querySelector('deck-page');
+    if (deckPage === null) {
+      throw new Error('The deck page is missing.');
+    }
+    const slots = Array.from(document.querySelectorAll('deck-slot'));
+    const slotStyles = slots.map((slot) => getComputedStyle(slot));
+    return {
+      pageBackgroundImage: getComputedStyle(deckPage).backgroundImage,
+      pageBackground: getComputedStyle(deckPage).backgroundColor,
+      slotBackgrounds: slotStyles.map((style) => style.backgroundColor),
+      slotRadiiPx: slotStyles.map((style) => Number.parseFloat(style.borderTopLeftRadius)),
+    };
+  });
+}
+
+export function readPageStructure(page: Page): Promise<PageStructureReport> {
+  return page.evaluate(() => {
+    const deckPage = document.querySelector('deck-page');
+    const grid = document.querySelector('deck-grid');
+    if (deckPage === null || grid === null) {
+      throw new Error('The deck page or grid is missing.');
+    }
+    const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const texts: string[] = [];
+    for (let node = textWalker.nextNode(); node !== null; node = textWalker.nextNode()) {
+      const text = (node.textContent ?? '').trim();
+      if (text !== '') {
+        texts.push(text);
+      }
+    }
+    const imagery = Array.from(
+      document.body.querySelectorAll('img, svg, [role="img"], canvas, picture'),
+    ).map((element) => ({
+      tag: element.localName,
+      inSettingsButton: element.closest('deck-settings-button') !== null,
+    }));
+    const customTags = Array.from(
+      new Set(
+        Array.from(document.body.querySelectorAll('*'))
+          .map((element) => element.localName)
+          .filter((tag) => tag.includes('-')),
+      ),
+    ).sort();
+    return {
+      pageChildren: Array.from(deckPage.children).map((child) => child.localName),
+      gridInnerText: (grid as HTMLElement).innerText,
+      gridChildren: Array.from(grid.children).map((child) => child.localName),
+      texts,
+      imagery,
+      customTags,
+    };
+  });
+}
+
+export function measureLayout(page: Page): Promise<LayoutSample> {
+  return page.evaluate(() => {
+    const rectOf = (element: Element): Box => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    };
+    const grid = document.querySelector('deck-grid');
+    const settingsButton = document.querySelector('deck-settings-button button');
+    const slots = Array.from(document.querySelectorAll('deck-slot'));
+    const firstSlot = slots[0];
+    if (grid === null || settingsButton === null || firstSlot === undefined) {
+      throw new Error('The deck layout is incomplete.');
+    }
+    return {
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      tileBox: rectOf(firstSlot),
+      gridBox: rectOf(grid),
+      slotBoxes: slots.map(rectOf),
+      settingsBox: rectOf(settingsButton),
+    };
+  });
+}
+
+export function normalisedLayoutOf(sample: LayoutSample): NormalisedLayout {
+  const columnStarts = clusterDistinct(sample.slotBoxes.map((box) => box.x));
+  const gap =
+    columnStarts.length > 1
+      ? (columnStarts[1] ?? 0) - (columnStarts[0] ?? 0) - sample.tileBox.width
+      : Number.NaN;
+  const gridRight = sample.gridBox.x + sample.gridBox.width;
+  return {
+    tileRatio: sample.tileBox.height / sample.tileBox.width,
+    gapToHeight: gap / sample.innerHeight,
+    leftMarginToHeight: sample.gridBox.x / sample.innerHeight,
+    blockMarginToHeight: sample.gridBox.y / sample.innerHeight,
+    freeColumnToWidth: (sample.innerWidth - gridRight) / sample.innerWidth,
+  };
+}
+
+export function expectLayoutInsideViewport(sample: LayoutSample): void {
+  expect(sample.scrollWidth, 'no horizontal scrollbar').toBeLessThanOrEqual(sample.innerWidth);
+  expect(sample.scrollHeight, 'no vertical scrollbar').toBeLessThanOrEqual(sample.innerHeight);
+  const viewportBox: Box = { x: 0, y: 0, width: sample.innerWidth, height: sample.innerHeight };
+  for (const slotBox of sample.slotBoxes) {
+    expect(isInside(slotBox, viewportBox, BOX_TOLERANCE_PX), 'every slot lies inside the viewport').toBe(
+      true,
+    );
+  }
+  expect(
+    isInside(sample.settingsBox, viewportBox, BOX_TOLERANCE_PX),
+    'the settings button lies inside the viewport',
+  ).toBe(true);
 }
 
 export function countDistinct(values: number[]): number {

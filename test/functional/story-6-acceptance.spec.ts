@@ -17,6 +17,12 @@ import {
   watchStateSocket,
 } from './support/deckPage.js';
 import {
+  OUTLINE_BAND_INSET_PX,
+  OUTLINE_STYLE,
+  OUTLINE_WIDTH,
+  expectInsideOutlineOffset,
+} from './support/deckLook.js';
+import {
   ACTION_ROUTE,
   ACTION_WARNING_TAG,
   BROWSER_ARGS,
@@ -280,50 +286,6 @@ const SLOT_OFFLINE_OPACITY = 0.55;
 const RESPONSE_SETTLE_MS = 150;
 const WARNING_STILL_VISIBLE_MS = 1300;
 const WARNING_GONE_TIMEOUT_MS = 1000;
-const OUTLINE_STYLE = 'solid';
-const OUTLINE_WIDTH = '2px';
-const OUTLINE_BAND_INSET_PX = 4;
-const OUTLINE_WIDTH_PX = 2;
-const MIN_BAND_TO_RING_GAP_PX = 2;
-const MIN_BAND_INNER_INSET_PX = 4;
-const OUTLINE_TRUNCATION_ALLOWANCE_PX = 1;
-const RING_WIDTH_MIN_PX = 2;
-const RING_WIDTH_VMIN_FRACTION = 0.55;
-const OFFSET_FROM_RING_PX =
-  OUTLINE_WIDTH_PX + MIN_BAND_TO_RING_GAP_PX + OUTLINE_TRUNCATION_ALLOWANCE_PX;
-
-interface ViewportSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-function ringWidthPxOf(viewportSize: ViewportSize): number {
-  return Math.max(
-    RING_WIDTH_MIN_PX,
-    (RING_WIDTH_VMIN_FRACTION * Math.min(viewportSize.width, viewportSize.height)) / 100,
-  );
-}
-
-function expectInsideOutlineOffset(
-  offset: string,
-  viewportSize: ViewportSize,
-  message: string,
-): void {
-  const ringWidth = ringWidthPxOf(viewportSize);
-  expect(
-    offset,
-    `${message}: computed ${offset} equals the whole-pixel -Math.trunc(${ringWidth}px ring + ${OFFSET_FROM_RING_PX}px)`,
-  ).toBe(`${-Math.trunc(ringWidth + OFFSET_FROM_RING_PX)}px`);
-  const magnitude = Math.abs(Number.parseFloat(offset));
-  expect(
-    magnitude - ringWidth,
-    `${message}: band inner edge at least ${MIN_BAND_INNER_INSET_PX}px inside the ring inner edge`,
-  ).toBeGreaterThanOrEqual(MIN_BAND_INNER_INSET_PX);
-  expect(
-    magnitude - OUTLINE_WIDTH_PX - ringWidth,
-    `${message}: the ${OUTLINE_WIDTH_PX}px band clears the ring by at least ${MIN_BAND_TO_RING_GAP_PX}px`,
-  ).toBeGreaterThanOrEqual(MIN_BAND_TO_RING_GAP_PX);
-}
 
 const test = base.extend<{ pageErrors: string[] }>({
   pageErrors: [

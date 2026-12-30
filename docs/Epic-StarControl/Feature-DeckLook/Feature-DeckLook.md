@@ -241,7 +241,7 @@ DeckLook is a new Feature with its own Tasks folder and its own numbering (`docs
 - [x] [Task 03 — Grid arrangement, free right column and settings placement](./Tasks/Task-03-GridAndSettingsColumn.md) — depends on: Task 02 — size: M — amended 2026-12-30: container-unit art squares (fuel dial, gear glyph with chevron reservation, operator glyph)
 - [x] [Task 04 — Offline bottom band and offline spec updates](./Tasks/Task-04-OfflineBand.md) — depends on: Task 03 — size: M — amended 2026-12-30: band word `line-height: 1` relies on the Task 01 metric overrides
 - [x] [Task 05 — Display variants: QDRIVE, decouple, gear, operator, fuel and the muted em dash](./Tasks/Task-05-DisplayVariants.md) — depends on: Task 04 — size: M — amended 2026-12-30: leave the Task 03 art sizing in place
-- [ ] [Task 06 — DeckLook acceptance tests](./Tasks/Task-06-DeckLookAcceptanceTests.md) — depends on: Task 05 — size: M
+- [x] [Task 06 — DeckLook acceptance tests](./Tasks/Task-06-DeckLookAcceptanceTests.md) — depends on: Task 05 — size: M — amended 2026-12-30: Task 02-05 review follow-ups folded (support consolidation, outline/token helpers, wordMinimumContrast boundaries, aligning fit snapshot)
 
 ## Suggested Implementation Order
 

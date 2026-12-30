@@ -12,6 +12,13 @@ import {
   watchStateSocket,
 } from './support/deckPage.js';
 import {
+  bandPaddingPx,
+  labelSizePx,
+  ringWidthPx,
+  tileRadiusPx,
+  type ViewportSize,
+} from './support/deckLook.js';
+import {
   ACTION_WARNING_TAG,
   BROWSER_ARGS,
   BUTTON_FACE_CAPTION_TAG,
@@ -32,8 +39,12 @@ import {
   QDRIVE_CAPTION,
   SECOND_SLOT_INDEX,
   enterEditMode,
+  expectOfflineBandSpansSlot,
   openDeckViewHarness,
+  parseRing,
+  readBannerRing,
   readOfflineBanner,
+  readWordText,
   recordActionRequests,
   slotAt,
   slotsWith,
@@ -42,29 +53,6 @@ import {
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import { offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapshots.js';
-
-interface ViewportSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-interface PseudoRingReport {
-  readonly content: string;
-  readonly boxShadow: string;
-  readonly pointerEvents: string;
-}
-
-interface RingReport {
-  readonly colour: string;
-  readonly spreadPx: number;
-  readonly inset: boolean;
-}
-
-interface WordTextReport {
-  readonly text: string;
-  readonly whiteSpace: string;
-  readonly lineCount: number;
-}
 
 interface SlotPaintReport {
   readonly boxShadow: string;
@@ -88,17 +76,6 @@ const TEXT_MIN_CONTRAST = 4.5;
 const OFFLINE_OPACITY = 0.55;
 const HIGH_HYDROGEN_FUEL = 0.9;
 const LOW_HYDROGEN_FUEL = 0.5;
-const ROOT_FONT_SIZE_PX = 16;
-const LABEL_SIZE_MIN_PX = 0.62 * ROOT_FONT_SIZE_PX;
-const LABEL_SIZE_VMIN = 1.5;
-const LABEL_SIZE_MAX_PX = 1.15 * ROOT_FONT_SIZE_PX;
-const BAND_PADDING_MIN_PX = 0.25 * ROOT_FONT_SIZE_PX;
-const BAND_PADDING_VMIN = 0.7;
-const BAND_PADDING_MAX_PX = 0.6 * ROOT_FONT_SIZE_PX;
-const RING_WIDTH_MIN_PX = 2;
-const RING_WIDTH_VMIN = 0.55;
-const TILE_RADIUS_MIN_PX = 8;
-const TILE_RADIUS_VMIN = 2.6;
 const RING_WIDTH_TOLERANCE_PX = 0.02;
 const SIZE_TOLERANCE_PX = 0.05;
 
@@ -128,7 +105,7 @@ for (const viewport of VIEWPORTS) {
       await harness.send(offlineStateSnapshot({ revision: 1, slots }));
 
       const radiusPx = tileRadiusPx(viewport.size);
-      const ringWidthPx = ringWidthPxOf(viewport.size);
+      const ringWidth = ringWidthPx(viewport.size);
       for (const [slotIndex, captionText] of [
         [FIRST_SLOT_INDEX, 'STUB'],
         [SECOND_SLOT_INDEX, H2_FUEL_CAPTION],
@@ -138,7 +115,7 @@ for (const viewport of VIEWPORTS) {
         await expect(slot, label).toHaveAttribute(DATA_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
 
         const report = await readOfflineBanner(slot);
-        expectBannerSpansSlot(report, label);
+        expectOfflineBandSpansSlot(report, label);
         expect(report.wordBackground, `${label}: band background`).toBe(BAND_BACKGROUND);
         expect(report.wordColor, `${label}: band word colour`).toBe(BAND_WORD_COLOUR);
         expect(report.captionColor, `${label}: caption colour`).toBe(OFFLINE_CAPTION_COLOUR);
@@ -170,14 +147,14 @@ for (const viewport of VIEWPORTS) {
           `${label}: caption bottom ${report.caption.y + report.caption.height} above band top ${report.band.y}`,
         ).toBeLessThanOrEqual(report.band.y + BOX_TOLERANCE_PX);
 
-        const pseudo = await readPseudoRing(slot);
+        const pseudo = await readBannerRing(slot);
         const ring = parseRing(pseudo.boxShadow);
         expect(pseudo.content, `${label}: banner ring content`).not.toBe('none');
         expect(ring.inset, `${label}: banner ring is inset`).toBe(true);
         expect(ring.colour, `${label}: banner ring colour`).toBe(RING_COLOUR);
         expect(
-          Math.abs(ring.spreadPx - ringWidthPx),
-          `${label}: banner ring width ${ring.spreadPx}px against ${ringWidthPx}px`,
+          Math.abs(ring.spreadPx - ringWidth),
+          `${label}: banner ring width ${ring.spreadPx}px against ${ringWidth}px`,
         ).toBeLessThanOrEqual(RING_WIDTH_TOLERANCE_PX);
         expect(pseudo.pointerEvents, `${label}: banner ring pointer events`).toBe('none');
 
@@ -196,8 +173,8 @@ for (const viewport of VIEWPORTS) {
       expect(placeholderRing.inset, 'placeholder ring is inset').toBe(true);
       expect(placeholderRing.colour, 'placeholder ring colour').toBe(RING_COLOUR);
       expect(
-        Math.abs(placeholderRing.spreadPx - ringWidthPx),
-        `placeholder ring width ${placeholderRing.spreadPx}px against ${ringWidthPx}px`,
+        Math.abs(placeholderRing.spreadPx - ringWidth),
+        `placeholder ring width ${placeholderRing.spreadPx}px against ${ringWidth}px`,
       ).toBeLessThanOrEqual(RING_WIDTH_TOLERANCE_PX);
 
       const actionRequests = recordActionRequests(page);
@@ -254,7 +231,7 @@ for (const viewport of VIEWPORTS) {
       const report = await readOfflineBanner(slot);
       expect(report.surface.tileOpacity, 'slot opacity in edit mode').toBe(1);
       expect(report.bannerOpacity, 'banner opacity in edit mode').toBeCloseTo(OFFLINE_OPACITY, 5);
-      expectBannerSpansSlot(report, 'edit mode');
+      expectOfflineBandSpansSlot(report, 'edit mode');
       expectBandHeight(report, viewport.size, 'edit mode');
 
       const wordSurface: Surface = {
@@ -283,15 +260,19 @@ for (const viewport of VIEWPORTS) {
       expect(paint.afterBorderStyle, 'edit ring style').toBe(EDIT_RING_STYLE);
       expect(paint.afterBorderColor, 'edit ring colour').toBe(EDIT_RING_COLOUR);
 
-      const pseudo = await readPseudoRing(slot);
+      const pseudo = await readBannerRing(slot);
       const bannerRing = parseRing(pseudo.boxShadow);
       expect(pseudo.content, 'banner ring content in edit mode').not.toBe('none');
       expect(bannerRing.inset, 'banner ring is inset').toBe(true);
       expect(bannerRing.colour, 'banner ring colour in edit mode').toBe(RING_COLOUR);
       expect(
-        Math.abs(bannerRing.spreadPx - ringWidthPxOf(viewport.size)),
-        `banner ring width ${bannerRing.spreadPx}px against ${ringWidthPxOf(viewport.size)}px`,
+        Math.abs(bannerRing.spreadPx - ringWidthPx(viewport.size)),
+        `banner ring width ${bannerRing.spreadPx}px against ${ringWidthPx(viewport.size)}px`,
       ).toBeLessThanOrEqual(RING_WIDTH_TOLERANCE_PX);
+      expect(
+        { ring: pseudo.zIndex, band: pseudo.bandZIndex },
+        'the banner ring overlay paints above the opaque band in tree order (both z-index auto)',
+      ).toEqual({ ring: 'auto', band: 'auto' });
     });
 
     test('an offline flip swaps the face for the band and the next online snapshot brings the live value back', async ({
@@ -314,7 +295,7 @@ for (const viewport of VIEWPORTS) {
       await expect(slot.locator(BUTTON_FACE_TAG)).toHaveCount(0);
       await expect(slot.locator('button')).toHaveCount(0);
       const offlineReport = await readOfflineBanner(slot);
-      expectBannerSpansSlot(offlineReport, 'offline flip');
+      expectOfflineBandSpansSlot(offlineReport, 'offline flip');
       expect(offlineReport.wordBackground, 'offline flip band background').toBe(BAND_BACKGROUND);
       expect(offlineReport.wordColor, 'offline flip band word colour').toBe(BAND_WORD_COLOUR);
 
@@ -353,7 +334,7 @@ for (const viewport of VIEWPORTS) {
         await expect(slot.locator(DECK_BUTTON_TAG), label).toHaveCount(0);
 
         const report = await readOfflineBanner(slot);
-        expectBannerSpansSlot(report, label);
+        expectOfflineBandSpansSlot(report, label);
         expect(report.wordBackground, `${label}: band background`).toBe(BAND_BACKGROUND);
         const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
         expect(
@@ -384,57 +365,6 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-function vminOf(viewportSize: ViewportSize): number {
-  return Math.min(viewportSize.width, viewportSize.height) / 100;
-}
-
-function clampPx(minimumPx: number, preferredPx: number, maximumPx: number): number {
-  return Math.min(Math.max(preferredPx, minimumPx), maximumPx);
-}
-
-function labelSizePx(viewportSize: ViewportSize): number {
-  return clampPx(
-    LABEL_SIZE_MIN_PX,
-    LABEL_SIZE_VMIN * vminOf(viewportSize),
-    LABEL_SIZE_MAX_PX,
-  );
-}
-
-function bandPaddingPx(viewportSize: ViewportSize): number {
-  return clampPx(
-    BAND_PADDING_MIN_PX,
-    BAND_PADDING_VMIN * vminOf(viewportSize),
-    BAND_PADDING_MAX_PX,
-  );
-}
-
-function ringWidthPxOf(viewportSize: ViewportSize): number {
-  return Math.max(RING_WIDTH_MIN_PX, RING_WIDTH_VMIN * vminOf(viewportSize));
-}
-
-function tileRadiusPx(viewportSize: ViewportSize): number {
-  return Math.max(TILE_RADIUS_MIN_PX, TILE_RADIUS_VMIN * vminOf(viewportSize));
-}
-
-function expectBannerSpansSlot(report: OfflineBannerReport, label: string): void {
-  expect(
-    Math.abs(report.band.x - report.slot.x),
-    `${label}: band left ${report.band.x} against slot left ${report.slot.x}`,
-  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-  expect(
-    Math.abs(report.band.x + report.band.width - (report.slot.x + report.slot.width)),
-    `${label}: band right edge against slot right edge`,
-  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-  expect(
-    Math.abs(report.band.width - report.slot.width),
-    `${label}: band width ${report.band.width} against slot width ${report.slot.width}`,
-  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-  expect(
-    Math.abs(report.band.y + report.band.height - (report.slot.y + report.slot.height)),
-    `${label}: band bottom ${report.band.y + report.band.height} against slot bottom ${report.slot.y + report.slot.height}`,
-  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
-}
-
 function expectBandHeight(
   report: OfflineBannerReport,
   viewportSize: ViewportSize,
@@ -447,6 +377,10 @@ function expectBandHeight(
     report.band.height,
     `${label}: band height ${report.band.height}px holds the ${labelPx}px line plus twice the ${paddingPx}px band padding`,
   ).toBeGreaterThanOrEqual(expectedHeight - SIZE_TOLERANCE_PX);
+  expect(
+    report.band.height,
+    `${label}: band height ${report.band.height}px stays at the ${labelPx}px line plus twice the ${paddingPx}px band padding`,
+  ).toBeLessThanOrEqual(expectedHeight + SIZE_TOLERANCE_PX);
 }
 
 function expectWordCentredInBand(report: OfflineBannerReport, label: string): void {
@@ -473,19 +407,6 @@ function expectWordClearOfCorners(
   ).toBeLessThanOrEqual(report.band.x + report.band.width - radiusPx + BOX_TOLERANCE_PX);
 }
 
-function parseRing(boxShadow: string): RingReport {
-  const colour = /rgba?\([^)]*\)/.exec(boxShadow)?.[0];
-  const spread = boxShadow.match(/-?\d+(?:\.\d+)?px/g)?.[3];
-  if (colour === undefined || spread === undefined) {
-    throw new Error(`Unexpected computed box-shadow: "${boxShadow}".`);
-  }
-  return {
-    colour,
-    spreadPx: Number.parseFloat(spread),
-    inset: boxShadow.includes('inset'),
-  };
-}
-
 function readSlotBoxShadow(slot: Locator): Promise<string> {
   return slot.evaluate((slotElement) => getComputedStyle(slotElement).boxShadow);
 }
@@ -502,32 +423,12 @@ function readSlotPaint(slot: Locator): Promise<SlotPaintReport> {
   });
 }
 
-function readPseudoRing(slot: Locator): Promise<PseudoRingReport> {
-  return slot.evaluate((slotElement, bannerTag) => {
-    const banner = slotElement.querySelector(bannerTag);
-    if (banner === null) {
-      throw new Error('The slot has no offline banner.');
-    }
-    const after = getComputedStyle(banner, '::after');
-    return { content: after.content, boxShadow: after.boxShadow, pointerEvents: after.pointerEvents };
-  }, OFFLINE_BANNER_TAG);
-}
-
-function readWordText(slot: Locator): Promise<WordTextReport> {
-  return slot.evaluate(
-    (slotElement, tagNames) => {
-      const word = slotElement.querySelector(tagNames.banner)?.querySelector(tagNames.value);
-      if (!(word instanceof HTMLElement)) {
-        throw new Error(`The offline banner has no ${tagNames.value} element.`);
-      }
-      const range = document.createRange();
-      range.selectNodeContents(word);
-      return {
-        text: word.textContent ?? '',
-        whiteSpace: getComputedStyle(word).whiteSpace,
-        lineCount: range.getClientRects().length,
-      };
-    },
-    { banner: OFFLINE_BANNER_TAG, value: BUTTON_FACE_VALUE_TAG },
-  );
-}
+test('wordMinimumContrast uses the large-text threshold only at 18.66 px and Bold weight 700', () => {
+  expect(wordMinimumContrast(9.92, 700), '9.92 px Bold band word').toBe(4.5);
+  expect(wordMinimumContrast(18.36, 700), '18.36 px Bold band word below the large-text size').toBe(4.5);
+  expect(wordMinimumContrast(18.65, 700), '18.65 px Bold stays below the large-text size').toBe(4.5);
+  expect(wordMinimumContrast(18.66, 700), '18.66 px Bold reaches the large-text threshold').toBe(3);
+  expect(wordMinimumContrast(19, 700), '19 px Bold').toBe(3);
+  expect(wordMinimumContrast(18.66, 400), '18.66 px regular weight is not large text').toBe(4.5);
+  expect(wordMinimumContrast(18.66, 699), '18.66 px weight 699 is not Bold').toBe(4.5);
+});

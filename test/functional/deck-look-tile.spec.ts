@@ -16,6 +16,18 @@ import {
   openDeck,
 } from './support/deckPage.js';
 import {
+  OUTLINE_COLOUR,
+  OUTLINE_STYLE,
+  OUTLINE_WIDTH_PX,
+  captionSizePx,
+  expectInsideOutlineOffset,
+  facePaddingPx,
+  outlineOffsetMagnitudePx,
+  ringWidthPx,
+  tileRadiusPx,
+  valueSizePx,
+} from './support/deckLook.js';
+import {
   ACTION_WARNING_TAG,
   BROWSER_ARGS,
   BUTTON_FACE_CAPTION_TAG,
@@ -34,7 +46,6 @@ import {
   H2_FUEL_TYPE,
   PICKER_ERROR_TAG,
   PICKER_HEADING_TAG,
-  PICKER_OPTIONS_TAG,
   QT_FUEL_TYPE,
   QUANTUM_TRAVEL_TYPE,
   enterEditMode,
@@ -42,8 +53,10 @@ import {
   mockLayoutEndpoint,
   openDeckViewHarness,
   openPickerForSlot,
+  parseRing,
   pickerOption,
   readOutline,
+  readPickerSurfaces,
   readTypography,
   slotAt,
   type DeckViewHarnessSession,
@@ -55,17 +68,6 @@ import {
   onlineStateSnapshot,
   type OnlineStateSnapshot,
 } from './support/stateSnapshots.js';
-
-interface ViewportSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-interface RingReport {
-  readonly colour: string;
-  readonly spreadPx: number;
-  readonly inset: boolean;
-}
 
 interface TileSurfaceProbe {
   readonly slotToken: string;
@@ -79,12 +81,6 @@ interface SlotOverlayReport {
   readonly colour: string;
   readonly borderStyle: string;
   readonly radiusPx: number;
-}
-
-interface PickerSurfaceReport {
-  readonly dialogBackground: string;
-  readonly dialogRadiusPx: number;
-  readonly optionBackground: string;
 }
 
 interface AnswerRecord {
@@ -104,7 +100,6 @@ interface ContrastEntry {
 const FONT_FAMILY = 'Saira Condensed';
 const LIGHT_WEIGHT = '300';
 const BOLD_WEIGHT = '700';
-const ROOT_FONT_SIZE_PX = 16;
 const CAPTION_LINE_HEIGHT_RATIO = 1.1;
 const VALUE_LINE_HEIGHT_RATIO = 1.1;
 const PICKER_LINE_HEIGHT_RATIO = 1.2;
@@ -128,12 +123,6 @@ const RADIUS_TOLERANCE_PX = 0.05;
 const LETTER_SPACING_TOLERANCE_PX = 0.02;
 const LINE_HEIGHT_RATIO_PRECISION = 2;
 const CONTRAST_EXPECTATION_TOLERANCE = 0.05;
-const OUTLINE_STYLE = 'solid';
-const OUTLINE_WIDTH_PX = 2;
-const OUTLINE_COLOUR = 'rgb(77, 184, 255)';
-const MIN_BAND_TO_RING_GAP_PX = 2;
-const MIN_BAND_INNER_INSET_PX = 4;
-const OUTLINE_TRUNCATION_ALLOWANCE_PX = 1;
 const PLACEHOLDER_RING_COLOUR = 'rgb(44, 57, 71)';
 const GEAR_DEPLOYED_RING_COLOUR = 'rgb(0, 230, 176)';
 const FUEL_LOW_RING_COLOUR = 'rgb(232, 140, 40)';
@@ -181,40 +170,6 @@ const test = base.extend<{ pageErrors: string[]; expectedPageErrors: string[] }>
 
 test.use({ launchOptions: { args: BROWSER_ARGS } });
 
-function vminOf(viewportSize: ViewportSize): number {
-  return Math.min(viewportSize.width, viewportSize.height) / 100;
-}
-
-function clampPx(minimumPx: number, preferredPx: number, maximumPx: number): number {
-  return Math.min(Math.max(preferredPx, minimumPx), maximumPx);
-}
-
-function captionSizePx(viewportSize: ViewportSize): number {
-  return clampPx(0.55 * ROOT_FONT_SIZE_PX, 1.2 * vminOf(viewportSize), 1 * ROOT_FONT_SIZE_PX);
-}
-
-function valueSizePx(viewportSize: ViewportSize): number {
-  return clampPx(1 * ROOT_FONT_SIZE_PX, 3.6 * vminOf(viewportSize), 3.2 * ROOT_FONT_SIZE_PX);
-}
-
-function facePaddingPx(viewportSize: ViewportSize): number {
-  return clampPx(0.35 * ROOT_FONT_SIZE_PX, 1.4 * vminOf(viewportSize), 0.9 * ROOT_FONT_SIZE_PX);
-}
-
-function tileRadiusPx(viewportSize: ViewportSize): number {
-  return Math.max(8, 2.6 * vminOf(viewportSize));
-}
-
-function ringWidthPx(viewportSize: ViewportSize): number {
-  return Math.max(2, 0.55 * vminOf(viewportSize));
-}
-
-function requestedOffsetMagnitudePx(ringWidth: number): number {
-  return (
-    ringWidth + OUTLINE_WIDTH_PX + MIN_BAND_TO_RING_GAP_PX + OUTLINE_TRUNCATION_ALLOWANCE_PX
-  );
-}
-
 function expectPxClose(actual: number, expected: number, message: string, tolerance: number): void {
   expect(
     Math.abs(actual - expected),
@@ -234,19 +189,6 @@ function expectPickerLeading(report: TypographyReport, label: string): void {
     PICKER_LINE_HEIGHT_RATIO,
     LINE_HEIGHT_RATIO_PRECISION,
   );
-}
-
-function parseRing(boxShadow: string): RingReport {
-  const colour = /rgba?\([^)]*\)/.exec(boxShadow)?.[0];
-  const spread = boxShadow.match(/-?\d+(?:\.\d+)?px/g)?.[3];
-  if (colour === undefined || spread === undefined) {
-    throw new Error(`Unexpected computed box-shadow: "${boxShadow}".`);
-  }
-  return {
-    colour,
-    spreadPx: Number.parseFloat(spread),
-    inset: boxShadow.includes('inset'),
-  };
 }
 
 function tileSnapshot(revision: number): OnlineStateSnapshot {
@@ -326,10 +268,6 @@ function readPaddingTopPx(locator: Locator): Promise<number> {
   return locator.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingTop));
 }
 
-function readOutlineColour(locator: Locator): Promise<string> {
-  return locator.evaluate((element) => getComputedStyle(element).outlineColor);
-}
-
 function readSlotOverlay(slot: Locator): Promise<SlotOverlayReport> {
   return slot.evaluate((element) => {
     const overlay = getComputedStyle(element, '::after');
@@ -339,28 +277,6 @@ function readSlotOverlay(slot: Locator): Promise<SlotOverlayReport> {
       radiusPx: Number.parseFloat(overlay.borderTopLeftRadius),
     };
   });
-}
-
-function readPickerSurfaces(page: Page): Promise<PickerSurfaceReport> {
-  return page.evaluate(
-    (selectors) => {
-      const dialog = document.querySelector(selectors.dialogSelector);
-      const option = document.querySelector(selectors.optionSelector);
-      if (dialog === null || option === null) {
-        throw new Error('The picker dialog or its first option is missing.');
-      }
-      const dialogStyle = getComputedStyle(dialog);
-      return {
-        dialogBackground: dialogStyle.backgroundColor,
-        dialogRadiusPx: Number.parseFloat(dialogStyle.borderTopLeftRadius),
-        optionBackground: getComputedStyle(option).backgroundColor,
-      };
-    },
-    {
-      dialogSelector: `${DECK_PICKER_TAG} dialog`,
-      optionSelector: `${PICKER_OPTIONS_TAG} button`,
-    },
-  );
 }
 
 test('the real deck page serves the contour background from the site assets', async ({ page }) => {
@@ -552,28 +468,13 @@ for (const viewport of VIEWPORTS) {
       await expect(root).toBeFocused();
 
       const outline = await readOutline(root);
-      const outlineColour = await readOutlineColour(root);
-      const ringWidth = ringWidthPx(viewport.size);
-      const requestedMagnitude = requestedOffsetMagnitudePx(ringWidth);
 
       expect(outline.style, 'outline style').toBe(OUTLINE_STYLE);
       expect(outline.width, 'outline width').toBe(`${OUTLINE_WIDTH_PX}px`);
-      expect(outlineColour, 'outline colour').toBe(OUTLINE_COLOUR);
-      expect(
-        outline.offset,
-        `computed ${outline.offset} equals the whole-pixel -Math.trunc(${ringWidth}px ring + ${requestedMagnitude - ringWidth}px)`,
-      ).toBe(`${-Math.trunc(requestedMagnitude)}px`);
+      expect(outline.colour, 'outline colour').toBe(OUTLINE_COLOUR);
+      expectInsideOutlineOffset(outline.offset, viewport.size, 'focused tile');
 
-      const magnitude = Math.abs(Number.parseFloat(outline.offset));
-      expect(
-        magnitude - ringWidth,
-        `the band inner edge lies at least ${MIN_BAND_INNER_INSET_PX} px inside the ring inner edge: ${magnitude - ringWidth}px`,
-      ).toBeGreaterThanOrEqual(MIN_BAND_INNER_INSET_PX);
-      expect(
-        magnitude - OUTLINE_WIDTH_PX - ringWidth,
-        `the ${OUTLINE_WIDTH_PX} px band clears the ring by at least ${MIN_BAND_TO_RING_GAP_PX} px: ${magnitude - OUTLINE_WIDTH_PX - ringWidth}px`,
-      ).toBeGreaterThanOrEqual(MIN_BAND_TO_RING_GAP_PX);
-
+      const magnitude = outlineOffsetMagnitudePx(outline.offset);
       const slotBox = await boxOf(slot);
       const rootBox = await boxOf(root);
       expect(

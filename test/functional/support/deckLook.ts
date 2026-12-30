@@ -1,0 +1,175 @@
+import { expect } from '@playwright/test';
+import {
+  GRID_COLUMN_COUNT,
+  GRID_ROW_COUNT,
+  MIN_SETTINGS_BUTTON_SIZE_PX,
+} from './deckPage.js';
+
+export interface ViewportSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+const ROOT_FONT_SIZE_PX = 16;
+const TILE_GAP_VMIN = 3.6;
+const BLOCK_MARGIN_VMIN = 4.8;
+const LEFT_MARGIN_VMIN = 8;
+const SETTINGS_VMIN = 8;
+const SETTINGS_MAX_PX = 96;
+const TILE_RADIUS_MIN_PX = 8;
+const TILE_RADIUS_VMIN = 2.6;
+const RING_WIDTH_MIN_PX = 2;
+const RING_WIDTH_VMIN = 0.55;
+const CAPTION_SIZE_MIN_PX = 0.55 * ROOT_FONT_SIZE_PX;
+const CAPTION_SIZE_VMIN = 1.2;
+const CAPTION_SIZE_MAX_PX = 1 * ROOT_FONT_SIZE_PX;
+const VALUE_SIZE_MIN_PX = 1 * ROOT_FONT_SIZE_PX;
+const VALUE_SIZE_VMIN = 3.6;
+const VALUE_SIZE_MAX_PX = 3.2 * ROOT_FONT_SIZE_PX;
+const LABEL_SIZE_MIN_PX = 0.62 * ROOT_FONT_SIZE_PX;
+const LABEL_SIZE_VMIN = 1.5;
+const LABEL_SIZE_MAX_PX = 1.15 * ROOT_FONT_SIZE_PX;
+const SECONDARY_SIZE_MIN_PX = 0.85 * ROOT_FONT_SIZE_PX;
+const SECONDARY_SIZE_VMIN = 2.4;
+const SECONDARY_SIZE_MAX_PX = 2 * ROOT_FONT_SIZE_PX;
+const FACE_PADDING_MIN_PX = 0.35 * ROOT_FONT_SIZE_PX;
+const FACE_PADDING_VMIN = 1.4;
+const FACE_PADDING_MAX_PX = 0.9 * ROOT_FONT_SIZE_PX;
+const BAND_PADDING_MIN_PX = 0.25 * ROOT_FONT_SIZE_PX;
+const BAND_PADDING_VMIN = 0.7;
+const BAND_PADDING_MAX_PX = 0.6 * ROOT_FONT_SIZE_PX;
+
+export const TILE_ASPECT_RATIO = 8 / 7;
+export const TILE_ASPECT_TOLERANCE = 0.01;
+export const FREE_COLUMN_MIN_WIDTH_RATIO = 0.3;
+export const TILE_RATIO_DIFF_TOLERANCE = 0.005;
+export const GAP_RATIO_DIFF_TOLERANCE = 0.003;
+export const MARGIN_RATIO_DIFF_TOLERANCE = 0.005;
+export const FREE_COLUMN_RATIO_DIFF_TOLERANCE = 0.005;
+
+export const OUTLINE_STYLE = 'solid';
+export const OUTLINE_WIDTH_PX = 2;
+export const OUTLINE_WIDTH = `${OUTLINE_WIDTH_PX}px`;
+export const OUTLINE_COLOUR = 'rgb(77, 184, 255)';
+export const MIN_BAND_TO_RING_GAP_PX = 2;
+export const MIN_BAND_INNER_INSET_PX = 4;
+export const OUTLINE_TRUNCATION_ALLOWANCE_PX = 1;
+export const OUTLINE_BAND_INSET_PX = 4;
+
+const OFFSET_OVER_RING_PX =
+  OUTLINE_WIDTH_PX + MIN_BAND_TO_RING_GAP_PX + OUTLINE_TRUNCATION_ALLOWANCE_PX;
+
+function vminOf(viewportSize: ViewportSize): number {
+  return Math.min(viewportSize.width, viewportSize.height) / 100;
+}
+
+function clampPx(minimumPx: number, preferredPx: number, maximumPx: number): number {
+  return Math.min(Math.max(preferredPx, minimumPx), maximumPx);
+}
+
+export function gapPx(viewportSize: ViewportSize): number {
+  return TILE_GAP_VMIN * vminOf(viewportSize);
+}
+
+export function blockMarginPx(viewportSize: ViewportSize): number {
+  return BLOCK_MARGIN_VMIN * vminOf(viewportSize);
+}
+
+export function leftMarginPx(viewportSize: ViewportSize): number {
+  return LEFT_MARGIN_VMIN * vminOf(viewportSize);
+}
+
+export function tileHeightPx(viewportSize: ViewportSize): number {
+  const availableHeight =
+    viewportSize.height - 2 * blockMarginPx(viewportSize) - 2 * gapPx(viewportSize);
+  return availableHeight / GRID_ROW_COUNT;
+}
+
+export function tileWidthPx(viewportSize: ViewportSize): number {
+  return (tileHeightPx(viewportSize) / 8) * 7;
+}
+
+export function gridWidthPx(viewportSize: ViewportSize): number {
+  return (
+    GRID_COLUMN_COUNT * tileWidthPx(viewportSize) + (GRID_COLUMN_COUNT - 1) * gapPx(viewportSize)
+  );
+}
+
+export function gridHeightPx(viewportSize: ViewportSize): number {
+  return (
+    GRID_ROW_COUNT * tileHeightPx(viewportSize) + (GRID_ROW_COUNT - 1) * gapPx(viewportSize)
+  );
+}
+
+export function freeColumnWidthPx(viewportSize: ViewportSize): number {
+  return viewportSize.width - leftMarginPx(viewportSize) - gridWidthPx(viewportSize);
+}
+
+export function settingsSizePx(viewportSize: ViewportSize): number {
+  return clampPx(MIN_SETTINGS_BUTTON_SIZE_PX, SETTINGS_VMIN * vminOf(viewportSize), SETTINGS_MAX_PX);
+}
+
+export function tileRadiusPx(viewportSize: ViewportSize): number {
+  return Math.max(TILE_RADIUS_MIN_PX, TILE_RADIUS_VMIN * vminOf(viewportSize));
+}
+
+export function ringWidthPx(viewportSize: ViewportSize): number {
+  return Math.max(RING_WIDTH_MIN_PX, RING_WIDTH_VMIN * vminOf(viewportSize));
+}
+
+export function captionSizePx(viewportSize: ViewportSize): number {
+  return clampPx(
+    CAPTION_SIZE_MIN_PX,
+    CAPTION_SIZE_VMIN * vminOf(viewportSize),
+    CAPTION_SIZE_MAX_PX,
+  );
+}
+
+export function valueSizePx(viewportSize: ViewportSize): number {
+  return clampPx(VALUE_SIZE_MIN_PX, VALUE_SIZE_VMIN * vminOf(viewportSize), VALUE_SIZE_MAX_PX);
+}
+
+export function secondarySizePx(viewportSize: ViewportSize): number {
+  return clampPx(
+    SECONDARY_SIZE_MIN_PX,
+    SECONDARY_SIZE_VMIN * vminOf(viewportSize),
+    SECONDARY_SIZE_MAX_PX,
+  );
+}
+
+export function labelSizePx(viewportSize: ViewportSize): number {
+  return clampPx(LABEL_SIZE_MIN_PX, LABEL_SIZE_VMIN * vminOf(viewportSize), LABEL_SIZE_MAX_PX);
+}
+
+export function facePaddingPx(viewportSize: ViewportSize): number {
+  return clampPx(FACE_PADDING_MIN_PX, FACE_PADDING_VMIN * vminOf(viewportSize), FACE_PADDING_MAX_PX);
+}
+
+export function bandPaddingPx(viewportSize: ViewportSize): number {
+  return clampPx(BAND_PADDING_MIN_PX, BAND_PADDING_VMIN * vminOf(viewportSize), BAND_PADDING_MAX_PX);
+}
+
+export function outlineOffsetMagnitudePx(offset: string): number {
+  return Math.abs(Number.parseFloat(offset));
+}
+
+export function expectInsideOutlineOffset(
+  offset: string,
+  viewportSize: ViewportSize,
+  message: string,
+): void {
+  const ringWidth = ringWidthPx(viewportSize);
+  expect(
+    offset,
+    `${message}: computed ${offset} equals the whole-pixel -Math.trunc(${ringWidth}px ring + ${OFFSET_OVER_RING_PX}px)`,
+  ).toBe(`${-Math.trunc(ringWidth + OFFSET_OVER_RING_PX)}px`);
+  const magnitude = outlineOffsetMagnitudePx(offset);
+  expect(
+    magnitude - ringWidth,
+    `${message}: band inner edge at least ${MIN_BAND_INNER_INSET_PX}px inside the ring inner edge`,
+  ).toBeGreaterThanOrEqual(MIN_BAND_INNER_INSET_PX);
+  expect(
+    magnitude - OUTLINE_WIDTH_PX - ringWidth,
+    `${message}: the ${OUTLINE_WIDTH_PX}px band clears the ring by at least ${MIN_BAND_TO_RING_GAP_PX}px`,
+  ).toBeGreaterThanOrEqual(MIN_BAND_TO_RING_GAP_PX);
+}

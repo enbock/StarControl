@@ -2,6 +2,7 @@ import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { contrastOnTile } from './support/contrast.js';
 import { BOX_TOLERANCE_PX, SLOT_COUNT, VIEWPORTS, isInside } from './support/deckPage.js';
+import { labelSizePx } from './support/deckLook.js';
 import {
   ACTION_WARNING_TAG,
   BROWSER_ARGS,
@@ -33,6 +34,7 @@ import {
   openPickerForSlot,
   readOfflineBanner,
   readProbeCounts,
+  readWordText,
   slotAt,
   slotsWith,
   wordMinimumContrast,
@@ -53,24 +55,10 @@ const LOW_HYDROGEN_FUEL = 0.5;
 const TEXT_MIN_CONTRAST = 4.5;
 const BAND_BACKGROUND = 'rgb(7, 11, 16)';
 const BAND_FONT_WEIGHT = 700;
-const LABEL_SIZE_MIN_PX = 0.62 * 16;
-const LABEL_SIZE_VMIN = 1.5;
-const LABEL_SIZE_MAX_PX = 1.15 * 16;
 const FONT_SIZE_TOLERANCE_PX = 0.05;
 const MUTATION_QUIET_MS = 700;
 const DECK_MARKER = 'alive';
 const SLOT_STATE_VALUES = [EMPTY_SLOT_STATE, BUTTON_SLOT_STATE, OFFLINE_SLOT_STATE];
-
-interface ViewportSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-interface WordTextReport {
-  readonly text: string;
-  readonly whiteSpace: string;
-  readonly lineCount: number;
-}
 
 const test = base.extend<{ pageErrors: string[] }>({
   pageErrors: [
@@ -443,30 +431,6 @@ function readSlotOpacity(
       getComputedStyle(document.documentElement).getPropertyValue('--slot-offline-opacity'),
     ),
   }));
-}
-
-function labelSizePx(viewportSize: ViewportSize): number {
-  const vmin = Math.min(viewportSize.width, viewportSize.height) / 100;
-  return Math.min(Math.max(LABEL_SIZE_MIN_PX, LABEL_SIZE_VMIN * vmin), LABEL_SIZE_MAX_PX);
-}
-
-function readWordText(slot: Locator): Promise<WordTextReport> {
-  return slot.evaluate((slotElement, tagNames) => {
-    const word = slotElement.querySelector(tagNames.banner)?.querySelector(tagNames.value);
-    if (!(word instanceof HTMLElement)) {
-      throw new Error(`The offline banner has no ${tagNames.value} element.`);
-    }
-    const range = document.createRange();
-    range.selectNodeContents(word);
-    return {
-      text: word.textContent ?? '',
-      whiteSpace: getComputedStyle(word).whiteSpace,
-      lineCount: range.getClientRects().length,
-    };
-  }, {
-    banner: OFFLINE_BANNER_TAG,
-    value: BUTTON_FACE_VALUE_TAG,
-  });
 }
 
 async function expectOfflineBanner(slot: Locator): Promise<void> {
