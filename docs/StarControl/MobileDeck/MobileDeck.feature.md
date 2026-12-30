@@ -113,6 +113,12 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 - [x] [Task 55 — Shared layout with the fuel tiles and the Story 9 picker un-skip](./Tasks/55-SharedLayoutAndUnskip.task.md) — depends on: Task 54 — size: M
 - [x] [Task 56 — Story 9 acceptance tests](./Tasks/56-Story9AcceptanceTests.task.md) — depends on: Task 54, Task 55 — size: M
 
+### User Story 10 — Landing request, docking request and unlock-all-ports buttons
+
+- [ ] [Task 57 — `doorsLocked` vehicle state field](./Tasks/57-DoorsLockedState.task.md) — depends on: none — size: M
+- [ ] [Task 58 — Request and port button plugins, commands and picker pins](./Tasks/58-RequestAndPortButtons.task.md) — depends on: Task 57 — size: M
+- [ ] [Task 59 — Story 10 functional coverage: harness spec, acceptance spec and servers](./Tasks/59-Story10Acceptance.task.md) — depends on: Task 57, Task 58 — size: M
+
 ## Suggested Implementation Order
 
 1. Task 1 first: it fixes the tsconfig set (five configs by Task 8) and the npm scripts every other task relies on.
@@ -174,3 +180,9 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 2. Task 54 builds the catalog and the `FuelPlugin` on the display rules (Task 52), adds the CSS, registers `h2-fuel` and `qt-fuel`, updates the picker list pins of `picker-harness.spec.ts` and `story-8-acceptance.spec.ts` (it runs after Task 53 because both edit those specs) and adds `fuel-harness.spec.ts`.
 3. Task 55 extends `SHARED_LAYOUT` with the two fuel types, updates the layout-derived literals of `story-7-acceptance.spec.ts` and `story-8-acceptance.spec.ts` and removes the Story 9 `test.skip`.
 4. Task 56 last: the AC-named acceptance spec at both viewports and the real-page checks on 8435 and 8436.
+
+### User Story 10 — Landing request, docking request and unlock-all-ports buttons
+
+1. Task 57 first: `doorsLocked` through Core state, codec, mapper, demo script and `support/stateSnapshots.ts`; it changes no view and breaks no functional spec, and its mapper/codec tests pin the state contract the unlock tile reads.
+2. Task 58 next: `DeckCommands` +3, the `RequestAndPort` catalog/plugins/display, registry entries (14 -> 17) and the two value-colour CSS rules, with the picker/command/registry/keyboard pin updates in the same commit (`createDeckButtonRegistry.test.ts`, `DeckCommands.test.ts`, `picker-harness.spec.ts`, `story-8-acceptance.spec.ts`, `story-7-acceptance.spec.ts`) so the suite stays green.
+3. Task 59 last: `REQUESTS_LAYOUT` and the servers 8439/8440, `REQUESTS_DECK_URL`/`OFFLINE_REQUESTS_DECK_URL`, the README test-server count, `request-and-port-harness.spec.ts` and `story-10-acceptance.spec.ts` (AC 1-6 at both viewports; AC 4 with mocked `doorsLocked` snapshots, real taps on 8439, real offline tiles on 8440).
