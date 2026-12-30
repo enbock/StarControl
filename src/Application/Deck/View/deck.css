@@ -13,6 +13,7 @@
   --state-nominal-color: #00e6b0;
   --state-caution-color: #fac848;
   --state-caution-deep-color: #e88c28;
+  --state-critical-color: #ff5a52;
   --state-idle-color: #9fb0c2;
   --gear-retracted-color: var(--state-idle-color);
   --gear-deployed-color: var(--state-nominal-color);
@@ -23,6 +24,10 @@
   --decouple-decoupled-color: var(--state-caution-color);
   --operator-active-color: var(--state-nominal-color);
   --operator-inactive-color: var(--state-idle-color);
+  --fuel-low-color: var(--state-caution-deep-color);
+  --fuel-critical-color: var(--state-critical-color);
+  --fuel-track-color: var(--slot-edge);
+  --fuel-arc-thickness: clamp(6px, 1.5vmin, 14px);
   --focus-color: #4db8ff;
   --action-warning-bg: #ffb020;
   --action-warning-color: #1a1205;
@@ -159,6 +164,20 @@ deck-button > button[data-state="active"] {
 deck-button > button[data-state="inactive"] {
   --button-accent: var(--operator-inactive-color);
   --operator-mode-color: var(--operator-inactive-color);
+}
+
+deck-button > button-face[data-state="normal"] {
+  --fuel-color: var(--button-accent);
+}
+
+deck-button > button-face[data-state="low"] {
+  --button-accent: var(--fuel-low-color);
+  --fuel-color: var(--fuel-low-color);
+}
+
+deck-button > button-face[data-state="critical"] {
+  --button-accent: var(--fuel-critical-color);
+  --fuel-color: var(--fuel-critical-color);
 }
 
 button-face-caption {
@@ -317,6 +336,25 @@ deck-button > button[data-state="active"] operator-art-marker {
 [data-button-type="operator-mode-salvage"] picker-icon {
   mask-image: url("/icons/icon_common_mode_scm_sal.svg");
 }
+
+fuel-art { position: absolute; inset: 0; display: grid; place-items: center; }
+fuel-dial { position: relative; display: grid; place-items: center; block-size: 100%; max-inline-size: 100%; max-block-size: 100%; aspect-ratio: 1; }
+fuel-arc {
+  grid-area: 1 / 1;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 50%;
+  --fuel-sweep: calc(var(--fuel-fill, 0) * 270deg);
+  background:
+    conic-gradient(from 225deg, var(--fuel-color) 0 var(--fuel-sweep), transparent var(--fuel-sweep)),
+    conic-gradient(from 225deg, var(--fuel-track-color) 0 270deg, transparent 270deg);
+  mask-image: radial-gradient(closest-side, transparent calc(100% - var(--fuel-arc-thickness)), #000 calc(100% - var(--fuel-arc-thickness)));
+}
+fuel-value { grid-area: 1 / 1; display: block; color: var(--button-value-color); font-weight: 700; font-size: clamp(0.95rem, 3vmin, 1.6rem); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
+fuel-end { position: absolute; inset-block-end: 0; display: block; color: var(--button-caption-color); font-weight: 700; font-size: clamp(0.62rem, 1.6vmin, 0.9rem); line-height: 1; }
+fuel-end[data-end="empty"] { inset-inline-start: 10%; }
+fuel-end[data-end="full"] { inset-inline-end: 10%; }
 
 deck-offline-banner {
   display: grid;

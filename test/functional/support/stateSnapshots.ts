@@ -13,9 +13,10 @@ export interface StateSnapshotOptions {
 
 export interface OnlineStateSnapshotOptions extends StateSnapshotOptions {
   readonly gear?: GearDeployment | null;
-  readonly hydrogenFuel?: number;
+  readonly hydrogenFuel?: number | null;
   readonly ifcsCoupled?: boolean | null;
   readonly operatorMode?: OperatorMode | null;
+  readonly quantumFuel?: number | null;
   readonly quantumTravel?: QuantumTravelState | null;
   readonly withVehicle?: boolean;
 }
@@ -39,7 +40,7 @@ const DEFAULT_GEAR: GearDeployment = 'deployed';
 const DEFAULT_HYDROGEN_FUEL = 0.9;
 const DEFAULT_IFCS_COUPLED = true;
 const DEFAULT_OPERATOR_MODE: OperatorMode | null = null;
-const QUANTUM_FUEL = 0.5;
+const DEFAULT_QUANTUM_FUEL = 0.5;
 
 export function emptySlots(): (string | null)[] {
   return new Array<string | null>(DeckLayout.slotCount).fill(null);
@@ -71,8 +72,10 @@ export function onlineStateSnapshot(options: OnlineStateSnapshotOptions = {}): O
             : {
                 gear: options.gear === undefined ? DEFAULT_GEAR : options.gear,
                 ifcsCoupled: options.ifcsCoupled === undefined ? DEFAULT_IFCS_COUPLED : options.ifcsCoupled,
-                hydrogenFuel: options.hydrogenFuel ?? DEFAULT_HYDROGEN_FUEL,
-                quantumFuel: QUANTUM_FUEL,
+                hydrogenFuel:
+                  options.hydrogenFuel === undefined ? DEFAULT_HYDROGEN_FUEL : options.hydrogenFuel,
+                quantumFuel:
+                  options.quantumFuel === undefined ? DEFAULT_QUANTUM_FUEL : options.quantumFuel,
                 quantumTravel: options.quantumTravel ?? null,
               },
       },

@@ -48,6 +48,7 @@ import {
   GEAR_ART_TAG,
   GEAR_CAPTION,
   GEAR_TOGGLE_TYPE,
+  H2_FUEL_TYPE,
   NEGATIVE_SETTLE_MS,
   OFFLINE_BANNER_TAG,
   OFFLINE_SLOT_STATE,
@@ -57,6 +58,7 @@ import {
   PICKER_CLOSE_ATTRIBUTE,
   PICKER_HEADING_TAG,
   PICKER_OPTIONS_TAG,
+  QT_FUEL_TYPE,
   QUANTUM_TRAVEL_TYPE,
   SECOND_SLOT_INDEX,
   SLOT_EDIT_BUTTON_ATTRIBUTE,
@@ -182,8 +184,9 @@ const EMPTY_OPTION_TEXT = 'Empty';
 const QUANTUM_NAVIGATION_TITLE = 'Quantum Navigation';
 const GEAR_DEPLOYED_STATE = 'deployed';
 const MIN_OPTION_HEIGHT_PX = 44;
-const HARNESS_OPTION_COUNT = 20;
-const SHARED_OPTION_COUNT = 13;
+const HARNESS_OPTION_COUNT = 22;
+const SHARED_OPTION_COUNT = 15;
+const TWELVE_PRODUCTION_TYPES = 12;
 const DIALOG_EDGE_INSET_PX = 2;
 const BACKDROP_CLICK_X = 4;
 const BACKDROP_CLICK_Y = 4;
@@ -207,6 +210,8 @@ const PRODUCTION_OPTIONS: readonly PickerOptionExpectation[] = [
   },
   { type: 'operator-mode-refuel', title: 'Refuel', icon: 'icon_services_ship2ship_refuel.svg' },
   { type: 'operator-mode-salvage', title: 'Salvage', icon: 'icon_common_mode_scm_sal.svg' },
+  { type: H2_FUEL_TYPE, title: 'H2 Fuel', icon: null },
+  { type: QT_FUEL_TYPE, title: 'QT Fuel', icon: null },
 ];
 const EMPTY_OPTION: PickerOptionExpectation = { type: null, title: EMPTY_OPTION_TEXT, icon: null };
 const SHARED_PICKER_OPTIONS: readonly PickerOptionExpectation[] = [...PRODUCTION_OPTIONS, EMPTY_OPTION];
@@ -889,7 +894,7 @@ for (const viewport of VIEWPORTS) {
         .map((plugin) => ({ type: plugin.type, title: plugin.title, icon: plugin.icon }));
       expect(
         registryOptions,
-        'the production registry lists the twelve assignable buttons in order',
+        'the production registry lists the fourteen assignable buttons in order',
       ).toEqual(PRODUCTION_OPTIONS);
       const reports = await readPickerOptions(page);
       expect(reports).toHaveLength(HARNESS_OPTION_COUNT);
@@ -1163,8 +1168,13 @@ for (const viewport of VIEWPORTS) {
       expect(snapshot.state.slots).toEqual([...SHARED_LAYOUT]);
       expect(
         SHARED_LAYOUT,
-        'the shared layout assigns the twelve production buttons in registry order',
-      ).toEqual([...PRODUCTION_OPTIONS.map((option) => option.type), null, null, null]);
+        'the shared layout assigns the twelve first production buttons in registry order',
+      ).toEqual([
+        ...PRODUCTION_OPTIONS.slice(0, TWELVE_PRODUCTION_TYPES).map((option) => option.type),
+        null,
+        null,
+        null,
+      ]);
 
       await enterEditMode(page);
 

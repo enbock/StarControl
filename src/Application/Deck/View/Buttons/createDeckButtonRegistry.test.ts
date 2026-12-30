@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import createDeckButtonRegistry from './createDeckButtonRegistry.js';
+import { FUEL_ENTRIES } from './Fuel/fuelCatalog.js';
 import { OPERATOR_MODE_ENTRIES } from './OperatorMode/operatorModeCatalog.js';
 
 const EXPECTED_PLUGIN_TYPES: readonly string[] = [
@@ -16,6 +17,8 @@ const EXPECTED_PLUGIN_TYPES: readonly string[] = [
   'operator-mode-quantum-navigation',
   'operator-mode-refuel',
   'operator-mode-salvage',
+  'h2-fuel',
+  'qt-fuel',
 ];
 
 test('registers the quantum-travel plugin with caption QDRIVE and no command', () => {
@@ -54,13 +57,28 @@ test('registers the decouple-toggle plugin with caption DECOUPLE and the decoupl
   assert.equal(plugin.command, 'decouple-toggle');
 });
 
-test('registers the twelve plugins in registration order with the nine operator modes last', () => {
+test('registers the fourteen plugins in registration order with the two fuel buttons last', () => {
   assert.deepEqual(
     createDeckButtonRegistry()
       .plugins()
       .map((plugin) => plugin.type),
     EXPECTED_PLUGIN_TYPES,
   );
+});
+
+test('registers one fuel plugin per catalog entry with its metadata, no icon and no command', () => {
+  const registry = createDeckButtonRegistry();
+  for (const entry of FUEL_ENTRIES) {
+    const plugin = registry.find(entry.type);
+    if (plugin === undefined) {
+      throw new Error(`The production registry has no ${entry.type} plugin.`);
+    }
+    assert.equal(plugin.type, entry.type, entry.kind);
+    assert.equal(plugin.caption, entry.caption, entry.kind);
+    assert.equal(plugin.title, entry.title, entry.kind);
+    assert.equal(plugin.icon, null, entry.kind);
+    assert.equal(plugin.command, null, entry.kind);
+  }
 });
 
 test('registers one operator mode plugin per catalog entry with its metadata and the type as command', () => {

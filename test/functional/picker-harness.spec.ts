@@ -1,5 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { FUEL_ENTRIES } from '../../src/Application/Deck/View/Buttons/Fuel/fuelCatalog.js';
 import { OPERATOR_MODE_ENTRIES } from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
 import { BOX_TOLERANCE_PX, VIEWPORTS, boxOf, isInside } from './support/deckPage.js';
 import {
@@ -58,7 +59,7 @@ const QUANTUM_NAVIGATION_TITLE = 'Quantum Navigation';
 const FIRST_OPTION_TYPE = QUANTUM_TRAVEL_TYPE;
 const INITIAL_REVISION = 1;
 const NEXT_REVISION = 2;
-const OPTION_COUNT = 20;
+const OPTION_COUNT = 22;
 const MIN_OPTION_HEIGHT_PX = 44;
 const SERVER_ERROR_STATUS = 500;
 const SERVER_ERROR_BODY = 'Internal server error';
@@ -79,6 +80,7 @@ const PRODUCTION_OPTIONS: readonly OptionExpectation[] = [
     title: entry.title,
     icon: entry.icon,
   })),
+  ...FUEL_ENTRIES.map((entry) => ({ type: entry.type, title: entry.title, icon: null })),
 ];
 
 const STUB_OPTIONS: readonly OptionExpectation[] = [

@@ -95,6 +95,21 @@ export const PICKER_ICON_TAG = 'picker-icon';
 export const PICKER_ERROR_TAG = 'picker-error';
 export const PICKER_EMPTY_ATTRIBUTE = 'data-picker-empty';
 export const PICKER_CLOSE_ATTRIBUTE = 'data-picker-close';
+export const H2_FUEL_TYPE = 'h2-fuel';
+export const QT_FUEL_TYPE = 'qt-fuel';
+export const H2_FUEL_CAPTION = 'H2 FUEL';
+export const QT_FUEL_CAPTION = 'QT FUEL';
+export const FUEL_ART_TAG = 'fuel-art';
+export const FUEL_DIAL_TAG = 'fuel-dial';
+export const FUEL_ARC_TAG = 'fuel-arc';
+export const FUEL_VALUE_TAG = 'fuel-value';
+export const FUEL_END_TAG = 'fuel-end';
+export const FUEL_END_EMPTY = 'empty';
+export const FUEL_END_FULL = 'full';
+export const FUEL_NORMAL_STATE = 'normal';
+export const FUEL_LOW_STATE = 'low';
+export const FUEL_CRITICAL_STATE = 'critical';
+export const FUEL_UNAVAILABLE_STATE = 'unavailable';
 
 export interface DeckViewHarnessSession {
   readonly sentMessages: readonly string[];
@@ -762,6 +777,133 @@ export function readOperatorTile(
       },
     };
   }, selectors);
+}
+
+export interface FuelTileReport {
+  readonly rootTag: string;
+  readonly state: string | null;
+  readonly caption: string;
+  readonly valueText: string | null;
+  readonly fill: number | null;
+  readonly sweepDegrees: number | null;
+  readonly arcColor: string;
+  readonly accent: string;
+  readonly valueColor: string | null;
+  readonly hasArt: boolean;
+  readonly endCount: number;
+  readonly ends: readonly { end: string | null; text: string | null; ariaHidden: string | null }[];
+  readonly faceText: string;
+}
+
+interface FuelTileSelectors {
+  readonly rootSelector: string;
+  readonly contentTag: string;
+  readonly captionTag: string;
+  readonly artTag: string;
+  readonly arcTag: string;
+  readonly valueTag: string;
+  readonly faceValueTag: string;
+  readonly endTag: string;
+  readonly stateAttribute: string;
+  readonly fillProperty: string;
+  readonly arcColorProperty: string;
+  readonly accentProperty: string;
+  readonly endAttribute: string;
+  readonly hiddenAttribute: string;
+}
+
+const FUEL_TILE_SELECTORS: FuelTileSelectors = {
+  rootSelector: `${DECK_BUTTON_TAG} > ${BUTTON_FACE_TAG}`,
+  contentTag: BUTTON_FACE_CONTENT_TAG,
+  captionTag: BUTTON_FACE_CAPTION_TAG,
+  artTag: FUEL_ART_TAG,
+  arcTag: FUEL_ARC_TAG,
+  valueTag: FUEL_VALUE_TAG,
+  faceValueTag: BUTTON_FACE_VALUE_TAG,
+  endTag: FUEL_END_TAG,
+  stateAttribute: DATA_STATE_ATTRIBUTE,
+  fillProperty: '--fuel-fill',
+  arcColorProperty: '--fuel-color',
+  accentProperty: '--button-accent',
+  endAttribute: 'data-end',
+  hiddenAttribute: ARIA_HIDDEN_ATTRIBUTE,
+};
+
+export function readFuelTile(slot: Locator): Promise<FuelTileReport> {
+  return slot.evaluate((slotElement, selectors) => {
+    const GRADIENT_PREFIX = 'conic-gradient(';
+    const LAYER_SEPARATOR = '), ';
+    const ANGLE_PATTERN = /-?\d+(?:\.\d+)?deg/g;
+    const splitTopLevel = (text: string): string[] => {
+      const parts: string[] = [];
+      let depth = 0;
+      let start = 0;
+      for (let index = 0; index < text.length; index += 1) {
+        const character = text.charAt(index);
+        if (character === '(') {
+          depth += 1;
+        } else if (character === ')') {
+          depth -= 1;
+        } else if (character === ',' && depth === 0) {
+          parts.push(text.slice(start, index).trim());
+          start = index + 1;
+        }
+      }
+      parts.push(text.slice(start).trim());
+      return parts;
+    };
+    const sweepDegreesOf = (backgroundImage: string): number | null => {
+      const firstLayer = backgroundImage.split(LAYER_SEPARATOR)[0];
+      if (firstLayer === undefined || !firstLayer.startsWith(GRADIENT_PREFIX)) {
+        return null;
+      }
+      const stops = splitTopLevel(firstLayer.slice(GRADIENT_PREFIX.length)).slice(1);
+      const secondStop = stops[1];
+      if (secondStop === undefined) {
+        return null;
+      }
+      const angles = secondStop.match(ANGLE_PATTERN);
+      const sweep = angles?.at(-1);
+      return sweep === undefined ? null : Number.parseFloat(sweep);
+    };
+    const root = slotElement.querySelector(selectors.rootSelector);
+    if (!(root instanceof HTMLElement)) {
+      throw new Error('The fuel slot has no button-face root.');
+    }
+    const content = root.querySelector(selectors.contentTag);
+    const caption = root.querySelector(selectors.captionTag);
+    const art = root.querySelector(selectors.artTag);
+    const arc = root.querySelector(selectors.arcTag);
+    const value =
+      root.querySelector(selectors.valueTag) ??
+      content?.querySelector(selectors.faceValueTag) ??
+      null;
+    const rootStyle = getComputedStyle(root);
+    const fillText = rootStyle.getPropertyValue(selectors.fillProperty).trim();
+    const ends = Array.from(root.querySelectorAll(selectors.endTag)).map((end) => ({
+      end: end.getAttribute(selectors.endAttribute),
+      text: end.textContent,
+      ariaHidden: end.getAttribute(selectors.hiddenAttribute),
+    }));
+    return {
+      rootTag: root.localName,
+      state: root.getAttribute(selectors.stateAttribute),
+      caption: caption?.textContent ?? '',
+      valueText: value?.textContent ?? null,
+      fill: fillText === '' ? null : Number(fillText),
+      sweepDegrees:
+        arc instanceof HTMLElement
+          ? sweepDegreesOf(getComputedStyle(arc).backgroundImage)
+          : null,
+      arcColor: rootStyle.getPropertyValue(selectors.arcColorProperty).trim(),
+      accent: rootStyle.getPropertyValue(selectors.accentProperty).trim(),
+      valueColor: value instanceof HTMLElement ? getComputedStyle(value).color : null,
+      hasArt: art !== null,
+      endCount: ends.length,
+      ends,
+      faceText: root.textContent ?? '',
+    };
+  }, FUEL_TILE_SELECTORS);
 }
 
 export interface MutationProbe {
