@@ -36,6 +36,7 @@ DeckLook is a new Feature with its own Tasks folder and its own numbering (`docs
 - [x] [Task 04 — Offline bottom band and offline spec updates](./Tasks/04-OfflineBand.task.md) — depends on: Task 03 — size: M — amended 2026-12-30: band word `line-height: 1` relies on the Task 01 metric overrides
 - [x] [Task 05 — Display variants: QDRIVE, decouple, gear, operator, fuel and the muted em dash](./Tasks/05-DisplayVariants.task.md) — depends on: Task 04 — size: M — amended 2026-12-30: leave the Task 03 art sizing in place
 - [x] [Task 06 — DeckLook acceptance tests](./Tasks/06-DeckLookAcceptanceTests.task.md) — depends on: Task 05 — size: M — amended 2026-12-30: Task 02-05 review follow-ups folded (support consolidation, outline/token helpers, wordMinimumContrast boundaries, aligning fit snapshot)
+- [ ] [Task 07 — Square tiles with the current tile height](./Tasks/07-SquareTiles.task.md) — depends on: Task 06 — size: S — Story 1 change request 2026-12-30 (user: tiles square, current height kept; contract v4)
 
 ## Suggested Implementation Order
 
@@ -45,3 +46,4 @@ DeckLook is a new Feature with its own Tasks folder and its own numbering (`docs
 4. Task 04: the offline band, the ring overlay and the offline spec updates (`story-3` banner test, `readOfflineBanner`, story-5/6/7/9 contrast surfaces, edit-mode band contrast).
 5. Task 05: the display variants (QDRIVE lines, decouple word, fuel weight, muted `—`) and `deck-look-variants.spec.ts`.
 6. Task 06 last: the AC-named acceptance spec over all four stories at both viewports on the real pages and the harness.
+7. Task 07 (Story 1 change request 2026-12-30, square tiles with the current tile height): `--tile-width` = `--tile-height` in `deck.css`, the measurement helpers (`TILE_ASPECT_RATIO` = 1, `tileWidthPx` = `tileHeightPx`, `FREE_COLUMN_MIN_WIDTH_RATIO` = 0.25), the dial fit against `min(content.width, content.height)` and the AC 1 titles/messages; the measurements are in the Story 1 architecture (contract v4).
