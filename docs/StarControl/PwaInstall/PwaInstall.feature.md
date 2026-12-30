@@ -1,14 +1,17 @@
 # PwaInstall
 
 ## Overview
-PwaInstall makes the StarControl deck page installable on the phone. The server publishes a web app manifest with an own app icon and the install metadata, and the page registers a minimal service worker, so that the browser's install entry can add StarControl as a fullscreen landscape app. The deck's runtime behaviour stays unchanged; no HTTPS is added.
+PwaInstall makes the StarControl deck page installable on the phone. The server publishes a web app manifest with an own app icon and the install metadata, and the page registers a minimal service worker, so that the browser's install entry can add StarControl as a fullscreen landscape app. The deck's runtime behaviour stays unchanged. Plain HTTP stays the default; the server can optionally serve HTTPS when a certificate and key are configured (change request 2026-12-30, so that Android Chrome can install the app over the LAN).
 
 ## Stories
 - [Web app manifest, app icon and install metadata](./Stories/WebAppManifest/WebAppManifest.story.md)
 - [Minimal service worker and registration](./Stories/ServiceWorker/ServiceWorker.story.md)
+- [Optional HTTPS serving with a configured certificate](./Stories/HttpsServing/HttpsServing.story.md)
 
 ## Out of Scope
-- No HTTPS, no certificates and no local CA on the server (an automatic install prompt depends on the browser's secure-context rules; on plain HTTP over the LAN only the browser's own menu entry can be offered, and it is not guaranteed).
+- No automatic install prompt or custom install flow (Chrome on Android only promotes an installable page in a secure context; on plain HTTP over the LAN the page stays uninstallable, and with HTTPS the browser's own menu entry is the way to install).
+- No certificate generation or local CA on the server, and no certificate store management: the operator supplies the certificate and key paths.
+- No HTTP and HTTPS at the same time, no port 80/443 defaults or redirects from HTTP to HTTPS.
 - No offline caching, no app-shell cache and no offline page; the deck stays dependent on the server.
 - No push notifications, background sync, periodic sync or share target.
 - No in-app install button or custom install flow.
@@ -23,6 +26,7 @@ PwaInstall has its own Tasks folder and numbering (`Tasks/<NN>-<Slug>.task.md`);
 - [x] [Task 02 — Web app manifest, MIME type and page head](./Tasks/02-ManifestAndPageHead.task.md) — depends on: Task 01 — size: S
 - [x] [Task 03 — Minimal service worker and registration](./Tasks/03-ServiceWorkerAndRegistration.task.md) — depends on: Task 02 — size: M
 - [x] [Task 04 — PwaInstall acceptance tests](./Tasks/04-PwaAcceptanceTests.task.md) — depends on: Task 03 — size: M
+- [ ] Task 05 — Optional HTTPS serving (pending design) — change request 2026-12-30
 
 ## Suggested Implementation Order
 
