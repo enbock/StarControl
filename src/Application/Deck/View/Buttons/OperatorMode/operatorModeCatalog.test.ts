@@ -66,8 +66,8 @@ const EXPECTED_ENTRIES: readonly OperatorModeEntry[] = [
   {
     mode: 'quantum-navigation',
     type: 'operator-mode-quantum-navigation',
-    caption: 'QUANTUM NAVIGATION',
-    title: 'Quantum Navigation',
+    caption: 'QUANTUM NAV.',
+    title: 'Quantum Nav.',
     icon: 'quantum_travel.svg',
   },
   {

@@ -55,7 +55,7 @@ const STUB_DISPLAY_CAPTION = 'DISPLAY';
 const GEAR_CAPTION = 'GEAR';
 const EMPTY_OPTION_TEXT = 'Empty';
 const ERROR_TEXT = 'Could not save layout. Try again.';
-const QUANTUM_NAVIGATION_TITLE = 'Quantum Navigation';
+const QUANTUM_NAV_TITLE = 'Quantum Nav.';
 const FIRST_OPTION_TYPE = QUANTUM_TRAVEL_TYPE;
 const INITIAL_REVISION = 1;
 const NEXT_REVISION = 2;
@@ -482,19 +482,19 @@ for (const viewport of VIEWPORTS) {
       );
     }
 
-    const navigation = report.options.find((option) => option.text === QUANTUM_NAVIGATION_TITLE);
-    expect(navigation, 'the Quantum Navigation option is present').toBeDefined();
+    const navigation = report.options.find((option) => option.text === QUANTUM_NAV_TITLE);
+    expect(navigation, 'the Quantum Nav. option is present').toBeDefined();
     if (navigation === undefined) {
-      throw new Error('The Quantum Navigation option is missing.');
+      throw new Error('The Quantum Nav. option is missing.');
     }
     for (const rect of navigation.labelRects) {
       expect(
         isInside(rect, navigation.box, BOX_TOLERANCE_PX),
-        'the Quantum Navigation label is inside its button',
+        'the Quantum Nav. label is inside its button',
       ).toBe(true);
       expect(
         isInside(rect, report.viewport, BOX_TOLERANCE_PX),
-        'the Quantum Navigation label is inside the viewport',
+        'the Quantum Nav. label is inside the viewport',
       ).toBe(true);
     }
   });

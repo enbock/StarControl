@@ -18,7 +18,7 @@ const ENTRY_SOURCES: readonly OperatorModeSource[] = [
   ['missile', 'MISSILE', 'Missile', 'missile_bomb.svg'],
   ['scanning', 'SCANNING', 'Scanning', 'icon_common_mode_sca.svg'],
   ['mining', 'MINING', 'Mining', 'icon_common_mode_scm_min.svg'],
-  ['quantum-navigation', 'QUANTUM NAVIGATION', 'Quantum Navigation', 'quantum_travel.svg'],
+  ['quantum-navigation', 'QUANTUM NAV.', 'Quantum Nav.', 'quantum_travel.svg'],
   ['refuel', 'REFUEL', 'Refuel', 'icon_services_ship2ship_refuel.svg'],
   ['salvage', 'SALVAGE', 'Salvage', 'icon_common_mode_scm_sal.svg'],
 ];

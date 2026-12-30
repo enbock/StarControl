@@ -551,7 +551,7 @@ for (const viewport of VIEWPORTS) {
         quantumNavigation.caption,
       );
       const navigationFit = await readTileFit(navigationSlot, BUTTON_ROOT_SELECTOR);
-      expectContentFits(navigationFit, 'operator QUANTUM NAVIGATION');
+      expectContentFits(navigationFit, 'operator QUANTUM NAV.');
     });
   });
 }

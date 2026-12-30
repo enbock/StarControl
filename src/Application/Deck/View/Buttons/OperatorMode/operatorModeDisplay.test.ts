@@ -60,9 +60,9 @@ test('joins the caption and the word with a single space', () => {
   const inactive = describeOperatorMode('flight', 'combat');
   assert.equal(operatorModeAccessibleName('FLIGHT', active), 'FLIGHT ACTIVE');
   assert.equal(operatorModeAccessibleName('FLIGHT', inactive), 'FLIGHT INACTIVE');
-  const longName = operatorModeAccessibleName('QUANTUM NAVIGATION', inactive);
-  assert.equal(longName, 'QUANTUM NAVIGATION INACTIVE');
-  assert.equal(longName.length, 'QUANTUM NAVIGATION'.length + 1 + inactive.word.length);
+  const longName = operatorModeAccessibleName('QUANTUM NAV.', inactive);
+  assert.equal(longName, 'QUANTUM NAV. INACTIVE');
+  assert.equal(longName.length, 'QUANTUM NAV.'.length + 1 + inactive.word.length);
 });
 
 test('returns frozen displays', () => {

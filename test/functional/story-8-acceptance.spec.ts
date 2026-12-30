@@ -183,7 +183,7 @@ const STUB_DISPLAY_TYPE = 'stub-display';
 const STUB_DISPLAY_TITLE = 'DISPLAY';
 const STUB_PROBE_COMMAND_BODY = '{"command":"gear-toggle"}';
 const EMPTY_OPTION_TEXT = 'Empty';
-const QUANTUM_NAVIGATION_TITLE = 'Quantum Navigation';
+const QUANTUM_NAV_TITLE = 'Quantum Nav.';
 const GEAR_DEPLOYED_STATE = 'deployed';
 const MIN_OPTION_HEIGHT_PX = 44;
 const HARNESS_OPTION_COUNT = 22;
@@ -206,7 +206,7 @@ const PRODUCTION_OPTIONS: readonly PickerOptionExpectation[] = [
   { type: 'operator-mode-mining', title: 'Mining', icon: 'icon_common_mode_scm_min.svg' },
   {
     type: 'operator-mode-quantum-navigation',
-    title: 'Quantum Navigation',
+    title: 'Quantum Nav.',
     icon: 'quantum_travel.svg',
   },
   { type: 'operator-mode-refuel', title: 'Refuel', icon: 'icon_services_ship2ship_refuel.svg' },
@@ -235,7 +235,7 @@ const SHARED_EDIT_LABELS: readonly string[] = [
   'Assign slot 7: Missile',
   'Assign slot 8: Scanning',
   'Assign slot 9: Mining',
-  'Assign slot 10: Quantum Navigation',
+  'Assign slot 10: Quantum Nav.',
   'Assign slot 11: Refuel',
   'Assign slot 12: Salvage',
   'Assign slot 13: H2 Fuel',
@@ -1148,18 +1148,18 @@ for (const viewport of VIEWPORTS) {
         ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
       }
 
-      const navigation = report.options.find((option) => option.text === QUANTUM_NAVIGATION_TITLE);
+      const navigation = report.options.find((option) => option.text === QUANTUM_NAV_TITLE);
       if (navigation === undefined) {
-        throw new Error('The Quantum Navigation option is missing from the picker.');
+        throw new Error('The Quantum Nav. option is missing from the picker.');
       }
       for (const rect of navigation.labelRects) {
         expect(
           isInside(rect, navigation.box, BOX_TOLERANCE_PX),
-          'the Quantum Navigation label is inside its button',
+          'the Quantum Nav. label is inside its button',
         ).toBe(true);
         expect(
           isInside(rect, viewport, BOX_TOLERANCE_PX),
-          'the Quantum Navigation label is inside the viewport',
+          'the Quantum Nav. label is inside the viewport',
         ).toBe(true);
       }
 
