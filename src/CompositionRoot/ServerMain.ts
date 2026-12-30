@@ -20,6 +20,7 @@ import type { TelemetryConfig } from '../Infrastructure/Config/ServerConfig.js';
 import FileLayoutStorage from '../Infrastructure/Deck/FileLayoutStorage/FileLayoutStorage.js';
 import FileWebAssets from '../Infrastructure/Deck/FileWebAssets/FileWebAssets.js';
 import NodeWebServer from '../Infrastructure/Deck/NodeWebServer/NodeWebServer.js';
+import loadTlsCredentials from '../Infrastructure/Deck/NodeWebServer/TlsCredentials.js';
 import listLocalIpv4Addresses from '../Infrastructure/Network/LocalAddresses/LocalAddresses.js';
 import DemoTelemetryClient from '../Infrastructure/Telemetry/DemoTelemetryClient/DemoTelemetryClient.js';
 import GrpcTelemetryClient from '../Infrastructure/Telemetry/GrpcTelemetryClient/GrpcTelemetryClient.js';
@@ -30,6 +31,7 @@ const TELEMETRY_RECONNECT_MAXIMUM_DELAY_MS = 5000;
 
 async function main(): Promise<void> {
   const config = loadServerConfig(process.env);
+  const tls = config.tls === undefined ? undefined : loadTlsCredentials(config.tls);
   const store = new DeckStateStore();
   const layoutService = new LayoutService(store, new FileLayoutStorage(config.layoutFile));
   const layoutSource = await layoutService.start(config.deckLayout);
@@ -51,6 +53,7 @@ async function main(): Promise<void> {
     port: config.port,
     requestHandler,
     socketListener,
+    ...(tls === undefined ? {} : { tls }),
   });
   console.log(telemetryStartupLine(config.telemetry));
   const collector = new TelemetryCollector(
@@ -62,9 +65,10 @@ async function main(): Promise<void> {
   );
   await server.start();
   const port = server.readPort();
-  console.log(`StarControl deck: http://localhost:${port}/`);
+  const scheme = tls === undefined ? 'http' : 'https';
+  console.log(`StarControl deck: ${scheme}://localhost:${port}/`);
   for (const address of await listLocalIpv4Addresses()) {
-    console.log(`StarControl deck: http://${address}:${port}/`);
+    console.log(`StarControl deck: ${scheme}://${address}:${port}/`);
   }
   console.log(layoutStartupLine(layoutSource, config.layoutFile));
   collector.start();
