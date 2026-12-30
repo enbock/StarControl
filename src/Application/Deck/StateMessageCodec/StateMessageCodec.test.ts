@@ -42,11 +42,12 @@ function onlineGameRecord(): Record<string, unknown> {
       hydrogenFuel: 0.25,
       quantumFuel: 0.1,
       quantumTravel: { phase: 'aligning', etaSeconds: 90, remainingDistanceM: 12_000_000 },
+      doorsLocked: true,
     },
   };
 }
 
-function populatedOnlineGame(): OnlineGameState {
+function populatedOnlineGame(doorsLocked: boolean | null = true): OnlineGameState {
   return onlineGameState(
     { operatorMode: 'mining' },
     {
@@ -55,6 +56,7 @@ function populatedOnlineGame(): OnlineGameState {
       hydrogenFuel: 0.25,
       quantumFuel: 0.1,
       quantumTravel: { phase: 'aligning', etaSeconds: 90, remainingDistanceM: 12_000_000 },
+      doorsLocked,
     },
   );
 }
@@ -152,10 +154,43 @@ test('encode and decode round trip an online deck state with null fields', () =>
       hydrogenFuel: null,
       quantumFuel: null,
       quantumTravel: { phase: null, etaSeconds: null, remainingDistanceM: null },
+      doorsLocked: null,
     },
   );
   const decoded = codec.decode(codec.encode({ revision: 1, slots: emptySlots(), game }));
   assert.deepEqual(decoded.state.game, game);
+});
+
+test('encode and decode round trip every doorsLocked value', () => {
+  for (const doorsLocked of [true, false, null]) {
+    const game = populatedOnlineGame(doorsLocked);
+    const decoded = codec.decode(codec.encode({ revision: 1, slots: emptySlots(), game }));
+    assert.deepEqual(decoded.state.game, game, String(doorsLocked));
+  }
+});
+
+test('encode writes doorsLocked as the last vehicle field', () => {
+  const state: DeckState = { revision: 1, slots: emptySlots(), game: populatedOnlineGame() };
+  const message = JSON.parse(codec.encode(state)) as { state: { game: { vehicle: Record<string, unknown> } } };
+  assert.deepEqual(Object.keys(message.state.game.vehicle), [
+    'gear',
+    'ifcsCoupled',
+    'hydrogenFuel',
+    'quantumFuel',
+    'quantumTravel',
+    'doorsLocked',
+  ]);
+});
+
+test('decode rejects a missing or non-boolean doorsLocked value with the exact message', () => {
+  const expected = 'State message field "game.vehicle.doorsLocked" must be null or a boolean.';
+  for (const doorsLocked of [undefined, 0, 1, 'true', 'false', [], {}]) {
+    assert.throws(
+      () => decodeMessage(messageWithState(stateWith({ game: onlineGameWithVehicleField('doorsLocked', doorsLocked) }))),
+      { message: expected },
+      String(doorsLocked),
+    );
+  }
 });
 
 test('encode and decode round trip an online deck state without actor and vehicle', () => {

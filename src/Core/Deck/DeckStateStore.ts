@@ -150,6 +150,7 @@ function freezeVehicleGameState(vehicle: VehicleGameState | null): VehicleGameSt
     hydrogenFuel: vehicle.hydrogenFuel,
     quantumFuel: vehicle.quantumFuel,
     quantumTravel: freezeQuantumTravelState(vehicle.quantumTravel),
+    doorsLocked: vehicle.doorsLocked,
   });
 }
 

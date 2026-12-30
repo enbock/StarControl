@@ -16,4 +16,5 @@ export default interface VehicleGameState {
   readonly hydrogenFuel: number | null;
   readonly quantumFuel: number | null;
   readonly quantumTravel: QuantumTravelState | null;
+  readonly doorsLocked: boolean | null;
 }

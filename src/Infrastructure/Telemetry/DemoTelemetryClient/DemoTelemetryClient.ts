@@ -26,6 +26,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.98,
       quantumFuel: 0.9,
       quantumTravel: travel('off'),
+      doorsLocked: null,
     },
   ),
   onlineGameState(
@@ -36,6 +37,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.95,
       quantumFuel: 0.86,
       quantumTravel: travel('idle'),
+      doorsLocked: null,
     },
   ),
   onlineGameState(
@@ -46,6 +48,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.92,
       quantumFuel: 0.82,
       quantumTravel: travel('aligning'),
+      doorsLocked: null,
     },
   ),
   onlineGameState(
@@ -56,6 +59,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.89,
       quantumFuel: 0.78,
       quantumTravel: travel('traveling', 42, 23_500_000),
+      doorsLocked: null,
     },
   ),
   onlineGameState(
@@ -66,6 +70,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.86,
       quantumFuel: 0.74,
       quantumTravel: travel('traveling', 38, 21_000_000),
+      doorsLocked: null,
     },
   ),
   onlineGameState(
@@ -76,6 +81,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.83,
       quantumFuel: 0.7,
       quantumTravel: travel('cooldown'),
+      doorsLocked: null,
     },
   ),
   onlineGameState(
@@ -86,6 +92,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.8,
       quantumFuel: 0.66,
       quantumTravel: travel('traveling', 27, 15_100_000),
+      doorsLocked: null,
     },
   ),
   onlineGameState(
@@ -96,6 +103,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.77,
       quantumFuel: 0.62,
       quantumTravel: travel('idle'),
+      doorsLocked: null,
     },
   ),
   onlineGameState(
@@ -106,6 +114,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.74,
       quantumFuel: 0.58,
       quantumTravel: travel('off'),
+      doorsLocked: null,
     },
   ),
   onlineGameState({ operatorMode: null }, null),
@@ -117,6 +126,7 @@ const DEMO_STEPS: readonly OnlineGameState[] = [
       hydrogenFuel: 0.22,
       quantumFuel: 0.08,
       quantumTravel: travel('cooldown'),
+      doorsLocked: null,
     },
   ),
   onlineGameState(null, null),

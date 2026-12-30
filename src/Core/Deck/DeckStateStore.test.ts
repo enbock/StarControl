@@ -24,7 +24,10 @@ function travellingQuantumTravel(): QuantumTravelState {
   return { phase: 'traveling', etaSeconds: 42, remainingDistanceM: 8_390_000 };
 }
 
-function onlineGame(quantumTravel: QuantumTravelState | null = travellingQuantumTravel()): OnlineGameState {
+function onlineGame(
+  quantumTravel: QuantumTravelState | null = travellingQuantumTravel(),
+  doorsLocked: boolean | null = null,
+): OnlineGameState {
   return onlineGameState(
     { operatorMode: 'flight' },
     {
@@ -33,6 +36,7 @@ function onlineGame(quantumTravel: QuantumTravelState | null = travellingQuantum
       hydrogenFuel: 0.75,
       quantumFuel: 0.5,
       quantumTravel,
+      doorsLocked,
     },
   );
 }
@@ -259,6 +263,22 @@ test('changeGame counts a nested quantum travel difference as a change', () => {
   assert.equal(readOnlineGame(store).vehicle?.quantumTravel?.etaSeconds, 41);
 });
 
+test('changeGame counts a doorsLocked difference as a change and stores the frozen value', () => {
+  const store = new DeckStateStore();
+  store.changeGame(onlineGame());
+  const notifications: DeckState[] = [];
+  store.subscribe((state) => notifications.push(state));
+
+  store.changeGame(onlineGame(travellingQuantumTravel(), true));
+
+  const state = store.readState();
+  assert.equal(state.revision, 2);
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0], state);
+  assert.equal(readOnlineGame(store).vehicle?.doorsLocked, true);
+  assert.ok(Object.isFrozen(readOnlineGame(store).vehicle));
+});
+
 test('changeGame with the offline state clears actor and vehicle', () => {
   const store = new DeckStateStore();
   store.changeGame(onlineGame());
@@ -314,6 +334,7 @@ test('changeGame freezes copies of the game and keeps the caller objects indepen
     hydrogenFuel: 0.75 as number | null,
     quantumFuel: 0.5 as number | null,
     quantumTravel: quantumTravel as QuantumTravelState | null,
+    doorsLocked: null as boolean | null,
   };
   const actor = { operatorMode: 'flight' as OperatorMode | null };
   const game = { connection: 'online' as const, actor, vehicle };

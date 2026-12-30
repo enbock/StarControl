@@ -283,6 +283,7 @@ test('maps a frame and delivers it to the listener', { timeout: TEST_TIMEOUT_MS 
         hydrogenFuel: 0.5,
         quantumFuel: null,
         quantumTravel: { phase: 'traveling', etaSeconds: 30, remainingDistanceM: 1000 },
+        doorsLocked: null,
       },
     ),
   );

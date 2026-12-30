@@ -36,6 +36,11 @@ const operatorModes = new Map<string, OperatorMode>([
   ['ACTOR_OPERATOR_MODE_SALVAGE', 'salvage'],
 ]);
 
+const doorLockStates = new Map<string, boolean>([
+  ['DOOR_LOCK_STATE_UNLOCKED', false],
+  ['DOOR_LOCK_STATE_LOCKED', true],
+]);
+
 export default function mapTelemetryFrame(frame: RawTelemetryFrame): OnlineGameState {
   if (!isRecord(frame)) {
     return onlineGameState(null, null);
@@ -63,6 +68,7 @@ function mapVehicle(vehicle: unknown): VehicleGameState | null {
     hydrogenFuel: mapHydrogenFuel(flight),
     quantumFuel: mapQuantumFuel(flight),
     quantumTravel: mapQuantumTravel(readRecordField(state, 'quantum_travel')),
+    doorsLocked: mapDoorsLocked(state),
   };
 }
 
@@ -111,6 +117,11 @@ function mapQuantumTravel(quantumTravel: unknown): QuantumTravelState | null {
   };
 }
 
+function mapDoorsLocked(state: Record<string, unknown> | null): boolean | null {
+  const doors = readRecordField(state, 'doors');
+  return doors === null ? null : mapEnumName(doors.lock_state, doorLockStates);
+}
+
 function mapOperatorMode(operatorMode: unknown): OperatorMode | null {
   return mapEnumName(operatorMode, operatorModes);
 }
@@ -119,7 +130,7 @@ function mapFiniteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function mapEnumName<T extends string>(value: unknown, names: ReadonlyMap<string, T>): T | null {
+function mapEnumName<T>(value: unknown, names: ReadonlyMap<string, T>): T | null {
   if (typeof value !== 'string') {
     return null;
   }

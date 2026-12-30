@@ -95,6 +95,7 @@ const ONLINE_STATE: OnlineGameState = onlineGameState(
     hydrogenFuel: 0.8,
     quantumFuel: 0.6,
     quantumTravel: { phase: 'off', etaSeconds: null, remainingDistanceM: null },
+    doorsLocked: null,
   },
 );
 

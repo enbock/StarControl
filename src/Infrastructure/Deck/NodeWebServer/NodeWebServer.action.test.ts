@@ -274,7 +274,7 @@ test('store and telemetry changes never trigger a game action', TEST_TIMEOUT, as
   store.changeGame(
     onlineGameState(
       { operatorMode: 'turret' },
-      { gear: 'deployed', ifcsCoupled: true, hydrogenFuel: 0.5, quantumFuel: null, quantumTravel: null },
+      { gear: 'deployed', ifcsCoupled: true, hydrogenFuel: 0.5, quantumFuel: null, quantumTravel: null, doorsLocked: null },
     ),
   );
   store.changeGame(offlineGameState());

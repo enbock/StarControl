@@ -20,6 +20,7 @@ function populatedVehicle(): VehicleGameState {
     hydrogenFuel: 0.75,
     quantumFuel: 0.5,
     quantumTravel: populatedQuantumTravel(),
+    doorsLocked: null,
   };
 }
 
@@ -77,6 +78,18 @@ test('sameGameState detects a difference in every vehicle field', () => {
   assert.equal(sameGameState(base, vehicleWith({ hydrogenFuel: 0.5 })), false);
   assert.equal(sameGameState(base, vehicleWith({ quantumFuel: 0.25 })), false);
   assert.equal(sameGameState(base, vehicleWith({ quantumTravel: null })), false);
+  assert.equal(sameGameState(base, vehicleWith({ doorsLocked: true })), false);
+  assert.equal(sameGameState(base, vehicleWith({ doorsLocked: false })), false);
+  assert.equal(
+    sameGameState(vehicleWith({ doorsLocked: true }), vehicleWith({ doorsLocked: false })),
+    false,
+  );
+});
+
+test('sameGameState treats matching doorsLocked values as equal', () => {
+  assert.equal(sameGameState(vehicleWith({ doorsLocked: true }), vehicleWith({ doorsLocked: true })), true);
+  assert.equal(sameGameState(vehicleWith({ doorsLocked: false }), vehicleWith({ doorsLocked: false })), true);
+  assert.equal(sameGameState(vehicleWith({ doorsLocked: null }), vehicleWith({ doorsLocked: null })), true);
 });
 
 test('sameGameState detects a difference in every quantum travel field', () => {

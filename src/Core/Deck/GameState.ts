@@ -60,6 +60,7 @@ function sameVehicleGameState(a: VehicleGameState | null, b: VehicleGameState | 
     a.ifcsCoupled === b.ifcsCoupled &&
     a.hydrogenFuel === b.hydrogenFuel &&
     a.quantumFuel === b.quantumFuel &&
+    a.doorsLocked === b.doorsLocked &&
     sameQuantumTravelState(a.quantumTravel, b.quantumTravel)
   );
 }

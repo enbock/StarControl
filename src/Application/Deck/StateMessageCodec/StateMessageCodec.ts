@@ -90,6 +90,7 @@ function encodeVehicleGameState(vehicle: VehicleGameState | null): Record<string
     hydrogenFuel: vehicle.hydrogenFuel,
     quantumFuel: vehicle.quantumFuel,
     quantumTravel: encodeQuantumTravelState(vehicle.quantumTravel),
+    doorsLocked: vehicle.doorsLocked,
   };
 }
 
@@ -203,6 +204,7 @@ function parseVehicleGameState(value: unknown): VehicleGameState | null {
     hydrogenFuel: parseFiniteNumber(value.hydrogenFuel, 'game.vehicle.hydrogenFuel'),
     quantumFuel: parseFiniteNumber(value.quantumFuel, 'game.vehicle.quantumFuel'),
     quantumTravel: parseQuantumTravelState(value.quantumTravel),
+    doorsLocked: parseDoorsLocked(value.doorsLocked),
   };
 }
 
@@ -221,6 +223,13 @@ function parseIfcsCoupled(value: unknown): boolean | null {
     return value;
   }
   throw new Error('State message field "game.vehicle.ifcsCoupled" must be null or a boolean.');
+}
+
+function parseDoorsLocked(value: unknown): boolean | null {
+  if (value === null || typeof value === 'boolean') {
+    return value;
+  }
+  throw new Error('State message field "game.vehicle.doorsLocked" must be null or a boolean.');
 }
 
 function parseFiniteNumber(value: unknown, field: string): number | null {

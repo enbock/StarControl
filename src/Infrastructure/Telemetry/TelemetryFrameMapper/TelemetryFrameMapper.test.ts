@@ -28,6 +28,10 @@ function mapQuantumTravel(quantumTravel: unknown): OnlineGameState {
   return mapVehicle({ state: { quantum_travel: quantumTravel } });
 }
 
+function mapDoors(doors: unknown): OnlineGameState {
+  return mapVehicle({ state: { doors } });
+}
+
 function actorWith(operatorMode: OperatorMode | null): OnlineGameState {
   return onlineGameState({ operatorMode }, null);
 }
@@ -39,6 +43,7 @@ function vehicleWith(overrides: Partial<VehicleGameState>): OnlineGameState {
     hydrogenFuel: null,
     quantumFuel: null,
     quantumTravel: null,
+    doorsLocked: null,
     ...overrides,
   });
 }
@@ -76,6 +81,7 @@ test('maps a complete frame with actor and vehicle', () => {
             instruments: { hydrogen_fuel: 0.89, quantum_fuel: 0.78 },
           },
           quantum_travel: { state: 'QUANTUM_TRAVEL_STATE_TRAVELING', eta_seconds: 42, remaining_distance_m: 23500000 },
+          doors: { open_state: 'DOOR_OPEN_STATE_CLOSED', lock_state: 'DOOR_LOCK_STATE_LOCKED' },
         },
       },
     }),
@@ -87,6 +93,7 @@ test('maps a complete frame with actor and vehicle', () => {
         hydrogenFuel: 0.89,
         quantumFuel: 0.78,
         quantumTravel: { phase: 'traveling', etaSeconds: 42, remainingDistanceM: 23500000 },
+        doorsLocked: true,
       },
     ),
   );
@@ -303,4 +310,52 @@ test('maps non-finite or non-numeric eta and remaining distance to null', () => 
       String(value),
     );
   }
+});
+
+test('maps a locked and an unlocked doors lock state', () => {
+  assert.deepEqual(mapDoors({ lock_state: 'DOOR_LOCK_STATE_LOCKED' }), vehicleWith({ doorsLocked: true }));
+  assert.deepEqual(mapDoors({ lock_state: 'DOOR_LOCK_STATE_UNLOCKED' }), vehicleWith({ doorsLocked: false }));
+});
+
+test('maps unspecified, unknown and non-string doors lock states to null', () => {
+  for (const lockState of [
+    'DOOR_LOCK_STATE_UNSPECIFIED',
+    'DOOR_LOCK_STATE_OPEN',
+    'LOCKED',
+    'locked',
+    0,
+    1,
+    2,
+    null,
+    true,
+    {},
+  ]) {
+    assert.deepEqual(mapDoors({ lock_state: lockState }), vehicleWith({}), String(lockState));
+  }
+});
+
+test('maps a present doors message without lock_state to null', () => {
+  assert.deepEqual(mapDoors({}), vehicleWith({}));
+  assert.deepEqual(mapDoors({ open_state: 'DOOR_OPEN_STATE_CLOSED' }), vehicleWith({}));
+});
+
+test('maps an absent or non-record doors message to null', () => {
+  assert.deepEqual(mapVehicle({}), vehicleWith({}));
+  assert.deepEqual(mapVehicle({ state: {} }), vehicleWith({}));
+  assert.deepEqual(mapVehicle({ state: 'state' }), vehicleWith({}));
+  assert.deepEqual(mapVehicle({ state: { doors: null } }), vehicleWith({}));
+  assert.deepEqual(mapVehicle({ state: { doors: 'doors' } }), vehicleWith({}));
+  assert.deepEqual(mapVehicle({ state: { doors: [] } }), vehicleWith({}));
+  assert.deepEqual(mapVehicle({ state: { doors: 7 } }), vehicleWith({}));
+});
+
+test('maps the doors lock state from a state without flight', () => {
+  assert.deepEqual(
+    mapVehicle({ state: { doors: { lock_state: 'DOOR_LOCK_STATE_LOCKED' } } }),
+    vehicleWith({ doorsLocked: true }),
+  );
+  assert.deepEqual(
+    mapVehicle({ state: { doors: { lock_state: 'DOOR_LOCK_STATE_UNLOCKED' } } }),
+    vehicleWith({ doorsLocked: false }),
+  );
 });

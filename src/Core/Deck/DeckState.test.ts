@@ -12,7 +12,7 @@ function populatedOnlineState(): DeckState {
   return stateWithGame(
     onlineGameState(
       { operatorMode: 'flight' },
-      { gear: 'deployed', ifcsCoupled: true, hydrogenFuel: 0.75, quantumFuel: 0.5, quantumTravel: null },
+      { gear: 'deployed', ifcsCoupled: true, hydrogenFuel: 0.75, quantumFuel: 0.5, quantumTravel: null, doorsLocked: null },
     ),
   );
 }
