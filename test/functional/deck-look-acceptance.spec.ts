@@ -56,6 +56,7 @@ import {
   freeColumnWidthPx,
   gapPx,
   gridHeightPx,
+  gridTopPx,
   gridWidthPx,
   labelSizePx,
   leftMarginPx,
@@ -621,10 +622,10 @@ function expectNormalisedLayout(
     Math.abs(layout.leftMarginToHeight - expectedLeftMarginToHeight),
     `${label}: left margin / height ${layout.leftMarginToHeight} against ${expectedLeftMarginToHeight}`,
   ).toBeLessThanOrEqual(MARGIN_RATIO_DIFF_TOLERANCE);
-  const expectedBlockMarginToHeight = blockMarginPx(viewportSize) / viewportSize.height;
+  const expectedBlockMarginToHeight = gridTopPx(viewportSize) / viewportSize.height;
   expect(
     Math.abs(layout.blockMarginToHeight - expectedBlockMarginToHeight),
-    `${label}: block margin / height ${layout.blockMarginToHeight} against ${expectedBlockMarginToHeight}`,
+    `${label}: top margin / height ${layout.blockMarginToHeight} against ${expectedBlockMarginToHeight}`,
   ).toBeLessThanOrEqual(MARGIN_RATIO_DIFF_TOLERANCE);
   const expectedFreeColumnToWidth = freeColumnWidthPx(viewportSize) / viewportSize.width;
   expect(
@@ -1113,7 +1114,7 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport: viewport.size });
 
     test.describe('DeckLook User Story 1 - grid arrangement and tile dimensions', () => {
-      test('AC 1: the deck page shows one 5 x 3 block of fifteen equal square tiles with equal gaps', async ({
+      test('AC 1: the deck page shows one 7 x 3 block of twenty-one equal square tiles with equal gaps', async ({
         page,
       }) => {
         await openDeck(page);
@@ -1147,7 +1148,7 @@ for (const viewport of VIEWPORTS) {
         }
         expect(
           Math.max(...gaps) - Math.min(...gaps),
-          'all six gaps share one value',
+          'all eight gaps share one value',
         ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
       });
 
@@ -1159,12 +1160,16 @@ for (const viewport of VIEWPORTS) {
         const metrics = await viewportMetricsOf(page);
 
         expectClose(gridBox.x, leftMarginPx(viewport.size), 'left margin');
-        expectClose(gridBox.y, blockMarginPx(viewport.size), 'top margin');
+        expectClose(gridBox.y, gridTopPx(viewport.size), 'top margin');
         expectClose(gridBox.width, gridWidthPx(viewport.size), 'grid width');
         expectClose(gridBox.height, gridHeightPx(viewport.size), 'grid height');
         const bottomMargin = metrics.innerHeight - (gridBox.y + gridBox.height);
-        expectClose(bottomMargin, blockMarginPx(viewport.size), 'bottom margin');
+        expectClose(bottomMargin, gridTopPx(viewport.size), 'bottom margin');
         expectClose(bottomMargin, gridBox.y, 'top and bottom margins are equal');
+        expect(
+          gridBox.y,
+          `the top margin ${gridBox.y} keeps the block margin ${blockMarginPx(viewport.size)} as a minimum`,
+        ).toBeGreaterThanOrEqual(blockMarginPx(viewport.size) - BOX_TOLERANCE_PX);
 
         const gridRight = gridBox.x + gridBox.width;
         const freeColumnWidth = metrics.innerWidth - gridRight;
@@ -1254,8 +1259,8 @@ for (const viewport of VIEWPORTS) {
         );
         expectClose(
           buttonBox.y + buttonBox.height,
-          gridBox.y + gridBox.height,
-          'settings button bottom edge',
+          metrics.innerHeight - blockMarginPx(viewport.size),
+          'settings button bottom edge at the viewport bottom margin',
         );
 
         const slotBoxes = await boxListOf(page.locator(DECK_SLOT_TAG));

@@ -2,7 +2,7 @@ import type DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
 import type LayoutStorage from '../../../Core/Deck/LayoutStorage.js';
 import type { SlotAssignment } from '../../../Core/Deck/DeckState.js';
 
-export type LayoutStartSource = 'saved' | 'seed' | 'unset';
+export type LayoutStartSource = 'saved' | 'seed' | 'unset' | 'migrated';
 
 export default class LayoutService {
   private readonly store: DeckStateStore;
@@ -17,8 +17,8 @@ export default class LayoutService {
   async start(seed: readonly SlotAssignment[] | undefined): Promise<LayoutStartSource> {
     const saved = await this.storage.read();
     if (saved !== undefined) {
-      this.store.changeSlots(saved);
-      return 'saved';
+      this.store.changeSlots(saved.slots);
+      return saved.migrated ? 'migrated' : 'saved';
     }
     if (seed !== undefined) {
       this.store.changeSlots(seed);

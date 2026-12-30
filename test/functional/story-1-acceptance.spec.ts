@@ -103,7 +103,7 @@ for (const viewport of VIEWPORTS) {
       expect(overflowingElements).toEqual([]);
     });
 
-    test('AC 3: Given the deck page is shown, then it contains exactly one page with a 5 × 3 grid of 15 equally sized button slots and a settings button (gear icon) at the bottom right', async ({
+    test('AC 3: Given the deck page is shown, then it contains exactly one page with a 7 × 3 grid of 21 equally sized button slots and a settings button (gear icon) at the bottom right', async ({
       page,
     }) => {
       await openDeck(page);

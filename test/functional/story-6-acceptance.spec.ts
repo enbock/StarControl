@@ -276,7 +276,7 @@ const FACE_SELECTORS: FaceSelectors = {
   ariaHiddenAttribute: 'aria-hidden',
   accentProperty: '--button-accent',
 };
-const TAB_PRESSES = 15;
+const TAB_PRESSES = SLOT_COUNT;
 const CYCLE_TIMEOUT_MS = 8000;
 const VALUE_BUDGET_MS = 1000;
 const POLL_INTERVAL_MS = 50;

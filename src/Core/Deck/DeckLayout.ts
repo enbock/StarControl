@@ -1,5 +1,5 @@
 export default class DeckLayout {
-  static readonly columns = 5;
+  static readonly columns = 7;
   static readonly rows = 3;
   static readonly slotCount = DeckLayout.columns * DeckLayout.rows;
 

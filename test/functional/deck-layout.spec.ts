@@ -72,7 +72,7 @@ for (const viewport of VIEWPORTS) {
       );
     });
 
-    test('lays out 15 equally sized slots in a 5 x 3 grid', async ({ page }) => {
+    test('lays out 21 equally sized slots in a 7 x 3 grid', async ({ page }) => {
       await openDeck(page);
       const slotBoxes = await boxListOf(page.locator('deck-slot'));
       expect(slotBoxes).toHaveLength(SLOT_COUNT);

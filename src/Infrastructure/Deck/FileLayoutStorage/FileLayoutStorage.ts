@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type LayoutStorage from '../../../Core/Deck/LayoutStorage.js';
-import { encodeLayoutDocument, parseLayoutDocument } from '../../../Core/Deck/LayoutDocument.js';
+import type { StoredLayout } from '../../../Core/Deck/LayoutStorage.js';
+import { encodeLayoutDocument, parseStoredLayoutDocument } from '../../../Core/Deck/LayoutDocument.js';
 import type { SlotAssignment } from '../../../Core/Deck/DeckState.js';
 
 export default class FileLayoutStorage implements LayoutStorage {
@@ -12,16 +13,16 @@ export default class FileLayoutStorage implements LayoutStorage {
     this.filePath = path.resolve(filePath);
   }
 
-  async read(): Promise<readonly SlotAssignment[] | undefined> {
+  async read(): Promise<StoredLayout | undefined> {
     const text = await readLayoutText(this.filePath);
     if (text === undefined) {
       return undefined;
     }
-    try {
-      return parseLayoutDocument(text);
-    } catch (error) {
-      throw new Error(`Layout file "${this.filePath}" is invalid: ${messageOf(error)}`, { cause: error });
+    const stored = this.parse(text);
+    if (stored.migrated) {
+      await this.write(stored.slots);
     }
+    return stored;
   }
 
   async write(slots: readonly SlotAssignment[]): Promise<void> {
@@ -34,6 +35,14 @@ export default class FileLayoutStorage implements LayoutStorage {
     } catch (error) {
       await rm(temporaryPath, { force: true }).catch(() => undefined);
       throw error;
+    }
+  }
+
+  private parse(text: string): StoredLayout {
+    try {
+      return parseStoredLayoutDocument(text);
+    } catch (error) {
+      throw new Error(`Layout file "${this.filePath}" is invalid: ${messageOf(error)}`, { cause: error });
     }
   }
 }

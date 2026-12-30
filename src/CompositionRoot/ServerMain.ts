@@ -92,6 +92,9 @@ function telemetryStartupLine(config: TelemetryConfig): string {
 }
 
 function layoutStartupLine(source: LayoutStartSource, layoutFile: string): string {
+  if (source === 'migrated') {
+    return `StarControl layout: migrated saved layout from ${layoutFile}`;
+  }
   if (source === 'saved') {
     return `StarControl layout: saved layout from ${layoutFile}`;
   }

@@ -67,7 +67,7 @@ const BACKDROP_CLICK_X = 4;
 const BACKDROP_CLICK_Y = 4;
 const DIALOG_EDGE_INSET_PX = 2;
 const GEAR_SLOT_ZERO_BODY =
-  '{"slots":["gear-toggle",null,null,null,null,null,null,null,null,null,null,null,null,null,null]}';
+  '{"slots":["gear-toggle",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]}';
 const EXPECTED_SERVER_ERROR_CONSOLE_ERROR =
   'console error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)';
 

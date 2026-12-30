@@ -241,6 +241,12 @@ const SHARED_EDIT_LABELS: readonly string[] = [
   'Assign slot 13: H2 Fuel',
   'Assign slot 14: QT Fuel',
   'Assign slot 15: empty',
+  'Assign slot 16: empty',
+  'Assign slot 17: empty',
+  'Assign slot 18: empty',
+  'Assign slot 19: empty',
+  'Assign slot 20: empty',
+  'Assign slot 21: empty',
 ];
 
 const TILE_SELECTORS: OperatorTileSelectors = {
@@ -805,7 +811,7 @@ for (const viewport of VIEWPORTS) {
         sameFrame(gridBefore, gridDuring, BOX_TOLERANCE_PX),
         'the grid box is unchanged in edit mode',
       ).toBe(true);
-      expect(slotsDuring, 'all 15 slot boxes are still there').toHaveLength(SLOT_COUNT);
+      expect(slotsDuring, 'all 21 slot boxes are still there').toHaveLength(SLOT_COUNT);
       for (const [slotIndex, slotBefore] of slotsBefore.entries()) {
         const slotDuring = slotsDuring[slotIndex];
         expect(
@@ -1170,7 +1176,10 @@ for (const viewport of VIEWPORTS) {
       expect(
         SHARED_LAYOUT,
         'the shared layout assigns the fourteen production buttons in registry order',
-      ).toEqual([...PRODUCTION_OPTIONS.map((option) => option.type), null]);
+      ).toEqual([
+        ...PRODUCTION_OPTIONS.map((option) => option.type),
+        ...new Array<string | null>(SLOT_COUNT - PRODUCTION_OPTIONS.length).fill(null),
+      ]);
 
       await enterEditMode(page);
 

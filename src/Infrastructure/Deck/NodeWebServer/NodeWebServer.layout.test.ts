@@ -30,7 +30,26 @@ const JSON_HEADERS: Readonly<Record<string, string>> = { 'Content-Type': JSON_ME
 const GEAR_TOGGLE = 'gear-toggle';
 const QUANTUM_TRAVEL = 'quantum-travel';
 const WORST_CASE_TYPE = 'operator-mode-quantum-navigation';
-const WORST_CASE_DOCUMENT_BYTES = 536;
+const WORST_CASE_DOCUMENT_BYTES = 746;
+const LEGACY_LAYOUT_DOCUMENT =
+  '{"slots":["quantum-travel",null,"gear-toggle",null,null,null,"operator-mode-flight",null,null,null,null,null,null,"h2-fuel",null]}';
+const LEGACY_LAYOUT_SLOTS: readonly SlotAssignment[] = [
+  'quantum-travel',
+  null,
+  'gear-toggle',
+  null,
+  null,
+  null,
+  'operator-mode-flight',
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  'h2-fuel',
+  null,
+];
 const OVERSIZED_ID_LENGTH = 65;
 const MAX_REQUEST_BODY_BYTES = 1024;
 const BROADCAST_SETTLE_MS = 50;
@@ -372,6 +391,7 @@ test('a PUT with an invalid JSON or layout body answers 400 and leaves the store
     '{}',
     JSON.stringify({ slots: [] }),
     JSON.stringify({ slots: slotsOf('Quantum-Travel') }),
+    LEGACY_LAYOUT_DOCUMENT,
   ];
 
   for (const body of bodies) {
@@ -407,7 +427,7 @@ test('a failing layout write answers 500 Internal error without leaking the OS e
   assert.equal(client.receivedCount, 1);
 });
 
-test('the worst-case layout document with 15 operator mode types is accepted', TEST_TIMEOUT, async (t) => {
+test('the worst-case layout document with 21 operator mode types is accepted', TEST_TIMEOUT, async (t) => {
   const directory = await createTempDirectory(t);
   const layoutFile = path.join(directory, LAYOUT_FILE_NAME);
   const { store, port } = await startLayoutServer(t, directory, layoutFile);
@@ -421,4 +441,31 @@ test('the worst-case layout document with 15 operator mode types is accepted', T
   assert.equal(reply.body, document);
   assert.deepEqual(store.readState().slots, layout);
   assert.deepEqual(parseLayoutDocument(await readFile(layoutFile, 'utf8')), layout);
+});
+
+test('a 15-entry layout file is migrated on startup, rewritten to 21 entries and loaded as saved on the next start', TEST_TIMEOUT, async (t) => {
+  const directory = await createTempDirectory(t);
+  const layoutFile = path.join(directory, LAYOUT_FILE_NAME);
+  await writeFile(layoutFile, LEGACY_LAYOUT_DOCUMENT, 'utf8');
+  const expected: SlotAssignment[] = [
+    ...LEGACY_LAYOUT_SLOTS,
+    ...new Array<SlotAssignment>(DeckLayout.slotCount - LEGACY_LAYOUT_SLOTS.length).fill(null),
+  ];
+  const store = new DeckStateStore();
+
+  const source = await new LayoutService(store, new FileLayoutStorage(layoutFile)).start(undefined);
+
+  assert.equal(source, 'migrated');
+  assert.deepEqual(store.readState().slots, expected);
+  assert.equal(store.readState().revision, 1);
+  assert.equal(await readFile(layoutFile, 'utf8'), `${encodeLayoutDocument(expected)}\n`);
+
+  const restartedStore = new DeckStateStore();
+  const restartedSource = await new LayoutService(
+    restartedStore,
+    new FileLayoutStorage(layoutFile),
+  ).start(slotsOf(QUANTUM_TRAVEL));
+
+  assert.equal(restartedSource, 'saved');
+  assert.deepEqual(restartedStore.readState().slots, expected);
 });

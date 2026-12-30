@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import DeckStateStore from './DeckStateStore.js';
+import DeckLayout from './DeckLayout.js';
 import type DeckState from './DeckState.js';
 import { createEmptyDeckState, type SlotAssignment } from './DeckState.js';
 import type { OperatorMode } from './ActorGameState.js';
 import type { GearDeployment, QuantumTravelState } from './VehicleGameState.js';
 import { offlineGameState, onlineGameState, type GameState, type OnlineGameState } from './GameState.js';
 
-const slotCount = 15;
+const slotCount = DeckLayout.slotCount;
 
 function emptySlots(): SlotAssignment[] {
   return new Array<SlotAssignment>(slotCount).fill(null);
@@ -44,7 +45,7 @@ function readOnlineGame(store: DeckStateStore): OnlineGameState {
   return game;
 }
 
-test('createEmptyDeckState returns revision 0 with 15 empty slots', () => {
+test('createEmptyDeckState returns revision 0 with 21 empty slots', () => {
   const state = createEmptyDeckState();
   assert.equal(state.revision, 0);
   assert.equal(state.slots.length, slotCount);
@@ -105,13 +106,13 @@ test('changeSlots notifies each subscriber once with the new state', () => {
   assert.equal(secondNotifications[0], newState);
 });
 
-test('changeSlots rejects a slot count other than 15 without changing state', () => {
+test('changeSlots rejects a slot count other than 21 without changing state', () => {
   const store = new DeckStateStore();
   const initialState = store.readState();
   const notifications: DeckState[] = [];
   store.subscribe((state) => notifications.push(state));
-  assert.throws(() => store.changeSlots(new Array<SlotAssignment>(14).fill(null)), Error);
-  assert.throws(() => store.changeSlots(new Array<SlotAssignment>(16).fill(null)), Error);
+  assert.throws(() => store.changeSlots(new Array<SlotAssignment>(20).fill(null)), Error);
+  assert.throws(() => store.changeSlots(new Array<SlotAssignment>(22).fill(null)), Error);
   assert.equal(store.readState(), initialState);
   assert.equal(store.readState().revision, 0);
   assert.equal(notifications.length, 0);

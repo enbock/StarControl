@@ -10,7 +10,7 @@ L
 
 ## Progress
 
-- [ ] Not started
+- [x] Done (2026-12-30)
 
 ## Goal
 
@@ -209,3 +209,109 @@ export function gridTopPx(viewportSize: ViewportSize): number {
 - Sweep: `grep -nE "\b15\b|fifteen|5 x 3|5 × 3|six gaps|5x3" test/functional src README.md` - the remaining hits must be only picker option counts (`SHARED_OPTION_COUNT = 15`, `15 options`), the `Assign slot 15` labels (slots 15-21 exist), the new legacy 15-slot fixtures and migration tests, timing or coordinate literals, and the README migration wording.
 - Visual look: Playwright screenshots at both viewports (normal and edit mode) - 7 x 3 square tiles, equal gaps, equal top/bottom margins, the free right column with the gear bottom right and the `EDIT MODE` label inside the column left of the gear; no scrollbars.
 - Mutation checks: (1) setting `--tile-size: var(--tile-height-limit)` (v4 height-bound tiles) fails AC 1/AC 2 in `deck-look-layout.spec.ts` and `deck-look-acceptance.spec.ts` at both viewports (tile too large, grid wider than the viewport, free column below 11 %); (2) `DeckLayout.columns = 5` (keeping rows 3) fails `DeckLayout.test.ts`, the layout-document tests and the functional slot count; (3) removing the migration branch in `FileLayoutStorage.read` fails the `FileLayoutStorage`/`NodeWebServer.layout` migration tests and the probe with the 15-entry file; (4) `FREE_COLUMN_MIN_WIDTH_RATIO = 0.25` fails the AC 2 free-column assertions.
+
+## Implementation Notes
+
+Implemented 2026-12-30 in the working tree on `be04e5a` (docs-only contract v5 commit), not committed. No design change and no escalation needed; the plan follows the Task instructions and the Gemini-released contract v5. Glass finish (Task 09) untouched.
+
+### Files
+
+- Core: `src/Core/Deck/DeckLayout.ts` (`columns = 7`); `src/Core/Deck/LayoutStorage.ts` (`StoredLayout`, `read(): Promise<StoredLayout | undefined>`); `src/Core/Deck/LayoutDocument.ts` (`LEGACY_LAYOUT_SLOT_COUNT = 15`, `parseStoredLayoutDocument`, shared `readSlotsField` (JSON parse + object check) and `parseSlotsArray(value, acceptedLengths)` so the message strings exist once; `parseLayoutDocument` accepts only 21, `parseStoredLayoutDocument` accepts 21 (`migrated: false`) or 15 (extended with 6 `null`s, `migrated: true`), both frozen; any other count / non-array throws `Deck layout field "slots" must be an array of 21 slots, received N.`; no comment).
+- Application: `src/Application/Deck/LayoutService/LayoutService.ts` (`LayoutStartSource = 'saved' | 'seed' | 'unset' | 'migrated'`, `start` uses `saved.slots` / `saved.migrated`).
+- Infrastructure / Composition: `src/Infrastructure/Deck/FileLayoutStorage/FileLayoutStorage.ts` (`parseStoredLayoutDocument` inside the existing wrapping catch; `migrated` -> `await this.write(stored.slots)` once before returning; a write failure propagates unwrapped); `src/CompositionRoot/ServerMain.ts` (`layoutStartupLine` adds `StarControl layout: migrated saved layout from <file>`).
+- View / docs: `src/Application/Deck/View/deck.css` (`--free-column-width: 30vmin`, `--tile-height-limit`, `--tile-width-limit`, `--tile-size: min(...)`; `deck-grid` 7/3 tracks of `--tile-size`, `align-self: center`; nothing else); `README.md` (`STARCONTROL_LAYOUT` 21 entries, 20-comma example, migration rule).
+- Unit tests: `DeckLayout.test.ts`, `DeckStateStore.test.ts`, `LayoutDocument.test.ts` (new `parseStoredLayoutDocument` suite), `FileLayoutStorage.test.ts` (new migration / invalid-15 / other-count tests), `LayoutService.test.ts` (`RecordingStorage` returns `StoredLayout`, new migrated test), `LayoutSender.test.ts`, `ServerConfig.test.ts`, `StateMessageCodec.test.ts`, `DeckStateMirror.test.ts`, `StateStreamHandler.test.ts`, `LayoutEndpoint.test.ts` (`746`), `NodeWebServer.layout.test.ts` (`746`, 21-mode title, new 15->21 migration integration test, legacy 15-entry `PUT /layout` 400 body), `NodeWebServer.stream.test.ts`, `NodeWebServer.action.test.ts`.
+- Functional support / specs: `support/deckPage.ts` (`SLOT_COUNT = 21`, `GRID_COLUMN_COUNT = 7`), `support/deckLook.ts` (`FREE_COLUMN_VMIN = 30`, `FREE_COLUMN_MIN_WIDTH_RATIO = 0.12`, `tileHeightLimitPx`, `tileWidthLimitPx`, `tileSizePx`, `tileHeightPx`/`tileWidthPx` = `tileSizePx`, `freeColumnWidthPx = 30vmin`, `gridTopPx`), `deck-layout.spec.ts`, `deck-look-layout.spec.ts` (titles, "all eight gaps", AC 2 margins/free column/minimum block margin, AC 4 bottom edge, new AC 4 edit-mode indicator test via `enterEditMode`/`leaveEditMode`), `deck-look-acceptance.spec.ts` (AC 1 title + gap message, AC 2 margins + minimum block margin, AC 4 bottom edge), `story-1-acceptance.spec.ts`, `story-5-acceptance.spec.ts`, `story-6-acceptance.spec.ts`, `story-8-acceptance.spec.ts`, `picker-harness.spec.ts`, `deck-view-harness.spec.ts`, `edit-mode-harness.spec.ts`, `deck-look-offline.spec.ts`.
+
+### Verification
+
+- `npm run typecheck` (Core import gate + 5 tsconfigs) exit 0; `npm test` 448/448 (was 438; +5 `parseStoredLayoutDocument`, +3 `FileLayoutStorage`, +1 `LayoutService`, +1 `NodeWebServer.layout`); `npm run build` green (`dist/site/deck.js` 30563 B unchanged, `dist/site/deck.css` 19002 B, was 18758 B); `npm run build:harness` green (`build/harness/deck-view-harness.js` 32849 B, `live-state-harness.js` 8805 B unchanged); `npm run test:functional` 452 passed / 0 skipped (451 + the new edit-mode indicator test at both viewports; 2.1 min, ten servers 8429-8438). One intermediate full run hit a transient `net::ERR_CONNECTION_REFUSED` on the 8430 test server (that spec passed alone and the next full run was 452/452); the retry rule in MEMORY applies.
+- Sweep `grep -nE "\b15\b|fifteen|5 x 3|5 × 3|six gaps|5x3" test/functional src README.md`: remaining hits are only picker option counts (`SHARED_OPTION_COUNT = 15`), the `Assign slot 15: empty` label (slots 15-21 exist), the `LEGACY_LAYOUT_SLOT_COUNT = 15` / legacy fixtures and migration tests, timing/contrast/coordinate literals (`15.10 Mm`, `15.85`, `1.15`) and the README migration wording.
+- Migration probe with the built server (`node build/CompositionRoot/ServerMain.js`, temp 15-entry layout file): log `StarControl layout: migrated saved layout from <temp>\starcontrol-layout.json`; `/state` first snapshot 21 slots, the 15 original entries in place + 6 `null`; the file rewritten to a 21-entry document with trailing newline; next start logs `StarControl layout: saved layout from <file>`. Seed 20 / 22 entries exit 1 with `STARCONTROL_LAYOUT must list 21 slots, got 20.` / `got 22.`; a 16-entry layout file exits 1 with `Layout file "<temp>\sixteen.json" is invalid: Deck layout field "slots" must be an array of 21 slots, received 16.` and its bytes are unchanged.
+- Seed and rejection checks covered by the unit tests above (`ServerConfig.test.ts` count loop `[20, 22]`, `LayoutDocument.test.ts` `[0, 20, 22]` / stored `[0, 14, 16, 20, 22]`, `NodeWebServer.layout.test.ts` 16-entry invalid file).
+
+### Measurements (probe on the built site, demo + offline servers with the shared 14-type layout, Chromium 161 / Playwright 1.66.1)
+
+DOM boxes differ from the token table by at most 0.2 px (layout-unit rounding):
+
+| Value | 1080 x 490 (DOM) | 2700 x 1224 (DOM) | token table |
+| --- | --- | --- | --- |
+| tile | 112.56 x 112.56 px | 281.48 x 281.48 px | 112.57 / 281.50 |
+| gap | 17.63 px | 44.06 px | 17.64 / 44.06 |
+| grid block at | (39.19, 58.53), 893.69 x 372.94 px | (97.91, 145.70), 2234.77 x 932.58 px | (39.20, 58.51) 893.80 x 372.98 / (97.92, 145.69) 2234.88 x 932.63 |
+| grid right edge | 932.88 px | 2332.68 px | 933.00 / 2332.80 |
+| free right column | 147.12 px (13.62 % W) | 367.32 px (13.60 % W) | 147.00 (13.61 %) / 367.20 (13.60 %) |
+| settings button | 44 px at x 1012.48..1056.48, y 422.48..466.48 (79.60 px clear left of the gear) | 96 px at x 2545.25..2641.25, y 1069.25..1165.25 (212.57 px clear) | unchanged |
+| edit-mode indicator | 55.06 x 12 px at x 949.59..1004.65 (16.71 px inside the free column edge, 7.83 px left of the gear) | 80.75 x 17.59 px at x 2444.92..2525.67 (112.24 px inside, 19.58 px left of the gear) | 16.58 / 112.12 px slack |
+| content box | 98.84 x 89.17 px | 252.70 x 236.55 px | 98.85 x 89.17 / 252.70 x 236.54 |
+| fuel dial | 89.17 x 89.17 px (height-bound) | 236.55 x 236.55 px (height-bound) | 89.17 / 236.54 |
+| gear glyph | 73.42 x 73.42 px | 209.73 x 209.73 px | 73.43 / 209.73 |
+| operator glyph (all nine modes) | 81.81 x 81.81 px | 223.34 x 223.34 px | 81.82 / 223.33 |
+| offline band height | 17.92 px | 35.48 px | 17.92 / 35.48 |
+| `QUANTUM NAVIGATION` caption text width | 84.95 px | 141.72 px | 84.95 / 141.72 |
+| `DECOUPLED` text width | 73.08 px | 182.50 px | 73.08 / 182.50 |
+
+`document` scroll equals the viewport at both (`1080 x 490`, `2700 x 1224`, no scrollbars). Token probe (element width `var(--token)`): `--tile-size` 112.56 / 281.48 px (height limit 135.89 / 339.45 px not binding; width limit 112.56 / 281.48 px), `--tile-gap` 17.63 / 44.06 px, `--deck-block-margin` 23.52 / 58.75 px, `--deck-left-margin` 39.19 / 97.91 px, `--free-column-width` 147.00 / 367.19 px. Top and bottom margins 58.53 / 145.70 px (centred grid), minimum block margin kept.
+
+### Visual look
+
+Playwright screenshots of the shared-layout page in normal and edit mode at both viewports (temp folder `C:\Users\endre\AppData\Local\Temp\opencode\deck08-*.png`): 7 columns x 3 rows of square tiles, equal gaps, equal top/bottom margins, the free right column with the gear bottom right, in edit mode the dashed ring on every slot and the `EDIT MODE` label inside the free column left of the gear; no scrollbars. The fuel dial stays height-bound (`95%`/`86%` and `98%`/`90%` inside the ring hole, `E`/`F` ends visible).
+
+### Mutation checks (all reverted, rebuilt and re-run green)
+
+1. `--tile-size: var(--tile-height-limit)` in `deck.css` + rebuild: `npx playwright test deck-look-layout deck-look-acceptance -g "AC 1:|AC 2:"` -> 14 failed / 6 passed (`Error: tile width` in both specs at both viewports; AC 2 grid width / free column also fail).
+2. `DeckLayout.columns = 5`: `npm test` -> 27 failed / 421 passed (DeckLayout, LayoutDocument, DeckStateStore, ServerConfig, StateMessageCodec, mirror/stream/action/layout tests); `npm run build` + `npx playwright test deck-layout.spec.ts -g "lays out 21"` -> 2 failed (expected 21 slots, received 15).
+3. Removing the `if (stored.migrated) await this.write(stored.slots)` branch in `FileLayoutStorage.read`: `npm test` -> 2 failed (`FileLayoutStorage` "migrates a 15-slot layout file once" and `NodeWebServer.layout` "a 15-entry layout file is migrated on startup...").
+4. `FREE_COLUMN_MIN_WIDTH_RATIO = 0.25`: `npx playwright test deck-look-layout deck-look-acceptance -g "AC 2: the grid"` -> 4 failed (`the free column is at least 25% of the width`).
+
+### Deviations
+
+- `expectNormalisedLayout` in `deck-look-acceptance.spec.ts`: the expected top margin follows the centred grid (`gridTopPx(viewportSize) / height` instead of `blockMarginPx / height`), otherwise the per-viewport expectation contradicts the new layout (the grid is vertically centred, its top margin is `gridTopPx`, not the 4.8vmin minimum). The cross-viewport comparison in the AC 6 test is unchanged.
+- The AC 2 free-column message derives from `FREE_COLUMN_MIN_WIDTH_RATIO` and prints `12 %` (0.12 x 100), not the `11 %` wording in the Verification bullet.
+- Added pins beyond the literal list: the legacy 15-entry document in the `PUT /layout` 400 integration test (the Section "migration" check: `PUT /layout` with 15 entries stays 400), the invalid-15-entry and other-count (`14, 16, 20, 22`) `FileLayoutStorage` tests, and the block-margin minimum assertion (`gridBox.y >= blockMarginPx - tolerance`) in `deck-look-acceptance.spec.ts` AC 2 as well as `deck-look-layout.spec.ts`.
+
+## Review
+
+- Verdict: approved with recommendations
+- Commit: released
+- Scope reviewed: working tree on `be04e5a` (contract v5 docs commit), 38 modified files: `src/Core/Deck/{DeckLayout,LayoutDocument,LayoutStorage}.ts` and their tests, `src/Application/Deck/LayoutService/LayoutService.ts` and test, `src/Infrastructure/Deck/FileLayoutStorage/FileLayoutStorage.ts` and test, `src/CompositionRoot/ServerMain.ts`, `src/Application/Deck/View/deck.css`, the remaining unit tests (`DeckStateStore`, `LayoutSender`, `ServerConfig`, `StateMessageCodec`, `DeckStateMirror`, `StateStreamHandler`, `LayoutEndpoint`, `NodeWebServer.{layout,stream,action}`), functional support (`deckPage.ts`, `deckLook.ts`) and the 12 modified functional specs/tests, `README.md`, `DeckLook.feature.md` (Task 08 checkbox), this Task document (Progress + Implementation Notes).
+- Verification:
+  - `npm run typecheck` (Core import gate + 5 tsconfigs): exit 0.
+  - `npm test`: 448/448 passed, 0 failed, 0 skipped (was 438; +5 `parseStoredLayoutDocument`, +3 `FileLayoutStorage`, +1 `LayoutService`, +1 `NodeWebServer.layout`).
+  - `npm run build`: green; `dist/site/deck.js` 30563 B, `dist/site/deck.css` 19002 B (was 18758 B), built CSS carries `--free-column-width: 30vmin`, `--tile-size: min(var(--tile-height-limit), var(--tile-width-limit))`, `repeat(7, var(--tile-size))` / `repeat(3, var(--tile-size))`, `align-self: center`.
+  - `npm run build:harness`: green; `deck-view-harness.js` 32849 B, `live-state-harness.js` 8805 B.
+  - `npm run test:functional`: first full run 450 passed / 2 failed (transient: `deck-offline.spec.ts` "shows the offline game state..." at `watchStateSocket` and `deck-look-acceptance.spec.ts` story 2 AC 2 font test at 2700 x 1224); both passed in isolation (2/2 each, 2 + 2 tests) and the second full run passed 452/452, 0 skipped, 2.1 min, exit 0.
+  - Built-server migration probe (`node build/CompositionRoot/ServerMain.js`, `STARCONTROL_DEMO=1`, temp 15-entry layout file, port 8460): first start logs `StarControl layout: migrated saved layout from <temp>\legacy.json`, file rewritten to the 21-entry document (15 kept + 6 `null`); second start logs `StarControl layout: saved layout from <file>`.
+  - Rejection probe: seed with 20 / 22 entries exits 1 with `STARCONTROL_LAYOUT must list 21 slots, got 20.` / `got 22.`; a 16-entry layout file exits 1 with `Layout file "<temp>\sixteen.json" is invalid: Deck layout field "slots" must be an array of 21 slots, received 16.` and its bytes are unchanged.
+  - Sweep `rg -n "\b15\b|fifteen|5 x 3|5 × 3|six gaps|5x3" test/functional src README.md`: only picker option counts (`SHARED_OPTION_COUNT = 15`), `Assign slot 15: empty`, legacy fixtures / `LEGACY_LAYOUT_SLOT_COUNT = 15` and migration tests, timing/contrast/coordinate literals (`15.10 Mm`, `15.85`, `1.15`) and the README migration wording; no stale 5 x 3 or 15-slot test titles.
+  - Fixture checks: `picker-harness` `GEAR_SLOT_ZERO_BODY` = 21 entries (1 type + 20 `null`), `SHARED_EDIT_LABELS` = 21 entries, README example = 20 commas, legacy fixture = 15 entries.
+  - Residue: `build/playwright-layouts` does not exist after the runs; root `starcontrol-layout.json` (gitignored, 21 entries, LastWriteTime 16:28:41) pre-dates this review and was not modified by any run; `git status` shows only the 38 expected modified files, no untracked residue.
+
+### Architecture
+
+Compliant. Core owns the contracts (`DeckLayout`, `StoredLayout` + `LayoutStorage` interface, `parseStoredLayoutDocument`, `LEGACY_LAYOUT_SLOT_COUNT`), `LayoutDocument` imports only Core siblings, the Core purity gate passes, `FileLayoutStorage` implements the Core port and uses the Core parser, `LayoutService` (Application) depends on Core interfaces only, and the new `'migrated'` log line lives in the composition root `ServerMain`. No Task class was added, no layer-boundary or dependency-direction violation, wiring stays at the composition root, default exports per file are preserved, and no comments were added to source or tests. `deck.css` carries only the v5 layout tokens and `deck-grid` tracks/alignment; type tokens, radius, ring, focus offset, band, picker and edit overlay are byte-unchanged.
+
+### Findings
+
+| # | Severity | Area | Location | Issue | Recommendation |
+|---|----------|------|----------|-------|----------------|
+| 1 | Minor | Tests / verification | `test/functional` full run | The first full `npm run test:functional` run in review failed 2 of 452 tests transiently (`deck-offline.spec.ts` at `watchStateSocket` on 8430, `deck-look-acceptance.spec.ts` story 2 AC 2 font test at 2700 x 1224); both passed in isolation and the rerun passed 452/452. The developer recorded the same class of flake (`ERR_CONNECTION_REFUSED` on 8430) during implementation. No code cause in this change's surface (server/font readiness under parallel load). | Track test-stability hardening separately (for example readiness wait for the 8430/8435 servers or a bounded Playwright retry); do not treat a single full-run pass as proof that the flake is gone. |
+| 2 | Nit | Clean code | `src/Infrastructure/Deck/FileLayoutStorage/FileLayoutStorage.ts:4-5` | `LayoutStorage` (default) and `StoredLayout` (named) are imported from the same Core module in two separate `import type` statements. | Combine into one `import type LayoutStorage, { StoredLayout } from '../../../Core/Deck/LayoutStorage.js';`. |
+| 3 | Nit | DRY (tests) | `LayoutDocument.test.ts:32-54`, `FileLayoutStorage.test.ts:14-35`, `NodeWebServer.layout.test.ts:33-51` | The 15-slot legacy fixture (`LEGACY_SLOT_COUNT`, `LEGACY_SLOTS`, `legacyDocument`) is copied in three unit-test files. The Task instructions asked for literal fixtures, so this is acceptable, but a shared test fixture would keep one copy. | Optional: move the legacy fixture to one test helper (for example `Core/Deck` test fixture module) when a fourth test needs it. |
+| 4 | Nit | Test coverage | `src/CompositionRoot/ServerMain.ts:94-105` | The `'migrated'` startup line has no automated assertion; it is verified only by the built-server probe (developer's and this review's). The three existing lines are untested the same way. | Leave as is for this task; if `layoutStartupLine` is ever extracted, pin all four lines in a unit test. |
+
+### Risks
+
+- Full-suite flake under parallel load (Finding 1): likelihood low per individual run, impact moderate (false red gate); reduce by the readiness/retry follow-up above.
+- Migration writes during `read()` (`FileLayoutStorage.read`): a process kill between the atomic rewrite and the store update leaves a valid 21-entry file that the next start loads as `'saved'` with the same slots - no data loss, negligible risk.
+- `build/playwright-layouts/*.json` left from a pre-change run are migrated on the next server start or wiped by `npm run build`; no risk observed in the loop.
+
+### Recommended actions
+
+- None blocking; release for commit.
+- Optionally fold Findings 2-4 in a later cleanup; track Finding 1 as a test-stability follow-up (not in Task 08).
+- Next: Task 09 (glass finish).
+
+### Open questions
+
+- None blocking. Manual physical-phone look (Saira at the smaller v5 tiles, the smaller ~89 px fuel dial ring hole with `100%`, gear glyph chevron clearance) remains in the project-level manual checks, as already recorded in `MEMORY.md`.

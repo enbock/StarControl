@@ -19,6 +19,7 @@ import ActionEndpoint from '../../../Application/Deck/Controller/ActionEndpoint.
 import DeckRequestRouter from '../../../Application/Deck/Controller/DeckRequestRouter.js';
 import CommandCatalog from '../../../Core/Actions/CommandCatalog.js';
 import DECK_COMMANDS from '../../../Core/Actions/DeckCommands.js';
+import DeckLayout from '../../../Core/Deck/DeckLayout.js';
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
 import type { SlotAssignment } from '../../../Core/Deck/DeckState.js';
 import { offlineGameState, onlineGameState } from '../../../Core/Deck/GameState.js';
@@ -44,7 +45,7 @@ const SERVICE_NAME = 'GameTelemetryService';
 const PASSPHRASE = 'integration-test-passphrase';
 const ACCEPTED_STATUS = 'TRIGGER_GAME_ACTION_STATUS_OK';
 const RATE_LIMITED_STATUS = 'TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED';
-const SLOT_COUNT = 15;
+const SLOT_COUNT = DeckLayout.slotCount;
 const NO_ACTION_WAIT_MS = 50;
 
 const MISSING_ASSETS: WebAssets = {

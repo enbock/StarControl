@@ -211,7 +211,7 @@ test('gives every slot one edit button labelled with the slot title and makes th
   }
 });
 
-test('keeps the Tab order to the 15 edit buttons in slot order and then the Settings button', async ({
+test('keeps the Tab order to the 21 edit buttons in slot order and then the Settings button', async ({
   page,
 }) => {
   const harness = await openDeckViewHarness(page);

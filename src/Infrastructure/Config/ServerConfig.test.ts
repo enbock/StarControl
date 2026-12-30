@@ -201,31 +201,31 @@ test('leaves the deck layout unset when STARCONTROL_LAYOUT is unset or blank', (
   assert.equal(loadServerConfig({ STARCONTROL_GAME_PASSPHRASE: PASSPHRASE }).deckLayout, undefined);
 });
 
-test('parses a 15-slot STARCONTROL_LAYOUT seed with one button type', () => {
-  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: 'quantum-travel,,,,,,,,,,,,,,' });
+test('parses a 21-slot STARCONTROL_LAYOUT seed with one button type', () => {
+  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: 'quantum-travel,,,,,,,,,,,,,,,,,,,,' });
 
-  assert.deepEqual(layout, ['quantum-travel', ...emptyAssignments(14)]);
+  assert.deepEqual(layout, ['quantum-travel', ...emptyAssignments(20)]);
 });
 
-test('treats a STARCONTROL_LAYOUT of 14 commas as 15 empty slots', () => {
-  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: ',,,,,,,,,,,,,,' });
+test('treats a STARCONTROL_LAYOUT of 20 commas as 21 empty slots', () => {
+  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: ',,,,,,,,,,,,,,,,,,,,' });
 
-  assert.deepEqual(layout, emptyAssignments(15));
+  assert.deepEqual(layout, emptyAssignments(21));
 });
 
 test('trims whitespace around the STARCONTROL_LAYOUT entries', () => {
   const layout = loadDeckLayout({
-    STARCONTROL_LAYOUT: layoutOf(['  quantum-travel  ', ' gear-toggle ', ...new Array<string>(13).fill('  ')]),
+    STARCONTROL_LAYOUT: layoutOf(['  quantum-travel  ', ' gear-toggle ', ...new Array<string>(19).fill('  ')]),
   });
 
-  assert.deepEqual(layout, ['quantum-travel', 'gear-toggle', ...emptyAssignments(13)]);
+  assert.deepEqual(layout, ['quantum-travel', 'gear-toggle', ...emptyAssignments(19)]);
 });
 
 test('rejects a STARCONTROL_LAYOUT with a wrong slot count', () => {
-  for (const count of [14, 16]) {
+  for (const count of [20, 22]) {
     assert.throws(
       () => loadDeckLayout({ STARCONTROL_LAYOUT: layoutOf(new Array<string>(count).fill('')) }),
-      (error: Error) => error.message === `STARCONTROL_LAYOUT must list 15 slots, got ${count}.`,
+      (error: Error) => error.message === `STARCONTROL_LAYOUT must list 21 slots, got ${count}.`,
       `expected ${count} entries to throw`,
     );
   }
@@ -233,7 +233,7 @@ test('rejects a STARCONTROL_LAYOUT with a wrong slot count', () => {
 
 test('rejects a STARCONTROL_LAYOUT entry that is not a kebab-case button type id', () => {
   for (const invalidId of ['quantum travel', 'quantum_travel', 'Quantum-Travel', 'Quantum']) {
-    const entries = ['quantum-travel', invalidId, ...new Array<string>(13).fill('')];
+    const entries = ['quantum-travel', invalidId, ...new Array<string>(19).fill('')];
     assert.throws(
       () => loadDeckLayout({ STARCONTROL_LAYOUT: layoutOf(entries) }),
       (error: Error) =>
@@ -243,7 +243,7 @@ test('rejects a STARCONTROL_LAYOUT entry that is not a kebab-case button type id
       `expected "${invalidId}" to throw`,
     );
   }
-  const firstEntry = ['quantum travel', ...new Array<string>(14).fill('')];
+  const firstEntry = ['quantum travel', ...new Array<string>(20).fill('')];
   assert.throws(
     () => loadDeckLayout({ STARCONTROL_LAYOUT: layoutOf(firstEntry) }),
     (error: Error) =>
@@ -254,9 +254,9 @@ test('rejects a STARCONTROL_LAYOUT entry that is not a kebab-case button type id
 });
 
 test('parses an unknown kebab-case id without an allowlist', () => {
-  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: 'not-a-known-type,,,,,,,,,,,,,,' });
+  const layout = loadDeckLayout({ STARCONTROL_LAYOUT: 'not-a-known-type,,,,,,,,,,,,,,,,,,,,' });
 
-  assert.deepEqual(layout, ['not-a-known-type', ...emptyAssignments(14)]);
+  assert.deepEqual(layout, ['not-a-known-type', ...emptyAssignments(20)]);
 });
 
 test('defaults the layout file to starcontrol-layout.json in the working directory', () => {

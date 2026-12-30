@@ -36,6 +36,7 @@ import {
   freeColumnWidthPx,
   gapPx,
   gridHeightPx,
+  gridTopPx,
   gridWidthPx,
   leftMarginPx,
   settingsSizePx,
@@ -44,6 +45,7 @@ import {
   tileWidthPx,
   type ViewportSize,
 } from './support/deckLook.js';
+import { enterEditMode, leaveEditMode } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 
 interface AnswerRecord {
@@ -81,7 +83,7 @@ for (const viewport of VIEWPORTS) {
   test.describe(viewport.name, () => {
     test.use({ viewport: viewport.size });
 
-    test('AC 1: the deck shows one block of fifteen equal square tiles with equal gaps', async ({
+    test('AC 1: the deck shows one block of twenty-one equal square tiles with equal gaps', async ({
       page,
     }) => {
       await openDeck(page);
@@ -115,7 +117,7 @@ for (const viewport of VIEWPORTS) {
       }
       expect(
         Math.max(...gaps) - Math.min(...gaps),
-        'all six gaps share one value',
+        'all eight gaps share one value',
       ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
     });
 
@@ -125,12 +127,16 @@ for (const viewport of VIEWPORTS) {
       const metrics = await viewportMetricsOf(page);
 
       expectClose(gridBox.x, leftMarginPx(viewport.size), 'left margin');
-      expectClose(gridBox.y, blockMarginPx(viewport.size), 'top margin');
+      expectClose(gridBox.y, gridTopPx(viewport.size), 'top margin');
       expectClose(gridBox.width, gridWidthPx(viewport.size), 'grid width');
       expectClose(gridBox.height, gridHeightPx(viewport.size), 'grid height');
       const bottomMargin = metrics.innerHeight - (gridBox.y + gridBox.height);
-      expectClose(bottomMargin, blockMarginPx(viewport.size), 'bottom margin');
+      expectClose(bottomMargin, gridTopPx(viewport.size), 'bottom margin');
       expectClose(bottomMargin, gridBox.y, 'top and bottom margins are equal');
+      expect(
+        gridBox.y,
+        `the top margin ${gridBox.y} keeps the block margin ${blockMarginPx(viewport.size)} as a minimum`,
+      ).toBeGreaterThanOrEqual(blockMarginPx(viewport.size) - BOX_TOLERANCE_PX);
 
       const gridRight = gridBox.x + gridBox.width;
       const freeColumnWidth = metrics.innerWidth - gridRight;
@@ -210,8 +216,8 @@ for (const viewport of VIEWPORTS) {
       expect(centreY).toBeGreaterThan(metrics.innerHeight * SETTINGS_MIN_CENTRE_Y_RATIO);
       expectClose(
         buttonBox.y + buttonBox.height,
-        gridBox.y + gridBox.height,
-        'settings button bottom edge',
+        metrics.innerHeight - blockMarginPx(viewport.size),
+        'settings button bottom edge at the viewport bottom margin',
       );
 
       const slotBoxes = await boxListOf(page.locator('deck-slot'));
@@ -228,6 +234,41 @@ for (const viewport of VIEWPORTS) {
       expect(isInside(iconBox, buttonBox, BOX_TOLERANCE_PX), 'the gear icon lies inside the button').toBe(
         true,
       );
+    });
+
+    test('AC 4: the edit-mode indicator sits inside the free column left of the gear and clears every slot', async ({
+      page,
+    }) => {
+      await openDeck(page);
+      const gridBox = await boxOf(page.locator('deck-grid'));
+      const gridRight = gridBox.x + gridBox.width;
+      const metrics = await viewportMetricsOf(page);
+
+      await enterEditMode(page);
+      const indicatorBox = await boxOf(page.locator('edit-mode-indicator'));
+      const buttonBox = await boxOf(page.getByRole('button', { name: 'Settings' }));
+
+      expect(indicatorBox.width).toBeGreaterThan(0);
+      expect(indicatorBox.height).toBeGreaterThan(0);
+      expect(
+        indicatorBox.x,
+        'the indicator starts inside the free right column',
+      ).toBeGreaterThanOrEqual(gridRight - BOX_TOLERANCE_PX);
+      expect(
+        indicatorBox.x + indicatorBox.width,
+        'the indicator ends left of the gear',
+      ).toBeLessThanOrEqual(buttonBox.x + BOX_TOLERANCE_PX);
+      expect(
+        indicatorBox.y + indicatorBox.height,
+        'the indicator stays inside the viewport',
+      ).toBeLessThanOrEqual(metrics.innerHeight + BOX_TOLERANCE_PX);
+
+      const slotBoxes = await boxListOf(page.locator('deck-slot'));
+      expect(slotBoxes).toHaveLength(SLOT_COUNT);
+      for (const slotBox of slotBoxes) {
+        expect(intersects(indicatorBox, slotBox), 'the indicator clears every slot').toBe(false);
+      }
+      await leaveEditMode(page);
     });
 
     test('AC 5: the page shows no page pill and no lock badges', async ({ page }) => {

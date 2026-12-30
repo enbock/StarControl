@@ -34,7 +34,7 @@ test('resolves saved and puts the encoded layout document', async () => {
   assert.equal(await sender.saveLayout(slots), 'saved');
   assert.deepEqual(transport.requestTexts, [encodeLayoutDocument(slots)]);
   assert.deepEqual(JSON.parse(transport.requestTexts[0] ?? ''), {
-    slots: ['quantum-travel', 'gear-toggle', ...new Array<SlotAssignment>(13).fill(null)],
+    slots: ['quantum-travel', 'gear-toggle', ...new Array<SlotAssignment>(19).fill(null)],
   });
 });
 

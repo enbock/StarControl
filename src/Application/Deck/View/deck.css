@@ -31,8 +31,10 @@
   --tile-gap: 3.6vmin;
   --deck-block-margin: 4.8vmin;
   --deck-left-margin: 8vmin;
-  --tile-height: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--deck-block-margin) - 2 * var(--tile-gap)) / 3);
-  --tile-width: var(--tile-height);
+  --free-column-width: 30vmin;
+  --tile-height-limit: calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--deck-block-margin) - 2 * var(--tile-gap)) / 3);
+  --tile-width-limit: calc((100dvw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--deck-left-margin) - 6 * var(--tile-gap) - var(--free-column-width)) / 7);
+  --tile-size: min(var(--tile-height-limit), var(--tile-width-limit));
   --settings-size: clamp(44px, 8vmin, 96px);
   --placeholder-ring-color: var(--slot-edge);
   --font-value-weight: 300;
@@ -104,10 +106,10 @@ deck-page {
 
 deck-grid {
   display: grid;
-  grid-template-columns: repeat(5, var(--tile-width));
-  grid-template-rows: repeat(3, var(--tile-height));
+  grid-template-columns: repeat(7, var(--tile-size));
+  grid-template-rows: repeat(3, var(--tile-size));
   gap: var(--tile-gap);
-  align-self: start;
+  align-self: center;
   justify-self: start;
   margin-block: var(--deck-block-margin);
   margin-inline-start: var(--deck-left-margin);

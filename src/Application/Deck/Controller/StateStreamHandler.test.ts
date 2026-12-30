@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
+import DeckLayout from '../../../Core/Deck/DeckLayout.js';
 import { createEmptyDeckState, type SlotAssignment } from '../../../Core/Deck/DeckState.js';
 import { offlineGameState } from '../../../Core/Deck/GameState.js';
 import type StateSocket from '../../../Core/Web/StateSocket.js';
 import StateMessageCodec from '../StateMessageCodec/StateMessageCodec.js';
 import StateStreamHandler from './StateStreamHandler.js';
 
-const slotCount = 15;
+const slotCount = DeckLayout.slotCount;
 
 class RecordingSocket implements StateSocket {
   readonly sentTexts: string[] = [];

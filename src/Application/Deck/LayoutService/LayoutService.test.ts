@@ -3,6 +3,7 @@ import test from 'node:test';
 import DeckLayout from '../../../Core/Deck/DeckLayout.js';
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
 import type LayoutStorage from '../../../Core/Deck/LayoutStorage.js';
+import type { StoredLayout } from '../../../Core/Deck/LayoutStorage.js';
 import type { SlotAssignment } from '../../../Core/Deck/DeckState.js';
 import LayoutService from './LayoutService.js';
 import type { LayoutStartSource } from './LayoutService.js';
@@ -19,19 +20,19 @@ function delay(milliseconds: number): Promise<void> {
 
 class RecordingStorage implements LayoutStorage {
   readonly writes: (readonly SlotAssignment[])[] = [];
-  saved: readonly SlotAssignment[] | undefined;
+  saved: StoredLayout | undefined;
   writeDelayMs = 0;
   failNextWrite = false;
   maxActiveWrites = 0;
   private activeWrites = 0;
   private readonly events: string[];
 
-  constructor(events: string[], saved?: readonly SlotAssignment[]) {
+  constructor(events: string[], saved?: StoredLayout) {
     this.events = events;
     this.saved = saved;
   }
 
-  async read(): Promise<readonly SlotAssignment[] | undefined> {
+  async read(): Promise<StoredLayout | undefined> {
     this.events.push('read');
     return this.saved;
   }
@@ -49,7 +50,7 @@ class RecordingStorage implements LayoutStorage {
         throw new Error('disk full');
       }
       this.writes.push(slots);
-      this.saved = slots;
+      this.saved = { slots, migrated: false };
     } finally {
       this.activeWrites -= 1;
     }
@@ -64,7 +65,7 @@ interface LayoutFixture {
   readonly changedSlots: (readonly SlotAssignment[])[];
 }
 
-function createFixture(saved?: readonly SlotAssignment[]): LayoutFixture {
+function createFixture(saved?: StoredLayout): LayoutFixture {
   const events: string[] = [];
   const changedSlots: (readonly SlotAssignment[])[] = [];
   const store = new DeckStateStore();
@@ -79,11 +80,24 @@ function createFixture(saved?: readonly SlotAssignment[]): LayoutFixture {
 test('applies the saved layout over the seed and never writes', async () => {
   const saved = slotsOf('decouple-toggle', 'gear-toggle');
   const seed = slotsOf('quantum-travel');
-  const { store, storage, service } = createFixture(saved);
+  const { store, storage, service } = createFixture({ slots: saved, migrated: false });
 
   const source: LayoutStartSource = await service.start(seed);
 
   assert.equal(source, 'saved');
+  assert.deepEqual(store.readState().slots, saved);
+  assert.equal(store.readState().revision, 1);
+  assert.deepEqual(storage.writes, []);
+});
+
+test('applies a migrated saved layout over the seed and reports migrated', async () => {
+  const saved = slotsOf('decouple-toggle', 'gear-toggle');
+  const seed = slotsOf('quantum-travel');
+  const { store, storage, service } = createFixture({ slots: saved, migrated: true });
+
+  const source: LayoutStartSource = await service.start(seed);
+
+  assert.equal(source, 'migrated');
   assert.deepEqual(store.readState().slots, saved);
   assert.equal(store.readState().revision, 1);
   assert.deepEqual(storage.writes, []);

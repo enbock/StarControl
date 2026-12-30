@@ -10,7 +10,7 @@ import type { LayoutSave } from './LayoutEndpoint.js';
 const SAVE_FAILURE_MESSAGE = 'EACCES: permission denied, rename layout.json.1234.tmp';
 const JSON_MEDIA_TYPE = 'application/json';
 const WORST_CASE_TYPE = 'operator-mode-quantum-navigation';
-const WORST_CASE_DOCUMENT_BYTES = 536;
+const WORST_CASE_DOCUMENT_BYTES = 746;
 const MAX_REQUEST_BODY_BYTES = 1024;
 
 class RecordingLayoutSave implements LayoutSave {

@@ -38,12 +38,14 @@ The server listens on port 8420 and logs the deck addresses. Open `http://<pc-ip
 | `STARCONTROL_GAME_PORT` | `2942` | Port of the game's telemetry service (integer from 1 to 65535). |
 | `STARCONTROL_GAME_PASSPHRASE` | - | Telemetry passphrase from the game; required unless `STARCONTROL_DEMO=1`; never logged. |
 | `STARCONTROL_TELEMETRY_PROTO_DIR` | `proto` | Directory holding the vendored telemetry proto files, resolved against the working directory. |
-| `STARCONTROL_LAYOUT` | unset | Optional initial deck layout: 15 comma-separated slots, each a button type id (for example `quantum-travel`) or empty; unset leaves all slots empty. |
+| `STARCONTROL_LAYOUT` | unset | Optional initial deck layout: 21 comma-separated slots, each a button type id (for example `quantum-travel`) or empty; unset leaves all slots empty. |
 | `STARCONTROL_LAYOUT_FILE` | `starcontrol-layout.json` | File in which the server saves the slot assignment, resolved against the working directory. |
 
 The server loads the layout file when it exists, and that saved layout always wins. `STARCONTROL_LAYOUT` is applied only as an initial layout while no saved layout file exists; the server never writes the seed and writes the saved layout file on the first assignment (`PUT /layout`). Delete the layout file to fall back to the seed on the next start.
 
-With `STARCONTROL_DEMO=1` and `STARCONTROL_LAYOUT=quantum-travel,,,,,,,,,,,,,,` the demo deck shows the QDRIVE button while no saved layout file exists.
+An existing `starcontrol-layout.json` with 15 slots is migrated once on startup: slots 1-15 stay as saved, slots 16-21 are empty, and the server rewrites the file with 21 slots. Any other slot count fails startup with the invalid-file message, and `STARCONTROL_LAYOUT` must list exactly 21 entries.
+
+With `STARCONTROL_DEMO=1` and `STARCONTROL_LAYOUT=quantum-travel,,,,,,,,,,,,,,,,,,,,` the demo deck shows the QDRIVE button while no saved layout file exists.
 
 ## Game telemetry
 

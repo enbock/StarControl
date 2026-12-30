@@ -50,7 +50,7 @@ const test = base.extend<{ pageErrors: string[] }>({
 
 test.use({ launchOptions: { args: BROWSER_ARGS } });
 
-test('shows 15 empty placeholders before any snapshot', async ({ page }) => {
+test('shows 21 empty placeholders before any snapshot', async ({ page }) => {
   await openDeckViewHarness(page);
 
   await expect(page.locator(DECK_SLOT_TAG)).toHaveCount(SLOT_COUNT);

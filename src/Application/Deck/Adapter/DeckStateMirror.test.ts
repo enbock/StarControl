@@ -3,10 +3,11 @@ import test from 'node:test';
 import type DeckState from '../../../Core/Deck/DeckState.js';
 import type { SlotAssignment, Unsubscribe } from '../../../Core/Deck/DeckState.js';
 import { offlineGameState } from '../../../Core/Deck/GameState.js';
+import DeckLayout from '../../../Core/Deck/DeckLayout.js';
 import StateMessageCodec from '../StateMessageCodec/StateMessageCodec.js';
 import DeckStateMirror from './DeckStateMirror.js';
 
-const SLOT_COUNT = 15;
+const SLOT_COUNT = DeckLayout.slotCount;
 
 interface MirrorFixture {
   readonly codec: StateMessageCodec;

@@ -356,7 +356,7 @@ for (const viewport of VIEWPORTS) {
       const assignedCount = SHARED_LAYOUT.filter((entry) => entry !== null).length;
       await expect(page.locator(OFFLINE_BANNER_TAG)).toHaveCount(assignedCount);
       const placeholderIndex = SHARED_LAYOUT.findIndex((entry) => entry === null);
-      expect(placeholderIndex, 'the shared layout keeps one empty slot').toBeGreaterThanOrEqual(0);
+      expect(placeholderIndex, 'the shared layout keeps seven empty slots').toBeGreaterThanOrEqual(0);
       const placeholder = slotAt(page, placeholderIndex);
       await expect(placeholder).toHaveAttribute(DATA_STATE_ATTRIBUTE, EMPTY_SLOT_STATE);
       await expect(placeholder.locator(OFFLINE_BANNER_TAG)).toHaveCount(0);

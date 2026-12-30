@@ -14,6 +14,7 @@ const ROOT_FONT_SIZE_PX = 16;
 const TILE_GAP_VMIN = 3.6;
 const BLOCK_MARGIN_VMIN = 4.8;
 const LEFT_MARGIN_VMIN = 8;
+export const FREE_COLUMN_VMIN = 30;
 const SETTINGS_VMIN = 8;
 const SETTINGS_MAX_PX = 96;
 const TILE_RADIUS_MIN_PX = 8;
@@ -41,7 +42,7 @@ const BAND_PADDING_MAX_PX = 0.6 * ROOT_FONT_SIZE_PX;
 
 export const TILE_ASPECT_RATIO = 1;
 export const TILE_ASPECT_TOLERANCE = 0.01;
-export const FREE_COLUMN_MIN_WIDTH_RATIO = 0.25;
+export const FREE_COLUMN_MIN_WIDTH_RATIO = 0.12;
 export const TILE_RATIO_DIFF_TOLERANCE = 0.005;
 export const GAP_RATIO_DIFF_TOLERANCE = 0.003;
 export const MARGIN_RATIO_DIFF_TOLERANCE = 0.005;
@@ -79,14 +80,31 @@ export function leftMarginPx(viewportSize: ViewportSize): number {
   return LEFT_MARGIN_VMIN * vminOf(viewportSize);
 }
 
+export function tileHeightLimitPx(viewportSize: ViewportSize): number {
+  return (
+    (viewportSize.height - 2 * blockMarginPx(viewportSize) - 2 * gapPx(viewportSize)) / GRID_ROW_COUNT
+  );
+}
+
+export function tileWidthLimitPx(viewportSize: ViewportSize): number {
+  return (
+    viewportSize.width -
+    leftMarginPx(viewportSize) -
+    (GRID_COLUMN_COUNT - 1) * gapPx(viewportSize) -
+    freeColumnWidthPx(viewportSize)
+  ) / GRID_COLUMN_COUNT;
+}
+
+export function tileSizePx(viewportSize: ViewportSize): number {
+  return Math.min(tileHeightLimitPx(viewportSize), tileWidthLimitPx(viewportSize));
+}
+
 export function tileHeightPx(viewportSize: ViewportSize): number {
-  const availableHeight =
-    viewportSize.height - 2 * blockMarginPx(viewportSize) - 2 * gapPx(viewportSize);
-  return availableHeight / GRID_ROW_COUNT;
+  return tileSizePx(viewportSize);
 }
 
 export function tileWidthPx(viewportSize: ViewportSize): number {
-  return tileHeightPx(viewportSize);
+  return tileSizePx(viewportSize);
 }
 
 export function gridWidthPx(viewportSize: ViewportSize): number {
@@ -102,7 +120,11 @@ export function gridHeightPx(viewportSize: ViewportSize): number {
 }
 
 export function freeColumnWidthPx(viewportSize: ViewportSize): number {
-  return viewportSize.width - leftMarginPx(viewportSize) - gridWidthPx(viewportSize);
+  return FREE_COLUMN_VMIN * vminOf(viewportSize);
+}
+
+export function gridTopPx(viewportSize: ViewportSize): number {
+  return (viewportSize.height - gridHeightPx(viewportSize)) / 2;
 }
 
 export function settingsSizePx(viewportSize: ViewportSize): number {

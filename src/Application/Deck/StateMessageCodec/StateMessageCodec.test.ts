@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import StateMessageCodec from './StateMessageCodec.js';
+import DeckLayout from '../../../Core/Deck/DeckLayout.js';
 import type DeckState from '../../../Core/Deck/DeckState.js';
 import { createEmptyDeckState, type SlotAssignment } from '../../../Core/Deck/DeckState.js';
 import {
@@ -10,7 +11,7 @@ import {
 } from '../../../Core/Deck/GameState.js';
 
 const codec = new StateMessageCodec();
-const slotCount = 15;
+const slotCount = DeckLayout.slotCount;
 
 function emptySlots(): SlotAssignment[] {
   return new Array<SlotAssignment>(slotCount).fill(null);
@@ -19,7 +20,7 @@ function emptySlots(): SlotAssignment[] {
 function filledSlots(): SlotAssignment[] {
   const slots = emptySlots();
   slots[0] = 'gear';
-  slots[14] = 'qdrive';
+  slots[slotCount - 1] = 'qdrive';
   return slots;
 }
 
@@ -115,7 +116,7 @@ test('encode writes an offline game without actor or vehicle', () => {
   const text = codec.encode({ revision: 3, slots: filledSlots(), game: offlineGameState() });
   assert.equal(
     text,
-    '{"type":"state","state":{"revision":3,"slots":["gear",null,null,null,null,null,null,null,null,null,null,null,null,null,"qdrive"],"game":{"connection":"offline"}}}',
+    '{"type":"state","state":{"revision":3,"slots":["gear",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"qdrive"],"game":{"connection":"offline"}}}',
   );
 });
 
@@ -216,9 +217,9 @@ test('decode rejects slots that are not an array', () => {
   assert.throws(() => decodeMessage(messageWithState(stateWith({ slots: null }))), Error);
 });
 
-test('decode rejects slots with a length other than 15', () => {
-  assert.throws(() => decodeMessage(messageWithState(stateWith({ slots: new Array(14).fill(null) }))), Error);
-  assert.throws(() => decodeMessage(messageWithState(stateWith({ slots: new Array(16).fill(null) }))), Error);
+test('decode rejects slots with a length other than 21', () => {
+  assert.throws(() => decodeMessage(messageWithState(stateWith({ slots: new Array(20).fill(null) }))), Error);
+  assert.throws(() => decodeMessage(messageWithState(stateWith({ slots: new Array(22).fill(null) }))), Error);
 });
 
 test('decode rejects a slot entry that is neither null nor a non-empty string', () => {
