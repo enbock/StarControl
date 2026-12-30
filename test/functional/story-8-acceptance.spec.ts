@@ -186,8 +186,8 @@ const EMPTY_OPTION_TEXT = 'Empty';
 const QUANTUM_NAV_TITLE = 'Quantum Nav.';
 const GEAR_DEPLOYED_STATE = 'deployed';
 const MIN_OPTION_HEIGHT_PX = 44;
-const HARNESS_OPTION_COUNT = 22;
-const SHARED_OPTION_COUNT = 15;
+const HARNESS_OPTION_COUNT = 25;
+const SHARED_OPTION_COUNT = 18;
 const DIALOG_EDGE_INSET_PX = 2;
 const BACKDROP_CLICK_X = 4;
 const BACKDROP_CLICK_Y = 4;
@@ -213,6 +213,17 @@ const PRODUCTION_OPTIONS: readonly PickerOptionExpectation[] = [
   { type: 'operator-mode-salvage', title: 'Salvage', icon: 'icon_common_mode_scm_sal.svg' },
   { type: H2_FUEL_TYPE, title: 'H2 Fuel', icon: null },
   { type: QT_FUEL_TYPE, title: 'QT Fuel', icon: null },
+  { type: 'landing-request', title: 'Request Landing', icon: null },
+  { type: 'docking-request', title: 'Request Docking', icon: null },
+  { type: 'unlock-all-ports', title: 'Unlock All Ports', icon: null },
+];
+const SHARED_LAYOUT_TYPES: readonly string[] = [
+  QUANTUM_TRAVEL_TYPE,
+  GEAR_TOGGLE_TYPE,
+  DECOUPLE_TOGGLE_TYPE,
+  ...OPERATOR_MODE_BUTTON_TYPES,
+  H2_FUEL_TYPE,
+  QT_FUEL_TYPE,
 ];
 const EMPTY_OPTION: PickerOptionExpectation = { type: null, title: EMPTY_OPTION_TEXT, icon: null };
 const SHARED_PICKER_OPTIONS: readonly PickerOptionExpectation[] = [...PRODUCTION_OPTIONS, EMPTY_OPTION];
@@ -910,7 +921,7 @@ for (const viewport of VIEWPORTS) {
         .map((plugin) => ({ type: plugin.type, title: plugin.title, icon: plugin.icon }));
       expect(
         registryOptions,
-        'the production registry lists the fourteen assignable buttons in order',
+        'the production registry lists the seventeen assignable buttons in order',
       ).toEqual(PRODUCTION_OPTIONS);
       const reports = await readPickerOptions(page);
       expect(reports).toHaveLength(HARNESS_OPTION_COUNT);
@@ -1184,10 +1195,10 @@ for (const viewport of VIEWPORTS) {
       expect(snapshot.state.slots).toEqual([...SHARED_LAYOUT]);
       expect(
         SHARED_LAYOUT,
-        'the shared layout assigns the fourteen production buttons in registry order',
+        'the shared layout assigns the fourteen shared-deck buttons in registry order',
       ).toEqual([
-        ...PRODUCTION_OPTIONS.map((option) => option.type),
-        ...new Array<string | null>(SLOT_COUNT - PRODUCTION_OPTIONS.length).fill(null),
+        ...SHARED_LAYOUT_TYPES,
+        ...new Array<string | null>(SLOT_COUNT - SHARED_LAYOUT_TYPES.length).fill(null),
       ]);
 
       await enterEditMode(page);

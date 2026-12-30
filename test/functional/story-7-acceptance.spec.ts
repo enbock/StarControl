@@ -212,7 +212,9 @@ const CYCLE_SHAPES: readonly string[] = [COUPLED_STATE, DECOUPLED_STATE, UNAVAIL
 const INTERACTIVE_PLUGINS = createDeckButtonRegistry()
   .plugins()
   .filter((plugin) => plugin.command !== null);
-const SHARED_TAB_CAPTIONS: readonly string[] = INTERACTIVE_PLUGINS.map((plugin) => plugin.caption);
+const SHARED_TAB_CAPTIONS: readonly string[] = INTERACTIVE_PLUGINS.filter((plugin) =>
+  SHARED_LAYOUT.includes(plugin.type),
+).map((plugin) => plugin.caption);
 const INTERACTIVE_CAPTION_BY_TYPE: ReadonlyMap<string, string> = new Map(
   INTERACTIVE_PLUGINS.map((plugin) => [plugin.type, plugin.caption]),
 );

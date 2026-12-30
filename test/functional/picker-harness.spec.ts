@@ -59,7 +59,7 @@ const QUANTUM_NAV_TITLE = 'Quantum Nav.';
 const FIRST_OPTION_TYPE = QUANTUM_TRAVEL_TYPE;
 const INITIAL_REVISION = 1;
 const NEXT_REVISION = 2;
-const OPTION_COUNT = 22;
+const OPTION_COUNT = 25;
 const MIN_OPTION_HEIGHT_PX = 44;
 const SERVER_ERROR_STATUS = 500;
 const SERVER_ERROR_BODY = 'Internal server error';
@@ -81,6 +81,9 @@ const PRODUCTION_OPTIONS: readonly OptionExpectation[] = [
     icon: entry.icon,
   })),
   ...FUEL_ENTRIES.map((entry) => ({ type: entry.type, title: entry.title, icon: null })),
+  { type: 'landing-request', title: 'Request Landing', icon: null },
+  { type: 'docking-request', title: 'Request Docking', icon: null },
+  { type: 'unlock-all-ports', title: 'Unlock All Ports', icon: null },
 ];
 
 const STUB_OPTIONS: readonly OptionExpectation[] = [

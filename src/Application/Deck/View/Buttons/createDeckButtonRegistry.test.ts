@@ -4,6 +4,7 @@ import createDeckButtonRegistry from './createDeckButtonRegistry.js';
 import { FUEL_ENTRIES } from './Fuel/fuelCatalog.js';
 import { GEAR_OFFLINE_ICON } from './GearToggle/GearTogglePlugin.js';
 import { OPERATOR_MODE_ENTRIES } from './OperatorMode/operatorModeCatalog.js';
+import { REQUEST_ENTRIES, UNLOCK_ALL_PORTS_ENTRY } from './RequestAndPort/requestAndPortCatalog.js';
 
 const EXPECTED_PLUGIN_TYPES: readonly string[] = [
   'quantum-travel',
@@ -20,6 +21,9 @@ const EXPECTED_PLUGIN_TYPES: readonly string[] = [
   'operator-mode-salvage',
   'h2-fuel',
   'qt-fuel',
+  'landing-request',
+  'docking-request',
+  'unlock-all-ports',
 ];
 
 test('registers the quantum-travel plugin with caption QDRIVE and no command', () => {
@@ -62,7 +66,7 @@ test('registers the decouple-toggle plugin with caption DECOUPLE and the decoupl
   assert.equal(plugin.command, 'decouple-toggle');
 });
 
-test('registers the fourteen plugins in registration order with the two fuel buttons last', () => {
+test('registers the seventeen plugins in registration order with the request and port buttons last', () => {
   assert.deepEqual(
     createDeckButtonRegistry()
       .plugins()
@@ -109,6 +113,35 @@ test('the quantum-navigation operator mode renders the quantum_travel.svg restin
     throw new Error('The production registry has no operator-mode-quantum-navigation plugin.');
   }
   assert.deepEqual(plugin.offlineArt, { kind: 'glyph', icon: 'quantum_travel.svg' });
+});
+
+test('registers one request plugin per catalog entry with its metadata, no icon, no offline art and the type as command', () => {
+  const registry = createDeckButtonRegistry();
+  for (const entry of REQUEST_ENTRIES) {
+    const plugin = registry.find(entry.type);
+    if (plugin === undefined) {
+      throw new Error(`The production registry has no ${entry.type} plugin.`);
+    }
+    assert.equal(plugin.type, entry.type, entry.type);
+    assert.equal(plugin.caption, entry.caption, entry.type);
+    assert.equal(plugin.title, entry.title, entry.type);
+    assert.equal(plugin.icon, null, entry.type);
+    assert.equal(plugin.offlineArt, null, entry.type);
+    assert.equal(plugin.command, entry.type, entry.type);
+  }
+});
+
+test('registers the unlock-all-ports plugin with caption UNLOCK PORTS, title Unlock All Ports, no icon, no offline art and the unlock-all-ports command', () => {
+  const plugin = createDeckButtonRegistry().find(UNLOCK_ALL_PORTS_ENTRY.type);
+  if (plugin === undefined) {
+    throw new Error(`The production registry has no ${UNLOCK_ALL_PORTS_ENTRY.type} plugin.`);
+  }
+  assert.equal(plugin.type, 'unlock-all-ports');
+  assert.equal(plugin.caption, 'UNLOCK PORTS');
+  assert.equal(plugin.title, 'Unlock All Ports');
+  assert.equal(plugin.icon, null);
+  assert.equal(plugin.offlineArt, null);
+  assert.equal(plugin.command, 'unlock-all-ports');
 });
 
 test('returns a fresh registry with fresh plugins on every call', () => {

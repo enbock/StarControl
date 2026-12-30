@@ -232,6 +232,14 @@ deck-button > button[data-state="inactive"] {
   --operator-mode-color: var(--operator-inactive-color);
 }
 
+deck-button > button[data-state="active"] button-face-value {
+  color: var(--operator-active-color);
+}
+
+deck-button > button[data-state="inactive"] button-face-value {
+  color: var(--operator-inactive-color);
+}
+
 deck-button > button-face[data-state="normal"] {
   --fuel-color: var(--button-accent);
 }

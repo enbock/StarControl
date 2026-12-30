@@ -3,7 +3,7 @@ import test from 'node:test';
 import CommandCatalog from './CommandCatalog.js';
 import DECK_COMMANDS from './DeckCommands.js';
 
-test('lists the two Story 4 commands and the nine operator mode commands with their game action names', () => {
+test('lists the two Story 4 commands, the nine operator mode commands and the three Story 10 commands with their game action names', () => {
   assert.deepEqual(DECK_COMMANDS, [
     { command: 'gear-toggle', actionName: 'v_toggle_landing_system' },
     { command: 'decouple-toggle', actionName: 'v_ifcs_vector_decoupling_toggle' },
@@ -16,6 +16,9 @@ test('lists the two Story 4 commands and the nine operator mode commands with th
     { command: 'operator-mode-quantum-navigation', actionName: 'v_set_quantum_mode' },
     { command: 'operator-mode-refuel', actionName: 'v_set_refuel_mode' },
     { command: 'operator-mode-salvage', actionName: 'v_set_salvage_mode' },
+    { command: 'landing-request', actionName: 'v_atc_request' },
+    { command: 'docking-request', actionName: 'v_toggle_docking_request' },
+    { command: 'unlock-all-ports', actionName: 'v_unlock_all_ports' },
   ]);
 });
 

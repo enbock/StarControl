@@ -116,7 +116,7 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 ### User Story 10 — Landing request, docking request and unlock-all-ports buttons
 
 - [x] [Task 57 — `doorsLocked` vehicle state field](./Tasks/57-DoorsLockedState.task.md) — depends on: none — size: M
-- [ ] [Task 58 — Request and port button plugins, commands and picker pins](./Tasks/58-RequestAndPortButtons.task.md) — depends on: Task 57 — size: M
+- [x] [Task 58 — Request and port button plugins, commands and picker pins](./Tasks/58-RequestAndPortButtons.task.md) — depends on: Task 57 — size: M
 - [ ] [Task 59 — Story 10 functional coverage: harness spec, acceptance spec and servers](./Tasks/59-Story10Acceptance.task.md) — depends on: Task 57, Task 58 — size: M
 
 ## Suggested Implementation Order

@@ -12,6 +12,9 @@ const DECK_COMMANDS: readonly CommandEntry[] = [
   { command: 'operator-mode-quantum-navigation', actionName: 'v_set_quantum_mode' },
   { command: 'operator-mode-refuel', actionName: 'v_set_refuel_mode' },
   { command: 'operator-mode-salvage', actionName: 'v_set_salvage_mode' },
+  { command: 'landing-request', actionName: 'v_atc_request' },
+  { command: 'docking-request', actionName: 'v_toggle_docking_request' },
+  { command: 'unlock-all-ports', actionName: 'v_unlock_all_ports' },
 ];
 
 export default DECK_COMMANDS;

@@ -6,6 +6,9 @@ import GearTogglePlugin from './GearToggle/GearTogglePlugin.js';
 import OperatorModePlugin from './OperatorMode/OperatorModePlugin.js';
 import { OPERATOR_MODE_ENTRIES } from './OperatorMode/operatorModeCatalog.js';
 import QuantumTravelPlugin from './QuantumTravel/QuantumTravelPlugin.js';
+import RequestPlugin from './RequestAndPort/RequestPlugin.js';
+import UnlockAllPortsPlugin from './RequestAndPort/UnlockAllPortsPlugin.js';
+import { REQUEST_ENTRIES } from './RequestAndPort/requestAndPortCatalog.js';
 
 export default function createDeckButtonRegistry(): ButtonPluginRegistry {
   const registry = new ButtonPluginRegistry();
@@ -18,5 +21,9 @@ export default function createDeckButtonRegistry(): ButtonPluginRegistry {
   for (const entry of FUEL_ENTRIES) {
     registry.register(new FuelPlugin(entry));
   }
+  for (const entry of REQUEST_ENTRIES) {
+    registry.register(new RequestPlugin(entry));
+  }
+  registry.register(new UnlockAllPortsPlugin());
   return registry;
 }
