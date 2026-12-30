@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isButtonTypeId } from '../../Core/Deck/ButtonTypeId.js';
 import DeckLayout from '../../Core/Deck/DeckLayout.js';
 import type { SlotAssignment } from '../../Core/Deck/DeckState.js';
 
@@ -30,7 +31,6 @@ const DEMO_MODE_VALUE = '1';
 const DIGITS_PATTERN = /^\d+$/;
 const MIN_PORT = 1;
 const MAX_PORT = 65535;
-const BUTTON_TYPE_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const LAYOUT_SEPARATOR = ',';
 
 export default function loadServerConfig(env: NodeJS.ProcessEnv): ServerConfig {
@@ -59,7 +59,7 @@ function parseSlotAssignment(entry: string, slotIndex: number): SlotAssignment {
   if (entry === '') {
     return null;
   }
-  if (!BUTTON_TYPE_ID_PATTERN.test(entry)) {
+  if (!isButtonTypeId(entry)) {
     throw new Error(
       `Slot ${slotIndex + 1} in STARCONTROL_LAYOUT must be a kebab-case button type id, got "${entry}".`,
     );

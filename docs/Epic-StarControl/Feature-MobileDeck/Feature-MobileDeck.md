@@ -1121,7 +1121,7 @@ Verdict: **feasible with caveats**.
 - [x] [Task 41 — Operator mode commands, icon assets and operator mode catalog](./Tasks/Task-41-OperatorModeCommandsAndIcons.md) — depends on: Task 40 — size: S
 - [x] [Task 42 — Button listing metadata and registry listing](./Tasks/Task-42-ButtonListingMetadata.md) — depends on: Task 40 — size: S
 - [x] [Task 43 — Shared state palette, operator mode display rules, plugin, styles and harness specs](./Tasks/Task-43-OperatorModePlugin.md) — depends on: Task 41, Task 42 — size: M
-- [ ] [Task 44 — Layout document, file layout storage and layout service](./Tasks/Task-44-LayoutDocumentAndStorage.md) — depends on: Task 40 — size: M
+- [x] [Task 44 — Layout document, file layout storage and layout service](./Tasks/Task-44-LayoutDocumentAndStorage.md) — depends on: Task 40 — size: M
 - [ ] [Task 45 — Layout endpoint, router route, layout file config and startup wiring](./Tasks/Task-45-LayoutEndpointAndWiring.md) — depends on: Task 44 — size: M
 - [ ] [Task 46 — Browser layout client and view services wiring](./Tasks/Task-46-BrowserLayoutClient.md) — depends on: Task 44 — size: S
 - [ ] [Task 47 — Edit mode shell: settings toggle, slot edit controls and edit styles](./Tasks/Task-47-EditModeShell.md) — depends on: Task 42, Task 43, Task 46 — size: M
