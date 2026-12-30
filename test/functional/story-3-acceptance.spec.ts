@@ -1,7 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { compositeOver, contrastRatio, parseRgbColor, withOpacity } from './support/contrast.js';
-import { SLOT_COUNT, VIEWPORTS } from './support/deckPage.js';
+import { contrastOnTile } from './support/contrast.js';
+import { BOX_TOLERANCE_PX, SLOT_COUNT, VIEWPORTS, isInside } from './support/deckPage.js';
 import {
   ACTION_WARNING_TAG,
   BROWSER_ARGS,
@@ -31,9 +31,11 @@ import {
   mockLayoutEndpoint,
   openDeckViewHarness,
   openPickerForSlot,
+  readOfflineBanner,
   readProbeCounts,
   slotAt,
   slotsWith,
+  wordMinimumContrast,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import { offlineStateSnapshot, onlineStateSnapshot } from './support/stateSnapshots.js';
@@ -48,30 +50,26 @@ const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
 const STUB_VALUE_SELECTOR = '[data-stub-value]';
 const HIGH_HYDROGEN_FUEL = 0.9;
 const LOW_HYDROGEN_FUEL = 0.5;
-const MIN_BANNER_FONT_PX = 18.66;
-const MIN_BANNER_FONT_WEIGHT = 700;
-const MIN_BANNER_CONTRAST = 3;
-const MIN_CAPTION_CONTRAST = 4.5;
+const TEXT_MIN_CONTRAST = 4.5;
+const BAND_BACKGROUND = 'rgb(7, 11, 16)';
+const BAND_FONT_WEIGHT = 700;
+const LABEL_SIZE_MIN_PX = 0.62 * 16;
+const LABEL_SIZE_VMIN = 1.5;
+const LABEL_SIZE_MAX_PX = 1.15 * 16;
+const FONT_SIZE_TOLERANCE_PX = 0.05;
 const MUTATION_QUIET_MS = 700;
 const DECK_MARKER = 'alive';
 const SLOT_STATE_VALUES = [EMPTY_SLOT_STATE, BUTTON_SLOT_STATE, OFFLINE_SLOT_STATE];
 
-interface BannerTextReport {
-  readonly text: string;
-  readonly fontSizePx: number;
-  readonly fontWeight: number;
-  readonly whiteSpace: string;
-  readonly lineCount: number;
-  readonly textInsideSlot: boolean;
-  readonly color: string;
+interface ViewportSize {
+  readonly width: number;
+  readonly height: number;
 }
 
-interface BannerReport {
-  readonly word: BannerTextReport;
-  readonly caption: BannerTextReport;
-  readonly slotOpacity: number;
-  readonly slotBackground: string;
-  readonly pageBackground: string;
+interface WordTextReport {
+  readonly text: string;
+  readonly whiteSpace: string;
+  readonly lineCount: number;
 }
 
 const test = base.extend<{ pageErrors: string[] }>({
@@ -152,7 +150,7 @@ for (const viewport of VIEWPORTS) {
       expect(await readProbeCounts(page)).toEqual({ creates: 1, updates: 1, destroys: 0, clicks: 0 });
     });
 
-    test('AC 1: the OFFLINE word is large bold single-line text at 3:1 contrast and the caption reaches 4.5:1', async ({
+    test('AC 1: the OFFLINE word spans a dark bottom band at its size-dependent contrast and the caption reaches 4.5:1', async ({
       page,
     }) => {
       const harness = await openDeckViewHarness(page);
@@ -162,21 +160,57 @@ for (const viewport of VIEWPORTS) {
       const slot = slotAt(page, FIRST_SLOT_INDEX);
       await expect(slot.locator(OFFLINE_BANNER_TAG)).toBeVisible();
 
-      const report = await readBannerReport(slot);
-      expect(report.word.fontSizePx).toBeGreaterThanOrEqual(MIN_BANNER_FONT_PX);
-      expect(report.word.fontWeight).toBeGreaterThanOrEqual(MIN_BANNER_FONT_WEIGHT);
-      expect(report.word.whiteSpace).toBe('nowrap');
-      expect(report.word.lineCount).toBe(1);
-      expect(report.word.textInsideSlot).toBe(true);
-      expect(compositedContrast(report.word.color, report)).toBeGreaterThanOrEqual(
-        MIN_BANNER_CONTRAST,
-      );
+      const report = await readOfflineBanner(slot);
+      expect(
+        Math.abs(report.band.x - report.slot.x),
+        `the band left edge ${report.band.x} aligns with the slot left edge ${report.slot.x}`,
+      ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+      expect(
+        Math.abs(report.band.x + report.band.width - (report.slot.x + report.slot.width)),
+        'the band right edge aligns with the slot right edge',
+      ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+      expect(
+        Math.abs(report.band.y + report.band.height - (report.slot.y + report.slot.height)),
+        'the band bottom edge touches the slot bottom edge',
+      ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+      expect(report.wordBackground, 'band background colour').toBe(BAND_BACKGROUND);
 
-      expect(report.caption.text).toBe(STUB_PROBE_CAPTION);
-      expect(report.caption.textInsideSlot).toBe(true);
-      expect(compositedContrast(report.caption.color, report)).toBeGreaterThanOrEqual(
-        MIN_CAPTION_CONTRAST,
-      );
+      const wordText = await readWordText(slot);
+      expect(wordText.text).toBe(OFFLINE_BANNER_WORD);
+      expect(wordText.whiteSpace).toBe('nowrap');
+      expect(wordText.lineCount).toBe(1);
+      expect(report.wordFontWeight).toBe(BAND_FONT_WEIGHT);
+      expect(
+        Math.abs(report.wordFontSizePx - labelSizePx(viewport.size)),
+        `the band word is ${report.wordFontSizePx}px against the label token ${labelSizePx(viewport.size)}px`,
+      ).toBeLessThanOrEqual(FONT_SIZE_TOLERANCE_PX);
+      expect(
+        isInside(report.word, report.band, BOX_TOLERANCE_PX),
+        'the word text lies inside the band',
+      ).toBe(true);
+
+      expect(await slot.locator(BUTTON_FACE_CAPTION_TAG).textContent()).toBe(STUB_PROBE_CAPTION);
+      expect(
+        isInside(report.caption, report.slot, BOX_TOLERANCE_PX),
+        'the caption box lies inside the slot',
+      ).toBe(true);
+      expect(
+        report.caption.y + report.caption.height,
+        `the caption bottom ${report.caption.y + report.caption.height} lies above the band top ${report.band.y}`,
+      ).toBeLessThanOrEqual(report.band.y + BOX_TOLERANCE_PX);
+
+      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+      const wordThreshold = wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight);
+      expect(
+        wordRatio,
+        `OFFLINE band word ${report.wordColor} contrast ${wordRatio.toFixed(2)}:1 against the band ${report.wordBackground}`,
+      ).toBeGreaterThanOrEqual(wordThreshold);
+
+      const captionRatio = contrastOnTile(report.captionColor, report.surface);
+      expect(
+        captionRatio,
+        `OFFLINE caption ${report.captionColor} contrast ${captionRatio.toFixed(2)}:1 on the tile`,
+      ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
     });
 
     test('AC 2: tapping or clicking an offline slot sends nothing and moves no focus into a slot', async ({
@@ -411,67 +445,28 @@ function readSlotOpacity(
   }));
 }
 
-function readBannerReport(slot: Locator): Promise<BannerReport> {
+function labelSizePx(viewportSize: ViewportSize): number {
+  const vmin = Math.min(viewportSize.width, viewportSize.height) / 100;
+  return Math.min(Math.max(LABEL_SIZE_MIN_PX, LABEL_SIZE_VMIN * vmin), LABEL_SIZE_MAX_PX);
+}
+
+function readWordText(slot: Locator): Promise<WordTextReport> {
   return slot.evaluate((slotElement, tagNames) => {
-    const banner = slotElement.querySelector(tagNames.banner);
-    if (!(banner instanceof HTMLElement)) {
-      throw new Error('The slot has no <deck-offline-banner> element.');
+    const word = slotElement.querySelector(tagNames.banner)?.querySelector(tagNames.value);
+    if (!(word instanceof HTMLElement)) {
+      throw new Error(`The offline banner has no ${tagNames.value} element.`);
     }
-    const slotStyle = getComputedStyle(slotElement);
-    const pageStyle = getComputedStyle(document.body);
-    const slotRect = slotElement.getBoundingClientRect();
-    const readText = (selector: string): BannerTextReport => {
-      const element = banner.querySelector(selector);
-      if (!(element instanceof HTMLElement)) {
-        throw new Error(`The offline banner has no ${selector} element.`);
-      }
-      const style = getComputedStyle(element);
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const lineCount = range.getClientRects().length;
-      const textRect = range.getBoundingClientRect();
-      const tolerance = 0.5;
-      const textInsideSlot =
-        lineCount > 0 &&
-        textRect.left >= slotRect.left - tolerance &&
-        textRect.right <= slotRect.right + tolerance &&
-        textRect.top >= slotRect.top - tolerance &&
-        textRect.bottom <= slotRect.bottom + tolerance;
-      return {
-        text: element.textContent ?? '',
-        fontSizePx: Number.parseFloat(style.fontSize),
-        fontWeight: Number(style.fontWeight),
-        whiteSpace: style.whiteSpace,
-        lineCount,
-        textInsideSlot,
-        color: style.color,
-      };
-    };
+    const range = document.createRange();
+    range.selectNodeContents(word);
     return {
-      word: readText(tagNames.value),
-      caption: readText(tagNames.caption),
-      slotOpacity: Number(slotStyle.opacity),
-      slotBackground: slotStyle.backgroundColor,
-      pageBackground: pageStyle.backgroundColor,
+      text: word.textContent ?? '',
+      whiteSpace: getComputedStyle(word).whiteSpace,
+      lineCount: range.getClientRects().length,
     };
   }, {
     banner: OFFLINE_BANNER_TAG,
     value: BUTTON_FACE_VALUE_TAG,
-    caption: BUTTON_FACE_CAPTION_TAG,
   });
-}
-
-function compositedContrast(color: string, report: BannerReport): number {
-  const pageBackground = parseRgbColor(report.pageBackground);
-  const tileOverPage = compositeOver(
-    withOpacity(parseRgbColor(report.slotBackground), report.slotOpacity),
-    pageBackground,
-  );
-  const textOverTile = compositeOver(
-    withOpacity(parseRgbColor(color), report.slotOpacity),
-    tileOverPage,
-  );
-  return contrastRatio(textOverTile, tileOverPage);
 }
 
 async function expectOfflineBanner(slot: Locator): Promise<void> {

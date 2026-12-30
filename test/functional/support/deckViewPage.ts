@@ -1108,7 +1108,16 @@ export function readFuelFit(
 export interface OfflineBannerReport {
   readonly wordColor: string;
   readonly captionColor: string;
+  readonly wordBackground: string;
   readonly surface: Surface;
+  readonly bandSurface: Surface;
+  readonly wordFontSizePx: number;
+  readonly wordFontWeight: number;
+  readonly bannerOpacity: number;
+  readonly slot: Box;
+  readonly band: Box;
+  readonly caption: Box;
+  readonly word: Box;
 }
 
 export function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
@@ -1123,19 +1132,54 @@ export function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
       if (!(caption instanceof HTMLElement) || !(word instanceof HTMLElement)) {
         throw new Error('The offline banner needs a caption and a value element.');
       }
+      const toBox = (element: Element): Box => {
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      };
+      const wordStyle = getComputedStyle(word);
       const slotStyle = getComputedStyle(slotElement);
+      const pageBackground = getComputedStyle(document.body).backgroundColor;
+      const slotOpacity = Number(slotStyle.opacity);
+      const wordBackground = wordStyle.backgroundColor;
+      const wordRange = document.createRange();
+      wordRange.selectNodeContents(word);
+      const wordRect = wordRange.getBoundingClientRect();
       return {
-        wordColor: getComputedStyle(word).color,
+        wordColor: wordStyle.color,
         captionColor: getComputedStyle(caption).color,
+        wordBackground,
         surface: {
           tileBackground: slotStyle.backgroundColor,
-          tileOpacity: Number(slotStyle.opacity),
-          pageBackground: getComputedStyle(document.body).backgroundColor,
+          tileOpacity: slotOpacity,
+          pageBackground,
         },
+        bandSurface: {
+          tileBackground: wordBackground,
+          tileOpacity: slotOpacity,
+          pageBackground,
+        },
+        wordFontSizePx: Number.parseFloat(wordStyle.fontSize),
+        wordFontWeight: Number(wordStyle.fontWeight),
+        bannerOpacity: Number(getComputedStyle(banner).opacity),
+        slot: toBox(slotElement),
+        band: toBox(word),
+        caption: toBox(caption),
+        word: { x: wordRect.x, y: wordRect.y, width: wordRect.width, height: wordRect.height },
       };
     },
     { banner: OFFLINE_BANNER_TAG, caption: BUTTON_FACE_CAPTION_TAG, value: BUTTON_FACE_VALUE_TAG },
   );
+}
+
+const LARGE_TEXT_MIN_SIZE_PX = 18.66;
+const LARGE_TEXT_MIN_WEIGHT = 700;
+const LARGE_TEXT_MIN_CONTRAST = 3;
+const TEXT_MIN_CONTRAST = 4.5;
+
+export function wordMinimumContrast(fontSizePx: number, fontWeight: number): number {
+  return fontSizePx >= LARGE_TEXT_MIN_SIZE_PX && fontWeight >= LARGE_TEXT_MIN_WEIGHT
+    ? LARGE_TEXT_MIN_CONTRAST
+    : TEXT_MIN_CONTRAST;
 }
 
 export interface MutationProbe {

@@ -54,6 +54,7 @@ import {
   sameFrame,
   slotAt,
   slotsWith,
+  wordMinimumContrast,
   type FuelFitSelectors,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
@@ -135,7 +136,6 @@ const FOCUSABLE_ELEMENT_SELECTOR =
   'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
 const MIN_GRAPHIC_CONTRAST = 3;
 const MIN_TEXT_CONTRAST = 4.5;
-const OFFLINE_WORD_MIN_CONTRAST = 3;
 const OFFLINE_CAPTION_MIN_CONTRAST = 4.5;
 const SLOT_OFFLINE_OPACITY = 0.55;
 const TAB_PRESSES = 4;
@@ -835,11 +835,11 @@ for (const viewport of VIEWPORTS) {
         await expect(slot.locator(BUTTON_FACE_TAG), label).toHaveCount(0);
         const report = await readOfflineBanner(slot);
         expect(report.surface.tileOpacity, label).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
-        const wordRatio = contrastOnTile(report.wordColor, report.surface);
+        const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
         expect(
           wordRatio,
           `${caption} OFFLINE word contrast ${wordRatio.toFixed(2)}:1`,
-        ).toBeGreaterThanOrEqual(OFFLINE_WORD_MIN_CONTRAST);
+        ).toBeGreaterThanOrEqual(wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight));
         const captionRatio = contrastOnTile(report.captionColor, report.surface);
         expect(
           captionRatio,

@@ -58,6 +58,7 @@ import {
   recordActionRequests,
   slotAt,
   slotsWith,
+  wordMinimumContrast,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import {
@@ -275,7 +276,6 @@ const VALUE_BUDGET_MS = 1000;
 const POLL_INTERVAL_MS = 50;
 const MIN_ART_CONTRAST = 3;
 const MIN_TEXT_CONTRAST = 4.5;
-const OFFLINE_WORD_MIN_CONTRAST = 3;
 const SLOT_OFFLINE_OPACITY = 0.55;
 const RESPONSE_SETTLE_MS = 150;
 const WARNING_STILL_VISIBLE_MS = 1300;
@@ -896,9 +896,9 @@ for (const viewport of VIEWPORTS) {
 
       const report = await readOfflineBanner(slot);
       expect(report.surface.tileOpacity).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
-      const wordRatio = contrastOnTile(report.wordColor, report.surface);
+      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
       expect(wordRatio, `OFFLINE word contrast ${wordRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
-        OFFLINE_WORD_MIN_CONTRAST,
+        wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight),
       );
       const captionRatio = contrastOnTile(report.captionColor, report.surface);
       expect(captionRatio, `GEAR caption contrast ${captionRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(

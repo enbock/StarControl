@@ -60,6 +60,7 @@ import {
   sitsOutsideTheButton,
   slotAt,
   slotsWith,
+  wordMinimumContrast,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import {
@@ -169,7 +170,6 @@ const ACCEPTED_OUTCOME_BODY = '{"status":"accepted"}';
 const REFUSED_OUTCOME_BODY = '{"status":"refused","reason":"not-available"}';
 const MIN_TEXT_CONTRAST = 4.5;
 const MIN_RING_CONTRAST = 3;
-const OFFLINE_WORD_MIN_CONTRAST = 3;
 const OFFLINE_CAPTION_MIN_CONTRAST = 4.5;
 const SLOT_OFFLINE_OPACITY = 0.55;
 const CYCLE_TIMEOUT_MS = 8000;
@@ -946,11 +946,11 @@ for (const viewport of VIEWPORTS) {
 
       const report = await readOfflineBanner(slot);
       expect(report.surface.tileOpacity).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
-      const wordRatio = contrastOnTile(report.wordColor, report.surface);
+      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
       expect(
         wordRatio,
         `DECOUPLE OFFLINE word contrast ${wordRatio.toFixed(2)}:1`,
-      ).toBeGreaterThanOrEqual(OFFLINE_WORD_MIN_CONTRAST);
+      ).toBeGreaterThanOrEqual(wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight));
       const captionRatio = contrastOnTile(report.captionColor, report.surface);
       expect(
         captionRatio,

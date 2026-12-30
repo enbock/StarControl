@@ -1,6 +1,12 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { compositeOver, contrastRatio, parseRgbColor, withOpacity } from './support/contrast.js';
+import {
+  compositeOver,
+  contrastOnTile,
+  contrastRatio,
+  parseRgbColor,
+  withOpacity,
+} from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
   LAYOUT_DECK_URL,
@@ -43,9 +49,11 @@ import {
   mockLayoutEndpoint,
   openDeckViewHarness,
   openPickerForSlot,
+  readOfflineBanner,
   recordActionRequests,
   slotAt,
   slotsWith,
+  wordMinimumContrast,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import {
@@ -92,22 +100,8 @@ interface FaceLayoutReport {
   readonly faceInsideSlot: boolean;
 }
 
-interface OfflineBannerReport {
-  readonly wordColor: string;
-  readonly captionColor: string;
-  readonly slotOpacity: number;
-  readonly slotBackground: string;
-  readonly pageBackground: string;
-}
-
 interface FaceSelectors {
   readonly face: string;
-  readonly caption: string;
-  readonly value: string;
-}
-
-interface BannerSelectors {
-  readonly banner: string;
   readonly caption: string;
   readonly value: string;
 }
@@ -122,7 +116,6 @@ const CYCLE_TIMEOUT_MS = 8000;
 const POLL_INTERVAL_MS = 50;
 const MIN_TEXT_CONTRAST = 4.5;
 const MIN_MUTED_CONTRAST = 3;
-const OFFLINE_WORD_MIN_CONTRAST = 3;
 const OFFLINE_CAPTION_MIN_CONTRAST = 4.5;
 const SLOT_OFFLINE_OPACITY = 0.55;
 
@@ -484,17 +477,13 @@ for (const viewport of VIEWPORTS) {
       await expect(slot.locator(DECK_BUTTON_TAG)).toHaveCount(0);
       await expect(slot.locator(BUTTON_FACE_TAG)).toHaveCount(0);
 
-      const report = await readOfflineBanner(slot, {
-        banner: OFFLINE_BANNER_TAG,
-        caption: BUTTON_FACE_CAPTION_TAG,
-        value: BUTTON_FACE_VALUE_TAG,
-      });
-      expect(report.slotOpacity).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
-      const wordRatio = slotOverPageContrast(report.wordColor, report);
+      const report = await readOfflineBanner(slot);
+      expect(report.surface.tileOpacity).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
+      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
       expect(wordRatio, `OFFLINE word contrast ${wordRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
-        OFFLINE_WORD_MIN_CONTRAST,
+        wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight),
       );
-      const captionRatio = slotOverPageContrast(report.captionColor, report);
+      const captionRatio = contrastOnTile(report.captionColor, report.surface);
       expect(captionRatio, `QDRIVE caption contrast ${captionRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
         OFFLINE_CAPTION_MIN_CONTRAST,
       );
@@ -712,41 +701,6 @@ function expectTextFit(metrics: FaceTextMetrics, label: string): void {
   expect(metrics.scrollHeight, `${label}: scrollHeight within clientHeight`).toBeLessThanOrEqual(
     metrics.clientHeight,
   );
-}
-
-function readOfflineBanner(slot: Locator, tags: BannerSelectors): Promise<OfflineBannerReport> {
-  return slot.evaluate((slotElement, tagNames) => {
-    const banner = slotElement.querySelector(tagNames.banner);
-    if (!(banner instanceof HTMLElement)) {
-      throw new Error(`The slot has no <${tagNames.banner}> element.`);
-    }
-    const caption = banner.querySelector(tagNames.caption);
-    const word = banner.querySelector(tagNames.value);
-    if (!(caption instanceof HTMLElement) || !(word instanceof HTMLElement)) {
-      throw new Error('The offline banner needs a caption and a value element.');
-    }
-    const slotStyle = getComputedStyle(slotElement);
-    return {
-      wordColor: getComputedStyle(word).color,
-      captionColor: getComputedStyle(caption).color,
-      slotOpacity: Number(slotStyle.opacity),
-      slotBackground: slotStyle.backgroundColor,
-      pageBackground: getComputedStyle(document.body).backgroundColor,
-    };
-  }, tags);
-}
-
-function slotOverPageContrast(color: string, report: OfflineBannerReport): number {
-  const pageBackground = parseRgbColor(report.pageBackground);
-  const tileOverPage = compositeOver(
-    withOpacity(parseRgbColor(report.slotBackground), report.slotOpacity),
-    pageBackground,
-  );
-  const textOverTile = compositeOver(
-    withOpacity(parseRgbColor(color), report.slotOpacity),
-    tileOverPage,
-  );
-  return contrastRatio(textOverTile, tileOverPage);
 }
 
 async function expectEmptySlots(page: Page, fromIndex: number, toIndex: number): Promise<void> {
