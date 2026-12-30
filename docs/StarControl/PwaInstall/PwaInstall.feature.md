@@ -31,7 +31,7 @@ PwaInstall has its own Tasks folder and numbering (`Tasks/<NN>-<Slug>.task.md`);
 - [x] [Task 07 — HTTPS in NodeWebServer](./Tasks/07-HttpsNodeWebServer.task.md) — depends on: Task 05, Task 06 — size: M
 - [x] [Task 08 — HTTPS wiring and startup in ServerMain](./Tasks/08-HttpsServerMain.task.md) — depends on: Task 07 — size: S
 - [x] [Task 09 — README: HTTPS variables and phone-trust notes](./Tasks/09-HttpsReadme.task.md) — depends on: none — size: S
-- [ ] [Task 10 — Playwright HTTPS acceptance spec](./Tasks/10-HttpsAcceptanceSpec.task.md) — depends on: Task 08 (and Task 05's certificate fixture) — size: M
+- [x] [Task 10 — Playwright HTTPS acceptance spec](./Tasks/10-HttpsAcceptanceSpec.task.md) — depends on: Task 08 (and Task 05's certificate fixture) — size: M
 
 ## Suggested Implementation Order
 
