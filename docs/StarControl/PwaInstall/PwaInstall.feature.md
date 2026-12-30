@@ -21,7 +21,7 @@ PwaInstall has its own Tasks folder and numbering (`Tasks/<NN>-<Slug>.task.md`);
 
 - [x] [Task 01 — App icon assets](./Tasks/01-AppIconAssets.task.md) — depends on: none — size: S
 - [x] [Task 02 — Web app manifest, MIME type and page head](./Tasks/02-ManifestAndPageHead.task.md) — depends on: Task 01 — size: S
-- [ ] [Task 03 — Minimal service worker and registration](./Tasks/03-ServiceWorkerAndRegistration.task.md) — depends on: Task 02 — size: M
+- [x] [Task 03 — Minimal service worker and registration](./Tasks/03-ServiceWorkerAndRegistration.task.md) — depends on: Task 02 — size: M
 - [ ] [Task 04 — PwaInstall acceptance tests](./Tasks/04-PwaAcceptanceTests.task.md) — depends on: Task 03 — size: M
 
 ## Suggested Implementation Order

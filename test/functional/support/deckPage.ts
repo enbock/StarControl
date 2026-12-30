@@ -163,6 +163,18 @@ export async function openDeckAt(page: Page, url: string): Promise<void> {
   await expect(page.locator('deck-page')).toBeVisible();
   await expect(page.locator('deck-slot')).toHaveCount(SLOT_COUNT);
   await awaitFontsReady(page);
+  await awaitServiceWorkerActive(page);
+}
+
+export async function awaitServiceWorkerActive(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (navigator.serviceWorker.controller === null) {
+      await new Promise<void>((resolve) => {
+        navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
+      });
+    }
+  });
 }
 
 export async function awaitFontsReady(page: Page): Promise<void> {

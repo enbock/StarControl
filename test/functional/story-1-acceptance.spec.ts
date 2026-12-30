@@ -45,10 +45,6 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator('deck-page')).toBeVisible();
       await expect(page.locator('deck-slot:visible')).toHaveCount(SLOT_COUNT);
       await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
-      const serviceWorkerController = await page.evaluate(
-        () => navigator.serviceWorker?.controller ?? null,
-      );
-      expect(serviceWorkerController).toBeNull();
     });
 
     test('AC 2: Given the deck page is loaded, then it is laid out for landscape orientation (Fairphone 6, 1224 × 2700 px) and the deck fills the screen without horizontal or vertical scrolling', async ({

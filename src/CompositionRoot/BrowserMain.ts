@@ -50,6 +50,14 @@ function startDeck(): void {
   page.useDeckServices({ buttonPlugins: createDeckButtonRegistry(), actionClient, layoutClient, scheduler });
   mirror.subscribe((state) => page.showState(state));
   link.start();
+  registerServiceWorker();
+}
+
+function registerServiceWorker(): void {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) {
+    return;
+  }
+  void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
 }
 
 function findDeckPage(): DeckPageView | undefined {
