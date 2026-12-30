@@ -116,6 +116,7 @@ export interface DeckViewHarnessSession {
   readonly sentMessages: readonly string[];
   readonly servedIcons: readonly string[];
   readonly servedFonts: readonly string[];
+  readonly servedAssets: readonly string[];
   send(state: StateSnapshotMessage): Promise<void>;
 }
 
@@ -137,6 +138,10 @@ const FONT_FILE_NAME_PATTERN = /^[A-Za-z0-9_.-]+\.(ttf|txt)$/;
 const TTF_FILE_EXTENSION = '.ttf';
 const TTF_CONTENT_TYPE = 'font/ttf';
 const TXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
+const HARNESS_ASSET_ROUTE = '**/assets/*.svg';
+const HARNESS_ASSET_DIRECTORY = 'dist/site/assets';
+const ASSET_FILE_NAME_PATTERN = /^[A-Za-z0-9_.-]+\.svg$/;
+const ASSET_CONTENT_TYPE = 'image/svg+xml';
 const MISSING_FILE_STATUS = 404;
 const ACTION_PATH = '/action';
 const LAYOUT_PATH = '/layout';
@@ -174,6 +179,7 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
   const sentMessages: string[] = [];
   const servedIcons: string[] = [];
   const servedFonts: string[] = [];
+  const servedAssets: string[] = [];
   await page.route(HARNESS_PAGE_ROUTE, (route) =>
     route.fulfill({ contentType: 'text/html', body: HARNESS_HTML }),
   );
@@ -191,6 +197,7 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
   });
   await page.route(HARNESS_ICON_ROUTE, (route) => fulfilIconRoute(route, servedIcons));
   await page.route(HARNESS_FONT_ROUTE, (route) => fulfilFontRoute(route, servedFonts));
+  await page.route(HARNESS_ASSET_ROUTE, (route) => fulfilAssetRoute(route, servedAssets));
   const response = await page.goto(DECK_VIEW_HARNESS_PAGE_URL);
   expect(response?.status()).toBe(200);
   await awaitFontsReady(page);
@@ -198,6 +205,7 @@ export async function openDeckViewHarness(page: Page): Promise<DeckViewHarnessSe
     sentMessages,
     servedIcons,
     servedFonts,
+    servedAssets,
     async send(state: StateSnapshotMessage): Promise<void> {
       const socket = await connected.promise;
       socket.send(stateMessageText(state));
@@ -229,6 +237,19 @@ async function fulfilFontRoute(route: Route, servedFonts: string[]): Promise<voi
     contentType: fontFileName.endsWith(TTF_FILE_EXTENSION) ? TTF_CONTENT_TYPE : TXT_CONTENT_TYPE,
   });
   servedFonts.push(fontFileName);
+}
+
+async function fulfilAssetRoute(route: Route, servedAssets: string[]): Promise<void> {
+  const assetFileName = fileNameOf(route.request().url());
+  if (!ASSET_FILE_NAME_PATTERN.test(assetFileName)) {
+    await route.fulfill({ status: MISSING_FILE_STATUS, body: '' });
+    return;
+  }
+  await route.fulfill({
+    path: `${HARNESS_ASSET_DIRECTORY}/${assetFileName}`,
+    contentType: ASSET_CONTENT_TYPE,
+  });
+  servedAssets.push(assetFileName);
 }
 
 function fileNameOf(requestUrl: string): string {
@@ -452,6 +473,37 @@ export function readOutline(root: Locator): Promise<OutlineReport> {
   return root.evaluate((element) => {
     const style = getComputedStyle(element);
     return { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset };
+  });
+}
+
+export interface TypographyReport {
+  readonly fontFamily: string;
+  readonly fontWeight: string;
+  readonly fontSizePx: number;
+  readonly lineHeightPx: number;
+  readonly letterSpacingPx: number;
+  readonly color: string;
+  readonly backgroundColor: string;
+  readonly boxShadow: string;
+  readonly scrollHeight: number;
+  readonly clientHeight: number;
+}
+
+export function readTypography(locator: Locator): Promise<TypographyReport> {
+  return locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      fontFamily: style.fontFamily,
+      fontWeight: style.fontWeight,
+      fontSizePx: Number.parseFloat(style.fontSize),
+      lineHeightPx: Number.parseFloat(style.lineHeight),
+      letterSpacingPx: Number.parseFloat(style.letterSpacing),
+      color: style.color,
+      backgroundColor: style.backgroundColor,
+      boxShadow: style.boxShadow,
+      scrollHeight: element.scrollHeight,
+      clientHeight: element.clientHeight,
+    };
   });
 }
 

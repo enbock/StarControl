@@ -63,6 +63,8 @@ The settings button's glyph is the Material Design "settings" icon, licensed und
 
 The deck typeface is Saira Condensed (Light 300 and Bold 700) from `google/fonts` (`ofl/sairacondensed`, commit `c8e951a1`), used under the SIL Open Font License 1.1. The font files and the licence text are in `src/Application/Deck/View/Fonts/`, and the server ships the licence as `/fonts/OFL.txt`.
 
+The contour-line page background `src/Application/Deck/View/Assets/contour.svg` is own work of this project.
+
 StarControl is an unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games.
 
 ## Test

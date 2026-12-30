@@ -22,9 +22,23 @@
 
 :root {
   color-scheme: dark;
-  --deck-bg: #0b1016;
-  --slot-bg: #1a222c;
+  --deck-bg: #1a232d;
+  --page-contour: #26313d;
+  --slot-bg: #0e141b;
   --slot-edge: #2c3947;
+  --tile-radius: max(8px, 2.6vmin);
+  --tile-ring-width: max(2px, 0.55vmin);
+  --placeholder-ring-color: var(--slot-edge);
+  --font-value-weight: 300;
+  --font-label-weight: 700;
+  --caption-size: clamp(0.55rem, 1.2vmin, 1rem);
+  --value-size: clamp(1rem, 3.6vmin, 3.2rem);
+  --label-size: clamp(0.62rem, 1.5vmin, 1.15rem);
+  --value-secondary-size: clamp(0.85rem, 2.4vmin, 2rem);
+  --face-padding: clamp(0.35rem, 1.4vmin, 0.9rem);
+  --offline-band-bg: #070b10;
+  --offline-band-color: #d5e0ea;
+  --offline-band-padding: clamp(0.25rem, 0.7vmin, 0.6rem);
   --slot-empty-opacity: 0.4;
   --slot-offline-opacity: 0.55;
   --offline-color: #dfe7ef;
@@ -79,6 +93,7 @@ deck-page {
   block-size: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   overflow: hidden;
+  background: var(--deck-bg) url("/assets/contour.svg") center / cover no-repeat;
 }
 
 deck-grid {
@@ -95,14 +110,14 @@ deck-slot {
   display: block;
   min-inline-size: 0;
   min-block-size: 0;
-  border-radius: clamp(6px, 1vmin, 14px);
+  border-radius: var(--tile-radius);
 }
 
 deck-slot[data-state="empty"],
 deck-slot[data-state="button"],
 deck-slot[data-state="offline"] {
   background: var(--slot-bg);
-  box-shadow: inset 0 0 0 1px var(--slot-edge);
+  box-shadow: inset 0 0 0 var(--tile-ring-width) var(--placeholder-ring-color);
 }
 
 deck-slot[data-state="empty"] {
@@ -127,11 +142,11 @@ button-face {
   box-sizing: border-box;
   inline-size: 100%;
   block-size: 100%;
-  padding: clamp(0.35rem, 1.3vmin, 0.85rem);
+  padding: var(--face-padding);
   border: 0;
   border-radius: inherit;
   background: var(--slot-bg);
-  box-shadow: inset 0 0 0 2px var(--button-accent);
+  box-shadow: inset 0 0 0 var(--tile-ring-width) var(--button-accent);
   color: var(--button-value-color);
   font: inherit;
   appearance: none;
@@ -206,9 +221,10 @@ deck-button > button-face[data-state="critical"] {
 button-face-caption {
   display: block;
   color: var(--button-caption-color);
-  font-weight: 700;
-  font-size: clamp(0.65rem, 1.6vmin, 0.95rem);
+  font-weight: var(--font-label-weight);
+  font-size: var(--caption-size);
   letter-spacing: 0.08em;
+  line-height: 1.1;
   white-space: nowrap;
 }
 
@@ -223,11 +239,11 @@ button-face-content {
 
 button-face-value {
   display: block;
-  font-weight: 700;
-  font-size: clamp(1.1rem, 4vmin, 2rem);
+  font-weight: var(--font-value-weight);
+  font-size: var(--value-size);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 gear-art {
@@ -374,8 +390,8 @@ fuel-arc {
     conic-gradient(from 225deg, var(--fuel-track-color) 0 270deg, transparent 270deg);
   mask-image: radial-gradient(closest-side, transparent calc(100% - var(--fuel-arc-thickness)), #000 calc(100% - var(--fuel-arc-thickness)));
 }
-fuel-value { grid-area: 1 / 1; display: block; color: var(--button-value-color); font-weight: 700; font-size: clamp(0.95rem, 3vmin, 1.6rem); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
-fuel-end { position: absolute; inset-block-end: 0; display: block; color: var(--button-caption-color); font-weight: 700; font-size: clamp(0.62rem, 1.6vmin, 0.9rem); line-height: 1; }
+fuel-value { grid-area: 1 / 1; display: block; color: var(--button-value-color); font-weight: var(--font-value-weight); font-size: clamp(0.95rem, 3vmin, 1.6rem); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
+fuel-end { position: absolute; inset-block-end: 0; display: block; color: var(--button-caption-color); font-weight: var(--font-label-weight); font-size: clamp(0.62rem, 1.6vmin, 0.9rem); line-height: 1; }
 fuel-end[data-end="empty"] { inset-inline-start: 10%; }
 fuel-end[data-end="full"] { inset-inline-end: 10%; }
 
@@ -415,7 +431,7 @@ deck-action-warning {
   pointer-events: none;
   background: var(--action-warning-bg);
   color: var(--action-warning-color);
-  font-weight: 700;
+  font-weight: var(--font-label-weight);
   font-size: clamp(0.9rem, 1.8vmin, 1.3rem);
 }
 
@@ -462,7 +478,7 @@ deck-settings-button svg {
 }
 
 deck-button > button:focus-visible {
-  outline-offset: -6px;
+  outline-offset: calc(-1 * var(--tile-ring-width) - 5px);
 }
 
 edit-mode-indicator {
@@ -470,7 +486,7 @@ edit-mode-indicator {
   min-block-size: 1em;
   margin-inline-end: auto;
   color: var(--state-caution-color);
-  font-weight: 700;
+  font-weight: var(--font-label-weight);
   font-size: clamp(0.75rem, 1.8vmin, 1.1rem);
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -497,7 +513,7 @@ deck-slot > button[data-slot-edit] {
 }
 
 deck-slot > button[data-slot-edit]:focus-visible {
-  outline-offset: -6px;
+  outline-offset: calc(-1 * var(--tile-ring-width) - 5px);
 }
 
 deck-page[data-edit-mode="on"] deck-slot::after {
@@ -526,7 +542,7 @@ deck-picker {
 dialog {
   padding: 0;
   border: 1px solid var(--slot-edge);
-  border-radius: clamp(10px, 1.6vmin, 18px);
+  border-radius: var(--tile-radius);
   background: var(--slot-bg);
   color: var(--button-value-color);
   inline-size: min(92vw, 70rem);
@@ -549,7 +565,7 @@ picker-surface {
 
 picker-heading {
   display: block;
-  font-weight: 700;
+  font-weight: var(--font-label-weight);
   font-size: clamp(1rem, 2.6vmin, 1.5rem);
 }
 
@@ -572,10 +588,16 @@ picker-surface button {
   box-shadow: inset 0 0 0 1px var(--slot-edge);
   color: var(--button-value-color);
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--font-label-weight);
   text-align: start;
   appearance: none;
   cursor: pointer;
+}
+
+picker-heading,
+picker-surface button,
+picker-error {
+  line-height: 1.2;
 }
 
 picker-surface button:focus-visible {
@@ -602,7 +624,7 @@ picker-error {
   display: block;
   grid-column: 1 / -1;
   color: var(--state-caution-color);
-  font-weight: 700;
+  font-weight: var(--font-label-weight);
 }
 
 picker-error[hidden] {
