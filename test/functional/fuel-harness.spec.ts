@@ -1,6 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import type { JSHandle, Locator, Page } from '@playwright/test';
-import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
+import { contrastOnTile, rgbStringOf } from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
   VIEWPORTS,
@@ -45,6 +45,7 @@ import {
   mockActionEndpoint,
   observeSnapshotWrites,
   openDeckViewHarness,
+  readFuelFit,
   readFuelTile,
   resetProbe,
   rootAttributeNames,
@@ -53,6 +54,7 @@ import {
   slotAt,
   slotStateWriteCount,
   slotsWith,
+  type FuelFitSelectors,
   type MutationProbe,
   type MutationProbeSelectors,
 } from './support/deckViewPage.js';
@@ -80,35 +82,6 @@ interface FitCheckpoint {
   readonly state: string;
   readonly valueText: string;
   readonly arcColour: string | null;
-}
-
-interface FuelFitReport {
-  readonly face: Box;
-  readonly caption: Box;
-  readonly captionLineCount: number;
-  readonly captionColor: string;
-  readonly content: Box;
-  readonly dial: Box | null;
-  readonly arc: Box | null;
-  readonly arcThickness: number | null;
-  readonly value: Box | null;
-  readonly ends: readonly Box[];
-  readonly contentScrollWidth: number;
-  readonly contentClientWidth: number;
-  readonly contentScrollHeight: number;
-  readonly contentClientHeight: number;
-  readonly surface: Surface;
-}
-
-interface FuelFitSelectors {
-  readonly rootSelector: string;
-  readonly contentTag: string;
-  readonly captionTag: string;
-  readonly dialTag: string;
-  readonly arcTag: string;
-  readonly valueTag: string;
-  readonly faceValueTag: string;
-  readonly endTag: string;
 }
 
 interface FuelBoxes {
@@ -581,7 +554,6 @@ test('sends no action on a click or tap on the fuel tiles, never focuses them wi
   await page.waitForTimeout(NEGATIVE_SETTLE_MS);
 
   expect(endpoint.requests).toEqual([]);
-  expect(endpoint.count()).toBe(0);
   expect(await page.locator(ACTION_WARNING_TAG).count()).toBe(0);
   for (const slot of [h2Slot, qtSlot]) {
     await expect(slot.locator(ROOT_BUTTON_TAG)).toHaveCount(0);
@@ -623,7 +595,7 @@ for (const viewport of VIEWPORTS) {
         await expect(slot.locator(FUEL_VALUE_TAG), label).toHaveText(checkpoint.valueText);
       }
 
-      const fit = await readFuelFit(slot);
+      const fit = await readFuelFit(slot, FIT_SELECTORS);
       const tile = await readFuelTile(slot);
       expect(fit.captionLineCount, `${label}: the caption renders on one line`).toBe(1);
       expect(
@@ -824,54 +796,4 @@ function requireBox(box: Box | null, description: string): Box {
 async function awaitProcessedSnapshot(page: Page, probe: JSHandle<MutationProbe>): Promise<void> {
   await expect.poll(() => slotStateWriteCount(probe)).toBeGreaterThan(0);
   await drainMicrotasks(page);
-}
-
-function readFuelFit(slot: Locator): Promise<FuelFitReport> {
-  return slot.evaluate((slotElement, selectors) => {
-    const toBox = (element: Element): Box => {
-      const rect = element.getBoundingClientRect();
-      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-    };
-    const boxOfQuery = (scope: Element, tag: string): Box | null => {
-      const element = scope.querySelector(tag);
-      return element === null ? null : toBox(element);
-    };
-    const root = slotElement.querySelector(selectors.rootSelector);
-    if (!(root instanceof HTMLElement)) {
-      throw new Error('The fuel slot has no button-face root.');
-    }
-    const content = root.querySelector(selectors.contentTag);
-    const caption = root.querySelector(selectors.captionTag);
-    if (!(content instanceof HTMLElement) || !(caption instanceof HTMLElement)) {
-      throw new Error('The fuel tile is missing its content or caption.');
-    }
-    const range = document.createRange();
-    range.selectNodeContents(caption);
-    const arc = root.querySelector(selectors.arcTag);
-    const maskImage = arc instanceof HTMLElement ? getComputedStyle(arc).maskImage : '';
-    const thicknessMatch = /calc\(100% - (\d+(?:\.\d+)?)px\)/.exec(maskImage);
-    const slotStyle = getComputedStyle(slotElement);
-    return {
-      face: toBox(root),
-      caption: toBox(caption),
-      captionLineCount: range.getClientRects().length,
-      captionColor: getComputedStyle(caption).color,
-      content: toBox(content),
-      dial: boxOfQuery(root, selectors.dialTag),
-      arc: arc === null ? null : toBox(arc),
-      arcThickness: thicknessMatch === null ? null : Number(thicknessMatch[1]),
-      value:
-        boxOfQuery(root, selectors.valueTag) ?? boxOfQuery(content, selectors.faceValueTag),
-      ends: Array.from(root.querySelectorAll(selectors.endTag)).map(toBox),
-      contentScrollWidth: content.scrollWidth,
-      contentClientWidth: content.clientWidth,
-      contentScrollHeight: content.scrollHeight,
-      contentClientHeight: content.clientHeight,
-      surface: {
-        tileBackground: slotStyle.backgroundColor,
-        tileOpacity: Number(slotStyle.opacity),
-        pageBackground: getComputedStyle(document.body).backgroundColor,
-      },
-    };
-  }, FIT_SELECTORS);
 }

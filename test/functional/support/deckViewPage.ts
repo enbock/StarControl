@@ -137,6 +137,8 @@ const BUTTON_TAG = 'button';
 const TYPE_ATTRIBUTE = 'type';
 const ARIA_LABEL_ATTRIBUTE = 'aria-label';
 const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
+const ARIA_PRESSED_ATTRIBUTE = 'aria-pressed';
+const ARIA_LIVE_ATTRIBUTE = 'aria-live';
 
 const HARNESS_HTML = `<!doctype html>
 <html lang="en">
@@ -792,7 +794,12 @@ export interface FuelTileReport {
   readonly hasArt: boolean;
   readonly endCount: number;
   readonly ends: readonly { end: string | null; text: string | null; ariaHidden: string | null }[];
+  readonly arcAriaHidden: string | null;
+  readonly accessibleText: string;
   readonly faceText: string;
+  readonly ariaPressed: string | null;
+  readonly ariaLabel: string | null;
+  readonly liveRegions: readonly string[];
 }
 
 interface FuelTileSelectors {
@@ -810,6 +817,9 @@ interface FuelTileSelectors {
   readonly accentProperty: string;
   readonly endAttribute: string;
   readonly hiddenAttribute: string;
+  readonly pressedAttribute: string;
+  readonly accessibleNameAttribute: string;
+  readonly liveAttribute: string;
 }
 
 const FUEL_TILE_SELECTORS: FuelTileSelectors = {
@@ -827,6 +837,9 @@ const FUEL_TILE_SELECTORS: FuelTileSelectors = {
   accentProperty: '--button-accent',
   endAttribute: 'data-end',
   hiddenAttribute: ARIA_HIDDEN_ATTRIBUTE,
+  pressedAttribute: ARIA_PRESSED_ATTRIBUTE,
+  accessibleNameAttribute: ARIA_LABEL_ATTRIBUTE,
+  liveAttribute: ARIA_LIVE_ATTRIBUTE,
 };
 
 export function readFuelTile(slot: Locator): Promise<FuelTileReport> {
@@ -885,6 +898,28 @@ export function readFuelTile(slot: Locator): Promise<FuelTileReport> {
       text: end.textContent,
       ariaHidden: end.getAttribute(selectors.hiddenAttribute),
     }));
+    const accessibleTextOf = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return node.textContent ?? '';
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        return '';
+      }
+      const element = node as Element;
+      if (element.getAttribute(selectors.hiddenAttribute) === 'true') {
+        return '';
+      }
+      return Array.from(element.childNodes).map(accessibleTextOf).join('');
+    };
+    const liveRegions: string[] = [];
+    let current: Element | null = root;
+    while (current !== null) {
+      const live = current.getAttribute(selectors.liveAttribute);
+      if (live !== null) {
+        liveRegions.push(`${current.localName}=${live}`);
+      }
+      current = current.parentElement;
+    }
     return {
       rootTag: root.localName,
       state: root.getAttribute(selectors.stateAttribute),
@@ -901,9 +936,129 @@ export function readFuelTile(slot: Locator): Promise<FuelTileReport> {
       hasArt: art !== null,
       endCount: ends.length,
       ends,
+      arcAriaHidden: arc === null ? null : arc.getAttribute(selectors.hiddenAttribute),
+      accessibleText: accessibleTextOf(root),
       faceText: root.textContent ?? '',
+      ariaPressed: root.getAttribute(selectors.pressedAttribute),
+      ariaLabel: root.getAttribute(selectors.accessibleNameAttribute),
+      liveRegions,
     };
   }, FUEL_TILE_SELECTORS);
+}
+
+export interface FuelFitReport {
+  readonly face: Box;
+  readonly caption: Box;
+  readonly captionLineCount: number;
+  readonly captionColor: string;
+  readonly content: Box;
+  readonly dial: Box | null;
+  readonly arc: Box | null;
+  readonly arcThickness: number | null;
+  readonly value: Box | null;
+  readonly ends: readonly Box[];
+  readonly contentScrollWidth: number;
+  readonly contentClientWidth: number;
+  readonly contentScrollHeight: number;
+  readonly contentClientHeight: number;
+  readonly surface: Surface;
+}
+
+export interface FuelFitSelectors {
+  readonly rootSelector: string;
+  readonly contentTag: string;
+  readonly captionTag: string;
+  readonly dialTag: string;
+  readonly arcTag: string;
+  readonly valueTag: string;
+  readonly faceValueTag: string;
+  readonly endTag: string;
+}
+
+export function readFuelFit(
+  slot: Locator,
+  selectors: FuelFitSelectors,
+): Promise<FuelFitReport> {
+  return slot.evaluate((slotElement, fitSelectors) => {
+    const toBox = (element: Element): Box => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    };
+    const boxOfQuery = (scope: Element, tag: string): Box | null => {
+      const element = scope.querySelector(tag);
+      return element === null ? null : toBox(element);
+    };
+    const root = slotElement.querySelector(fitSelectors.rootSelector);
+    if (!(root instanceof HTMLElement)) {
+      throw new Error('The fuel slot has no button-face root.');
+    }
+    const content = root.querySelector(fitSelectors.contentTag);
+    const caption = root.querySelector(fitSelectors.captionTag);
+    if (!(content instanceof HTMLElement) || !(caption instanceof HTMLElement)) {
+      throw new Error('The fuel tile is missing its content or caption.');
+    }
+    const range = document.createRange();
+    range.selectNodeContents(caption);
+    const arc = root.querySelector(fitSelectors.arcTag);
+    const maskImage = arc instanceof HTMLElement ? getComputedStyle(arc).maskImage : '';
+    const thicknessMatch = /calc\(100% - (\d+(?:\.\d+)?)px\)/.exec(maskImage);
+    const slotStyle = getComputedStyle(slotElement);
+    return {
+      face: toBox(root),
+      caption: toBox(caption),
+      captionLineCount: range.getClientRects().length,
+      captionColor: getComputedStyle(caption).color,
+      content: toBox(content),
+      dial: boxOfQuery(root, fitSelectors.dialTag),
+      arc: arc === null ? null : toBox(arc),
+      arcThickness: thicknessMatch === null ? null : Number(thicknessMatch[1]),
+      value:
+        boxOfQuery(root, fitSelectors.valueTag) ?? boxOfQuery(content, fitSelectors.faceValueTag),
+      ends: Array.from(root.querySelectorAll(fitSelectors.endTag)).map(toBox),
+      contentScrollWidth: content.scrollWidth,
+      contentClientWidth: content.clientWidth,
+      contentScrollHeight: content.scrollHeight,
+      contentClientHeight: content.clientHeight,
+      surface: {
+        tileBackground: slotStyle.backgroundColor,
+        tileOpacity: Number(slotStyle.opacity),
+        pageBackground: getComputedStyle(document.body).backgroundColor,
+      },
+    };
+  }, selectors);
+}
+
+export interface OfflineBannerReport {
+  readonly wordColor: string;
+  readonly captionColor: string;
+  readonly surface: Surface;
+}
+
+export function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
+  return slot.evaluate(
+    (slotElement, tags) => {
+      const banner = slotElement.querySelector(tags.banner);
+      if (!(banner instanceof HTMLElement)) {
+        throw new Error(`The slot has no <${tags.banner}> element.`);
+      }
+      const caption = banner.querySelector(tags.caption);
+      const word = banner.querySelector(tags.value);
+      if (!(caption instanceof HTMLElement) || !(word instanceof HTMLElement)) {
+        throw new Error('The offline banner needs a caption and a value element.');
+      }
+      const slotStyle = getComputedStyle(slotElement);
+      return {
+        wordColor: getComputedStyle(word).color,
+        captionColor: getComputedStyle(caption).color,
+        surface: {
+          tileBackground: slotStyle.backgroundColor,
+          tileOpacity: Number(slotStyle.opacity),
+          pageBackground: getComputedStyle(document.body).backgroundColor,
+        },
+      };
+    },
+    { banner: OFFLINE_BANNER_TAG, caption: BUTTON_FACE_CAPTION_TAG, value: BUTTON_FACE_VALUE_TAG },
+  );
 }
 
 export interface MutationProbe {

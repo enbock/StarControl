@@ -53,6 +53,7 @@ import {
   mockLayoutEndpoint,
   openDeckViewHarness,
   openPickerForSlot,
+  readOfflineBanner,
   readOutline,
   recordActionRequests,
   slotAt,
@@ -110,12 +111,6 @@ interface GearFaceReport {
   readonly contentClientWidth: number;
   readonly contentScrollHeight: number;
   readonly contentClientHeight: number;
-  readonly surface: Surface;
-}
-
-interface OfflineBannerReport {
-  readonly wordColor: string;
-  readonly captionColor: string;
   readonly surface: Surface;
 }
 
@@ -1035,33 +1030,6 @@ function readGearFace(slot: Locator): Promise<GearFaceReport> {
       },
     };
   }, FACE_SELECTORS);
-}
-
-function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
-  return slot.evaluate(
-    (slotElement, tags) => {
-      const banner = slotElement.querySelector(tags.banner);
-      if (!(banner instanceof HTMLElement)) {
-        throw new Error(`The slot has no <${tags.banner}> element.`);
-      }
-      const caption = banner.querySelector(tags.caption);
-      const word = banner.querySelector(tags.value);
-      if (!(caption instanceof HTMLElement) || !(word instanceof HTMLElement)) {
-        throw new Error('The offline banner needs a caption and a value element.');
-      }
-      const slotStyle = getComputedStyle(slotElement);
-      return {
-        wordColor: getComputedStyle(word).color,
-        captionColor: getComputedStyle(caption).color,
-        surface: {
-          tileBackground: slotStyle.backgroundColor,
-          tileOpacity: Number(slotStyle.opacity),
-          pageBackground: getComputedStyle(document.body).backgroundColor,
-        },
-      };
-    },
-    { banner: OFFLINE_BANNER_TAG, caption: BUTTON_FACE_CAPTION_TAG, value: BUTTON_FACE_VALUE_TAG },
-  );
 }
 
 function readGearShape(page: Page): Promise<string> {
