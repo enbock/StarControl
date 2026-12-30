@@ -7,11 +7,16 @@ export interface ButtonPluginInstance {
   destroy(): void;
 }
 
+export type OfflineArt =
+  | { readonly kind: 'glyph'; readonly icon: string }
+  | { readonly kind: 'fuel-arc' };
+
 export default interface ButtonPlugin {
   readonly type: ButtonTypeId;
   readonly caption: string;
   readonly title: string;
   readonly icon: string | null;
+  readonly offlineArt: OfflineArt | null;
   readonly command: CommandWord | null;
   create(host: HTMLElement): ButtonPluginInstance;
 }

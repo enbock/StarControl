@@ -11,7 +11,7 @@ import {
   FACE_TEXT_SEPARATOR,
 } from './Buttons/ButtonFace/ButtonFace.js';
 import type ButtonPlugin from './Buttons/ButtonPlugin.js';
-import type { ButtonPluginInstance } from './Buttons/ButtonPlugin.js';
+import type { ButtonPluginInstance, OfflineArt } from './Buttons/ButtonPlugin.js';
 import resolveSlotContent from './Buttons/SlotContent.js';
 import type DeckViewServices from './DeckViewServices.js';
 
@@ -22,6 +22,13 @@ export const BUTTON_SLOT_STATE = 'button';
 export const OFFLINE_SLOT_STATE = 'offline';
 export const DECK_BUTTON_TAG_NAME = 'deck-button';
 export const DECK_OFFLINE_BANNER_TAG_NAME = 'deck-offline-banner';
+export const DECK_OFFLINE_ART_TAG_NAME = 'deck-offline-art';
+export const DECK_OFFLINE_ARC_TAG_NAME = 'deck-offline-arc';
+export const OFFLINE_ART_KIND_ATTRIBUTE = 'data-kind';
+export const OFFLINE_ART_KIND_GLYPH = 'glyph';
+export const OFFLINE_ART_KIND_FUEL_ARC = 'fuel-arc';
+export const OFFLINE_ART_ICON_PROPERTY = '--offline-art-icon';
+export const ICON_PATH_PREFIX = '/icons/';
 export const OFFLINE_BANNER_TEXT = 'OFFLINE';
 export const DECK_ACTION_WARNING_TAG_NAME = 'deck-action-warning';
 export const ACTION_REFUSED_TEXT = 'Action refused';
@@ -33,6 +40,7 @@ export const SLOT_EDIT_EMPTY_TITLE = 'empty';
 const ACTION_WARNING_ROLE = 'status';
 const VISUALLY_HIDDEN_CLASS = 'visually-hidden';
 const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
+const ARIA_HIDDEN_VALUE = 'true';
 const ARIA_LABEL_ATTRIBUTE = 'aria-label';
 const BUTTON_TAG_NAME = 'button';
 const BUTTON_TYPE_BUTTON = 'button';
@@ -200,6 +208,10 @@ export default class DeckSlotView extends HTMLElement {
     const word = document.createElement(BUTTON_FACE_VALUE_TAG_NAME);
     word.textContent = OFFLINE_BANNER_TEXT;
     banner.append(caption, FACE_TEXT_SEPARATOR, word);
+    const art = createOfflineArt(plugin.offlineArt);
+    if (art !== null) {
+      banner.insertBefore(art, word);
+    }
     this.setContent([banner]);
     this.setAttribute(SLOT_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
   }
@@ -282,11 +294,27 @@ function createActionWarning(): HTMLElement {
   const warning = document.createElement(DECK_ACTION_WARNING_TAG_NAME);
   warning.setAttribute('role', ACTION_WARNING_ROLE);
   const symbol = document.createElement('span');
-  symbol.setAttribute(ARIA_HIDDEN_ATTRIBUTE, 'true');
+  symbol.setAttribute(ARIA_HIDDEN_ATTRIBUTE, ARIA_HIDDEN_VALUE);
   symbol.textContent = ACTION_WARNING_SYMBOL;
   const text = document.createElement('span');
   text.className = VISUALLY_HIDDEN_CLASS;
   text.textContent = ACTION_REFUSED_TEXT;
   warning.append(symbol, text);
   return warning;
+}
+
+function createOfflineArt(art: OfflineArt | null): HTMLElement | null {
+  if (art === null) {
+    return null;
+  }
+  const element = document.createElement(DECK_OFFLINE_ART_TAG_NAME);
+  element.setAttribute(ARIA_HIDDEN_ATTRIBUTE, ARIA_HIDDEN_VALUE);
+  if (art.kind === 'fuel-arc') {
+    element.setAttribute(OFFLINE_ART_KIND_ATTRIBUTE, OFFLINE_ART_KIND_FUEL_ARC);
+    element.append(document.createElement(DECK_OFFLINE_ARC_TAG_NAME));
+    return element;
+  }
+  element.setAttribute(OFFLINE_ART_KIND_ATTRIBUTE, OFFLINE_ART_KIND_GLYPH);
+  element.style.setProperty(OFFLINE_ART_ICON_PROPERTY, `url("${ICON_PATH_PREFIX}${art.icon}")`);
+  return element;
 }

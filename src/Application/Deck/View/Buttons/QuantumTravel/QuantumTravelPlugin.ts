@@ -1,7 +1,7 @@
 import type { OnlineDeckState } from '../../../../../Core/Deck/DeckState.js';
 import createButtonFace, { setFaceValues } from '../ButtonFace/ButtonFace.js';
 import type ButtonPlugin from '../ButtonPlugin.js';
-import type { ButtonPluginInstance } from '../ButtonPlugin.js';
+import type { ButtonPluginInstance, OfflineArt } from '../ButtonPlugin.js';
 import describeQuantumTravel, {
   QUANTUM_TRAVEL_NO_DATA_TEXT,
   quantumTravelDisplayKey,
@@ -16,6 +16,7 @@ export default class QuantumTravelPlugin implements ButtonPlugin {
   readonly caption = QUANTUM_TRAVEL_CAPTION;
   readonly title = 'Quantum Travel';
   readonly icon = null;
+  readonly offlineArt: OfflineArt | null = null;
   readonly command = null;
 
   create(host: HTMLElement): ButtonPluginInstance {

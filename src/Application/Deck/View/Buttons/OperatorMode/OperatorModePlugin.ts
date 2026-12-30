@@ -3,7 +3,7 @@ import type ButtonTypeId from '../../../../../Core/Deck/ButtonTypeId.js';
 import type { OnlineDeckState } from '../../../../../Core/Deck/DeckState.js';
 import createButtonFace from '../ButtonFace/ButtonFace.js';
 import type ButtonPlugin from '../ButtonPlugin.js';
-import type { ButtonPluginInstance } from '../ButtonPlugin.js';
+import type { ButtonPluginInstance, OfflineArt } from '../ButtonPlugin.js';
 import type { OperatorModeEntry } from './operatorModeCatalog.js';
 import describeOperatorMode, {
   operatorModeAccessibleName,
@@ -23,6 +23,7 @@ export default class OperatorModePlugin implements ButtonPlugin {
   readonly caption: string;
   readonly title: string;
   readonly icon: string;
+  readonly offlineArt: OfflineArt;
   readonly command: CommandWord;
 
   private readonly entry: OperatorModeEntry;
@@ -33,6 +34,7 @@ export default class OperatorModePlugin implements ButtonPlugin {
     this.caption = entry.caption;
     this.title = entry.title;
     this.icon = entry.icon;
+    this.offlineArt = { kind: 'glyph', icon: entry.icon };
     this.command = entry.type;
   }
 

@@ -1,7 +1,7 @@
 import type { OnlineDeckState } from '../../../../../Core/Deck/DeckState.js';
 import createButtonFace, { setFaceValues } from '../ButtonFace/ButtonFace.js';
 import type ButtonPlugin from '../ButtonPlugin.js';
-import type { ButtonPluginInstance } from '../ButtonPlugin.js';
+import type { ButtonPluginInstance, OfflineArt } from '../ButtonPlugin.js';
 import describeDecouple, {
   DECOUPLE_NO_DATA_TEXT,
   decoupleAccessibleName,
@@ -20,6 +20,7 @@ export default class DecoupleTogglePlugin implements ButtonPlugin {
   readonly caption = DECOUPLE_TOGGLE_CAPTION;
   readonly title = 'Decouple';
   readonly icon = null;
+  readonly offlineArt: OfflineArt | null = null;
   readonly command = DECOUPLE_COMMAND;
 
   create(host: HTMLElement): ButtonPluginInstance {

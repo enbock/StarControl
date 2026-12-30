@@ -189,6 +189,19 @@ export function contrastOnGlassOfflineCaption(
   return contrastRatio(caption, tile);
 }
 
+export type OfflineArtMode = 'normal' | 'edit';
+
+const OFFLINE_ART_OPACITY = 0.55;
+
+export function offlineArtContrast(colour: string, mode: OfflineArtMode, sheened = true): number {
+  if (mode === 'edit') {
+    const tile = glassTileSurface(1, sheened);
+    const art = compositeOver(withOpacity(parseRgbColor(colour), OFFLINE_ART_OPACITY), tile);
+    return contrastRatio(art, tile);
+  }
+  return contrastOnGlass(colour, { tileOpacity: OFFLINE_ART_OPACITY, sheened });
+}
+
 function sheenOver(surface: RgbColor): RgbColor {
   return compositeOver(withOpacity(parseRgbColor(GLASS_SHEEN_COLOUR), GLASS_SHEEN_ALPHA), surface);
 }

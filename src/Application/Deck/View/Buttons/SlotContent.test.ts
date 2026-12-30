@@ -10,6 +10,7 @@ function fakePlugin(type: string): ButtonPlugin {
     caption: 'CAPTION',
     title: 'TITLE',
     icon: null,
+    offlineArt: null,
     command: null,
     create() {
       return { update() {}, destroy() {} };

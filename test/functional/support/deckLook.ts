@@ -39,6 +39,10 @@ const FACE_PADDING_MAX_PX = 0.9 * ROOT_FONT_SIZE_PX;
 const BAND_PADDING_MIN_PX = 0.25 * ROOT_FONT_SIZE_PX;
 const BAND_PADDING_VMIN = 0.7;
 const BAND_PADDING_MAX_PX = 0.6 * ROOT_FONT_SIZE_PX;
+export const CAPTION_LINE_HEIGHT = 1.1;
+export const OFFLINE_ART_GAP_VMIN = 0.6;
+export const OFFLINE_ART_GAP_MIN_PX = 2;
+export const OFFLINE_ART_GAP_MAX_PX = 6;
 
 export const TILE_ASPECT_RATIO = 1;
 export const TILE_ASPECT_TOLERANCE = 0.01;
@@ -169,6 +173,18 @@ export function facePaddingPx(viewportSize: ViewportSize): number {
 
 export function bandPaddingPx(viewportSize: ViewportSize): number {
   return clampPx(BAND_PADDING_MIN_PX, BAND_PADDING_VMIN * vminOf(viewportSize), BAND_PADDING_MAX_PX);
+}
+
+export function captionLinePx(viewportSize: ViewportSize): number {
+  return captionSizePx(viewportSize) * CAPTION_LINE_HEIGHT;
+}
+
+export function offlineArtGapPx(viewportSize: ViewportSize): number {
+  return clampPx(
+    OFFLINE_ART_GAP_MIN_PX,
+    OFFLINE_ART_GAP_VMIN * vminOf(viewportSize),
+    OFFLINE_ART_GAP_MAX_PX,
+  );
 }
 
 export function outlineOffsetMagnitudePx(offset: string): number {

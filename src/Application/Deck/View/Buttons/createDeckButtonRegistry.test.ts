@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import createDeckButtonRegistry from './createDeckButtonRegistry.js';
 import { FUEL_ENTRIES } from './Fuel/fuelCatalog.js';
+import { GEAR_OFFLINE_ICON } from './GearToggle/GearTogglePlugin.js';
 import { OPERATOR_MODE_ENTRIES } from './OperatorMode/operatorModeCatalog.js';
 
 const EXPECTED_PLUGIN_TYPES: readonly string[] = [
@@ -30,6 +31,7 @@ test('registers the quantum-travel plugin with caption QDRIVE and no command', (
   assert.equal(plugin.caption, 'QDRIVE');
   assert.equal(plugin.title, 'Quantum Travel');
   assert.equal(plugin.icon, null);
+  assert.equal(plugin.offlineArt, null);
   assert.equal(plugin.command, null);
 });
 
@@ -42,6 +44,8 @@ test('registers the gear-toggle plugin with caption GEAR and the gear-toggle com
   assert.equal(plugin.caption, 'GEAR');
   assert.equal(plugin.title, 'Gear');
   assert.equal(plugin.icon, null);
+  assert.deepEqual(plugin.offlineArt, { kind: 'glyph', icon: 'icon_common_landing_gear.svg' });
+  assert.equal(GEAR_OFFLINE_ICON, 'icon_common_landing_gear.svg');
   assert.equal(plugin.command, 'gear-toggle');
 });
 
@@ -54,6 +58,7 @@ test('registers the decouple-toggle plugin with caption DECOUPLE and the decoupl
   assert.equal(plugin.caption, 'DECOUPLE');
   assert.equal(plugin.title, 'Decouple');
   assert.equal(plugin.icon, null);
+  assert.equal(plugin.offlineArt, null);
   assert.equal(plugin.command, 'decouple-toggle');
 });
 
@@ -77,6 +82,7 @@ test('registers one fuel plugin per catalog entry with its metadata, no icon and
     assert.equal(plugin.caption, entry.caption, entry.kind);
     assert.equal(plugin.title, entry.title, entry.kind);
     assert.equal(plugin.icon, null, entry.kind);
+    assert.deepEqual(plugin.offlineArt, { kind: 'fuel-arc' }, entry.kind);
     assert.equal(plugin.command, null, entry.kind);
   }
 });
@@ -92,8 +98,17 @@ test('registers one operator mode plugin per catalog entry with its metadata and
     assert.equal(plugin.caption, entry.caption, entry.mode);
     assert.equal(plugin.title, entry.title, entry.mode);
     assert.equal(plugin.icon, entry.icon, entry.mode);
+    assert.deepEqual(plugin.offlineArt, { kind: 'glyph', icon: entry.icon }, entry.mode);
     assert.equal(plugin.command, entry.type, entry.mode);
   }
+});
+
+test('the quantum-navigation operator mode renders the quantum_travel.svg resting glyph', () => {
+  const plugin = createDeckButtonRegistry().find('operator-mode-quantum-navigation');
+  if (plugin === undefined) {
+    throw new Error('The production registry has no operator-mode-quantum-navigation plugin.');
+  }
+  assert.deepEqual(plugin.offlineArt, { kind: 'glyph', icon: 'quantum_travel.svg' });
 });
 
 test('returns a fresh registry with fresh plugins on every call', () => {

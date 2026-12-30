@@ -58,6 +58,8 @@
   --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / var(--glass-sheen-alpha)) 0%, rgb(255 255 255 / 0) 32%);
   --glass-edge: rgb(255 255 255 / 0.12);
   --offline-color: #dfe7ef;
+  --offline-art-color: #a9b6c4;
+  --offline-art-gap: clamp(2px, 0.6vmin, 6px);
   --button-accent: #4db8ff;
   --button-value-color: #e8eef5;
   --button-caption-color: #9fb0c2;
@@ -479,6 +481,34 @@ deck-offline-banner::after {
   border-radius: inherit;
   box-shadow: inset 0 0 0 var(--tile-ring-width) var(--placeholder-ring-color);
   pointer-events: none;
+}
+
+deck-offline-art {
+  position: absolute;
+  inset-block-start: calc(var(--face-padding) + var(--caption-size) * 1.1 + var(--offline-art-gap));
+  inset-block-end: calc(var(--label-size) + 2 * var(--offline-band-padding) + var(--offline-art-gap));
+  inset-inline: var(--face-padding);
+  display: grid;
+  place-items: center;
+  container-type: size;
+  pointer-events: none;
+}
+
+deck-offline-art[data-kind="glyph"] {
+  background-color: var(--offline-art-color);
+  mask-image: var(--offline-art-icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+deck-offline-arc {
+  display: block;
+  inline-size: min(100cqw, 100cqh);
+  block-size: min(100cqw, 100cqh);
+  border-radius: 50%;
+  background: conic-gradient(from 225deg, var(--offline-art-color) 0 270deg, transparent 270deg);
+  mask-image: radial-gradient(closest-side, transparent calc(100% - var(--fuel-arc-thickness)), #000 calc(100% - var(--fuel-arc-thickness)));
 }
 
 deck-action-warning {

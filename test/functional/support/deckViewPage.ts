@@ -81,6 +81,9 @@ export const BUTTON_FACE_CONTENT_TAG = 'button-face-content';
 export const BUTTON_FACE_CAPTION_TAG = 'button-face-caption';
 export const BUTTON_FACE_VALUE_TAG = 'button-face-value';
 export const OFFLINE_BANNER_TAG = 'deck-offline-banner';
+export const OFFLINE_ART_TAG = 'deck-offline-art';
+export const OFFLINE_ARC_TAG = 'deck-offline-arc';
+export const OFFLINE_ART_KIND_ATTRIBUTE = 'data-kind';
 export const QDRIVE_CAPTION = 'QDRIVE';
 export const DECK_PAGE_TAG = 'deck-page';
 export const EDIT_MODE_ATTRIBUTE = 'data-edit-mode';
@@ -1628,6 +1631,110 @@ export function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
     },
     { banner: OFFLINE_BANNER_TAG, caption: BUTTON_FACE_CAPTION_TAG, value: BUTTON_FACE_VALUE_TAG },
   );
+}
+
+export interface OfflineArtReport {
+  readonly count: number;
+  readonly kind: string | null;
+  readonly ariaHidden: string | null;
+  readonly role: string | null;
+  readonly pointerEvents: string | null;
+  readonly box: Box | null;
+  readonly backgroundColor: string | null;
+  readonly backgroundImage: string | null;
+  readonly maskImage: string | null;
+  readonly maskPosition: string | null;
+  readonly maskRepeat: string | null;
+  readonly maskSize: string | null;
+  readonly arcCount: number;
+  readonly arcBox: Box | null;
+  readonly arcBorderRadius: string | null;
+  readonly arcBackgroundImage: string | null;
+  readonly arcMaskImage: string | null;
+  readonly text: string;
+  readonly childTags: readonly string[];
+  readonly buttonCount: number;
+  readonly buttonFaceCount: number;
+  readonly focusableCount: number;
+}
+
+const OFFLINE_ART_SELECTORS = {
+  bannerTag: OFFLINE_BANNER_TAG,
+  artTag: OFFLINE_ART_TAG,
+  arcTag: OFFLINE_ARC_TAG,
+  kindAttribute: OFFLINE_ART_KIND_ATTRIBUTE,
+  hiddenAttribute: ARIA_HIDDEN_ATTRIBUTE,
+  roleAttribute: 'role',
+  focusableSelector:
+    'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]',
+};
+
+export function readOfflineArt(slot: Locator): Promise<OfflineArtReport> {
+  return slot.evaluate((slotElement, selectors) => {
+    const banner = slotElement.querySelector(selectors.bannerTag);
+    if (banner === null) {
+      throw new Error(`The slot has no <${selectors.bannerTag}> element.`);
+    }
+    const art = banner.querySelector(selectors.artTag);
+    const count = banner.querySelectorAll(selectors.artTag).length;
+    if (!(art instanceof HTMLElement)) {
+      return {
+        count,
+        kind: null,
+        ariaHidden: null,
+        role: null,
+        pointerEvents: null,
+        box: null,
+        backgroundColor: null,
+        backgroundImage: null,
+        maskImage: null,
+        maskPosition: null,
+        maskRepeat: null,
+        maskSize: null,
+        arcCount: 0,
+        arcBox: null,
+        arcBorderRadius: null,
+        arcBackgroundImage: null,
+        arcMaskImage: null,
+        text: '',
+        childTags: [],
+        buttonCount: 0,
+        buttonFaceCount: 0,
+        focusableCount: 0,
+      };
+    }
+    function toBox(element: Element): Box {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    }
+    const style = getComputedStyle(art);
+    const arc = art.querySelector(selectors.arcTag);
+    const arcStyle = arc === null ? null : getComputedStyle(arc);
+    return {
+      count,
+      kind: art.getAttribute(selectors.kindAttribute),
+      ariaHidden: art.getAttribute(selectors.hiddenAttribute),
+      role: art.getAttribute(selectors.roleAttribute),
+      pointerEvents: style.pointerEvents,
+      box: toBox(art),
+      backgroundColor: style.backgroundColor,
+      backgroundImage: style.backgroundImage,
+      maskImage: style.maskImage,
+      maskPosition: style.maskPosition,
+      maskRepeat: style.maskRepeat,
+      maskSize: style.maskSize,
+      arcCount: art.querySelectorAll(selectors.arcTag).length,
+      arcBox: arc === null ? null : toBox(arc),
+      arcBorderRadius: arcStyle === null ? null : arcStyle.borderTopLeftRadius,
+      arcBackgroundImage: arcStyle === null ? null : arcStyle.backgroundImage,
+      arcMaskImage: arcStyle === null ? null : arcStyle.maskImage,
+      text: art.textContent ?? '',
+      childTags: Array.from(art.children).map((child) => child.localName),
+      buttonCount: art.querySelectorAll('button').length,
+      buttonFaceCount: art.querySelectorAll('button-face, deck-button, button-face-value').length,
+      focusableCount: art.querySelectorAll(selectors.focusableSelector).length,
+    };
+  }, OFFLINE_ART_SELECTORS);
 }
 
 const LARGE_TEXT_MIN_SIZE_PX = 18.66;

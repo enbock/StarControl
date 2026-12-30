@@ -1,7 +1,7 @@
 import type { OnlineDeckState } from '../../../../../Core/Deck/DeckState.js';
 import createButtonFace, { BUTTON_FACE_VALUE_TAG_NAME } from '../ButtonFace/ButtonFace.js';
 import type ButtonPlugin from '../ButtonPlugin.js';
-import type { ButtonPluginInstance } from '../ButtonPlugin.js';
+import type { ButtonPluginInstance, OfflineArt } from '../ButtonPlugin.js';
 import describeGear, {
   GEAR_NO_DATA_TEXT,
   gearAccessibleName,
@@ -10,6 +10,7 @@ import describeGear, {
 
 export const GEAR_TOGGLE_BUTTON_TYPE = 'gear-toggle';
 export const GEAR_TOGGLE_CAPTION = 'GEAR';
+export const GEAR_OFFLINE_ICON = 'icon_common_landing_gear.svg';
 
 const GEAR_COMMAND = 'gear-toggle';
 const GEAR_ART_TAG_NAME = 'gear-art';
@@ -25,6 +26,7 @@ export default class GearTogglePlugin implements ButtonPlugin {
   readonly caption = GEAR_TOGGLE_CAPTION;
   readonly title = 'Gear';
   readonly icon = null;
+  readonly offlineArt: OfflineArt = { kind: 'glyph', icon: GEAR_OFFLINE_ICON };
   readonly command = GEAR_COMMAND;
 
   create(host: HTMLElement): ButtonPluginInstance {

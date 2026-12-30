@@ -2,7 +2,7 @@ import type ButtonTypeId from '../../../../../Core/Deck/ButtonTypeId.js';
 import type { OnlineDeckState } from '../../../../../Core/Deck/DeckState.js';
 import createButtonFace, { BUTTON_FACE_VALUE_TAG_NAME } from '../ButtonFace/ButtonFace.js';
 import type ButtonPlugin from '../ButtonPlugin.js';
-import type { ButtonPluginInstance } from '../ButtonPlugin.js';
+import type { ButtonPluginInstance, OfflineArt } from '../ButtonPlugin.js';
 import type { FuelEntry } from './fuelCatalog.js';
 import describeFuel, {
   FUEL_NO_DATA_TEXT,
@@ -35,6 +35,7 @@ export default class FuelPlugin implements ButtonPlugin {
   readonly caption: string;
   readonly title: string;
   readonly icon = null;
+  readonly offlineArt: OfflineArt = { kind: 'fuel-arc' };
   readonly command = null;
 
   private readonly entry: FuelEntry;
