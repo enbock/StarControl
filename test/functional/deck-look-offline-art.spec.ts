@@ -21,9 +21,11 @@ import {
   OFFLINE_ART_GAP_MAX_PX,
   OFFLINE_ART_GAP_MIN_PX,
   OFFLINE_ART_GAP_VMIN,
+  TILE_ART_SCALE,
   bandPaddingPx,
   captionLinePx,
   facePaddingPx,
+  fuelArcThicknessPx,
   labelSizePx,
   offlineArtGapPx,
   tileSizePx,
@@ -71,6 +73,7 @@ import {
   readStyleTokens,
   readWordText,
   recordActionRequests,
+  scaledArtBox,
   slotAt,
   slotsWith,
   type OfflineArtReport,
@@ -128,22 +131,22 @@ const ART_EXPECTATIONS: Readonly<Record<string, ArtViewportExpectation>> = {
   'phone landscape 1080 x 490': {
     width: 98.85,
     height: 72.23,
-    square: 72.23,
+    square: 61.4,
     topInset: 19.48,
     bottomInset: 20.86,
     sideInset: 6.86,
     gap: 2.94,
-    arcThickness: 7.35,
+    arcThickness: 6.2475,
   },
   'landscape 2700 x 1224': {
     width: 252.7,
     height: 203.45,
-    square: 203.45,
+    square: 172.93,
     topInset: 36.56,
     bottomInset: 41.5,
     sideInset: 14.4,
     gap: 6,
-    arcThickness: 14,
+    arcThickness: 11.9,
   },
 };
 
@@ -172,7 +175,9 @@ for (const viewport of VIEWPORTS) {
         '--offline-art-color',
         '--offline-art-gap',
         '--slot-offline-opacity',
+        '--tile-art-scale',
       ]);
+      expect(tokens['--tile-art-scale'], 'the tile art scale token').toBe(String(TILE_ART_SCALE));
       expect(tokens['--offline-art-color'], 'the resting art colour token').toBe(OFFLINE_ART_COLOUR);
       expect(OFFLINE_ART_COLOUR, 'the spec colour constant').toBe('#a9b6c4');
       expect(rgbStringOf(OFFLINE_ART_COLOUR), 'the resting art colour in rgb form').toBe(
@@ -189,6 +194,14 @@ for (const viewport of VIEWPORTS) {
 
       const expected = artExpectationOf(viewport);
       expect(offlineArtGapPx(viewport.size), 'the evaluated gap clamp').toBeCloseTo(expected.gap, 2);
+      expect(
+        expected.square,
+        'the expected visible square equals the art scale times the wrapper square',
+      ).toBeCloseTo(TILE_ART_SCALE * Math.min(expected.width, expected.height), 2);
+      expect(
+        expected.arcThickness,
+        'the expected arc thickness follows the scaled ring token',
+      ).toBeCloseTo(fuelArcThicknessPx(viewport.size), 4);
       expect(CAPTION_LINE_HEIGHT, 'the caption line-height').toBe(1.1);
     });
 
@@ -295,68 +308,98 @@ for (const viewport of VIEWPORTS) {
         const banner = await readOfflineBanner(slot);
         expectOfflineBandSpansSlot(banner, tile.label);
         const art = await readOfflineArt(slot);
-        const box = art.box;
-        if (box === null) {
+        const elementBox = art.box;
+        if (elementBox === null) {
           throw new Error(`${tile.label}: the offline banner has no resting art.`);
         }
+        const wrapper = {
+          x: banner.slot.x + facePadding,
+          y: banner.slot.y + facePadding + captionLine + gap,
+          width: banner.slot.width - 2 * facePadding,
+          height: expectedHeight,
+        };
 
-        expectCloseTo(box.x, banner.slot.x + facePadding, `${tile.label}: art left`);
-        expectCloseTo(box.width, banner.slot.width - 2 * facePadding, `${tile.label}: art width`);
         expectCloseTo(
-          box.y,
-          banner.slot.y + facePadding + captionLine + gap,
-          `${tile.label}: art top`,
-        );
-        expectCloseTo(
-          box.y + box.height,
+          wrapper.y + wrapper.height,
           banner.slot.y + banner.slot.height - (labelSize + 2 * bandPadding + gap),
-          `${tile.label}: art bottom`,
+          `${tile.label}: wrapper bottom against the band reservation`,
         );
-        expectCloseTo(box.height, expectedHeight, `${tile.label}: art height`);
-        expectCloseTo(box.x - banner.slot.x, expected.sideInset, `${tile.label}: side inset`);
-        expectCloseTo(box.y - banner.slot.y, expected.topInset, `${tile.label}: top inset`);
+        expectCloseTo(wrapper.x - banner.slot.x, expected.sideInset, `${tile.label}: side inset`);
+        expectCloseTo(wrapper.y - banner.slot.y, expected.topInset, `${tile.label}: top inset`);
         expectCloseTo(
-          banner.slot.y + banner.slot.height - (box.y + box.height),
+          banner.slot.y + banner.slot.height - (wrapper.y + wrapper.height),
           expected.bottomInset,
           `${tile.label}: bottom inset`,
         );
-        expectCloseTo(box.width, expected.width, `${tile.label}: width token`);
-        expectCloseTo(box.height, expected.height, `${tile.label}: height token`);
+        expectCloseTo(wrapper.width, expected.width, `${tile.label}: width token`);
+        expectCloseTo(wrapper.height, expected.height, `${tile.label}: height token`);
         expectSizeCloseTo(banner.caption.height, captionLine, `${tile.label}: caption line height`);
         expect(
           banner.caption.y + banner.caption.height,
-          `${tile.label}: the caption line ends above the art`,
-        ).toBeLessThanOrEqual(box.y + BOX_TOLERANCE_PX);
+          `${tile.label}: the caption line ends above the art area`,
+        ).toBeLessThanOrEqual(wrapper.y + BOX_TOLERANCE_PX);
         expect(
-          box.y + box.height,
-          `${tile.label}: the art ends above the band`,
+          wrapper.y + wrapper.height,
+          `${tile.label}: the art area ends above the band`,
         ).toBeLessThanOrEqual(banner.band.y + BOX_TOLERANCE_PX);
 
         const word = await readWordText(slot);
         expect(word.text, `${tile.label}: band word text`).toBe(OFFLINE_WORD);
         expect(word.lineCount, `${tile.label}: band word lines`).toBe(1);
 
-        const square = Math.min(box.width, box.height);
-        expectSizeCloseTo(square, expected.square, `${tile.label}: square side`);
         if (art.kind === 'glyph') {
+          const scaled = scaledArtBox(wrapper, TILE_ART_SCALE);
+          expectCloseTo(elementBox.x, scaled.x, `${tile.label}: glyph rect left`);
+          expectCloseTo(elementBox.y, scaled.y, `${tile.label}: glyph rect top`);
+          expectCloseTo(elementBox.width, scaled.width, `${tile.label}: glyph rect width`);
+          expectCloseTo(elementBox.height, scaled.height, `${tile.label}: glyph rect height`);
+          expectCloseTo(
+            elementBox.x + elementBox.width / 2,
+            wrapper.x + wrapper.width / 2,
+            `${tile.label}: glyph rect centre x`,
+          );
+          expectCloseTo(
+            elementBox.y + elementBox.height / 2,
+            wrapper.y + wrapper.height / 2,
+            `${tile.label}: glyph rect centre y`,
+          );
+          expectSizeCloseTo(
+            Math.min(elementBox.width, elementBox.height),
+            expected.square,
+            `${tile.label}: glyph visible square side`,
+          );
           expect(art.maskSize, `${tile.label}: the glyph mask is contained`).toBe('contain');
           expect(art.maskPosition, `${tile.label}: the glyph mask is centred`).toBe('50% 50%');
           continue;
         }
+        expectCloseTo(elementBox.x, wrapper.x, `${tile.label}: fuel wrapper left`);
+        expectCloseTo(elementBox.y, wrapper.y, `${tile.label}: fuel wrapper top`);
+        expectCloseTo(elementBox.width, wrapper.width, `${tile.label}: fuel wrapper width`);
+        expectCloseTo(elementBox.height, wrapper.height, `${tile.label}: fuel wrapper height`);
         const arcBox = art.arcBox;
         if (arcBox === null) {
           throw new Error(`${tile.label}: the fuel resting art has no arc.`);
         }
+        const arcLayoutWidth = await slot
+          .locator(OFFLINE_ARC_TAG)
+          .evaluate((element) => Number.parseFloat(getComputedStyle(element).width));
+        expectSizeCloseTo(
+          arcLayoutWidth,
+          expected.square,
+          `${tile.label}: the arc element is sized to the scaled square (the ring mask paints at the token thickness)`,
+        );
+        const square = Math.min(arcBox.width, arcBox.height);
+        expectSizeCloseTo(square, expected.square, `${tile.label}: arc visible square side`);
         expectSizeCloseTo(arcBox.width, square, `${tile.label}: arc width`);
         expectSizeCloseTo(arcBox.height, square, `${tile.label}: arc height`);
         expectSizeCloseTo(
           arcBox.x,
-          box.x + (box.width - arcBox.width) / 2,
+          wrapper.x + (wrapper.width - arcBox.width) / 2,
           `${tile.label}: arc centred horizontally`,
         );
         expectSizeCloseTo(
           arcBox.y,
-          box.y + (box.height - arcBox.height) / 2,
+          wrapper.y + (wrapper.height - arcBox.height) / 2,
           `${tile.label}: arc centred vertically`,
         );
         expectSizeCloseTo(

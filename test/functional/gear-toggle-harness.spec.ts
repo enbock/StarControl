@@ -29,6 +29,7 @@ import {
   OFFLINE_SLOT_STATE,
   contentWriteCount,
   drainMicrotasks,
+  expectArtRootBox,
   isDirectChildOfSlot,
   isFocusedAndConnected,
   maskImagePath,
@@ -37,7 +38,6 @@ import {
   openDeckViewHarness,
   resetProbe,
   rootWriteCount,
-  sameFrame,
   sitsOutsideTheButton,
   slotAt,
   slotStateWriteCount,
@@ -324,10 +324,7 @@ test('lays out the gear art as a definite box at both viewports from a cold star
   const coldContentBox = await boxOf(root.locator(BUTTON_FACE_CONTENT_TAG));
   const coldArtBox = await boxOf(root.locator(GEAR_ART_TAG));
   expect(coldArtBox.height, 'cold start: gear-art has a non-zero height').toBeGreaterThan(0);
-  expect(
-    sameFrame(coldArtBox, coldContentBox, BOX_TOLERANCE_PX),
-    'cold start: gear-art fills the content box',
-  ).toBe(true);
+  expectArtRootBox(coldArtBox, GEAR_ART_TAG, coldContentBox, 'cold start');
   await expect(root.locator(GEAR_ART_GLYPH_TAG)).toHaveCount(1);
 
   let revision = 2;
@@ -342,9 +339,7 @@ test('lays out the gear art as a definite box at both viewports from a cold star
       const contentBox = await boxOf(root.locator(BUTTON_FACE_CONTENT_TAG));
       const artBox = await boxOf(root.locator(GEAR_ART_TAG));
       expect(artBox.height, `${label}: gear-art has a non-zero height`).toBeGreaterThan(0);
-      expect(sameFrame(artBox, contentBox, BOX_TOLERANCE_PX), `${label}: gear-art fills the content box`).toBe(
-        true,
-      );
+      expectArtRootBox(artBox, GEAR_ART_TAG, contentBox, label);
 
       const glyphBox = await boxOf(root.locator(GEAR_ART_GLYPH_TAG));
       expect(glyphBox.width, `${label}: the glyph has a non-zero width`).toBeGreaterThan(0);

@@ -11,6 +11,7 @@ import type { OperatorMode } from '../../../src/Core/Deck/ActorGameState.js';
 import type { Surface } from './contrast.js';
 import { BOX_TOLERANCE_PX, awaitFontsReady, insetBox, isInside } from './deckPage.js';
 import type { Box } from './deckPage.js';
+import { TILE_ART_SCALE } from './deckLook.js';
 import {
   emptySlots,
   onlineStateSnapshot,
@@ -460,6 +461,38 @@ export function sameFrame(first: Box, second: Box, tolerance: number): boolean {
     Math.abs(first.width - second.width) <= tolerance &&
     Math.abs(first.height - second.height) <= tolerance
   );
+}
+
+export function scaledArtBox(content: Box, scale: number): Box {
+  return {
+    x: content.x + ((1 - scale) * content.width) / 2,
+    y: content.y + ((1 - scale) * content.height) / 2,
+    width: content.width * scale,
+    height: content.height * scale,
+  };
+}
+
+export function expectArtRootBox(
+  art: Box,
+  artTag: string | null,
+  content: Box,
+  label: string,
+): void {
+  if (artTag === FUEL_ART_TAG) {
+    expect(
+      sameFrame(art, content, BOX_TOLERANCE_PX),
+      `${label}: the fuel-art art box fills the content box`,
+    ).toBe(true);
+    return;
+  }
+  if (artTag === OPERATOR_ART_TAG || artTag === GEAR_ART_TAG) {
+    expect(
+      sameFrame(art, scaledArtBox(content, TILE_ART_SCALE), BOX_TOLERANCE_PX),
+      `${label}: the ${artTag} art box is the scaled stack box (${TILE_ART_SCALE} x content, centred)`,
+    ).toBe(true);
+    return;
+  }
+  throw new Error(`${label}: unexpected art root <${artTag ?? 'none'}>.`);
 }
 
 export function isFocusedAndConnected(element: ElementHandle): Promise<boolean> {
@@ -1520,9 +1553,10 @@ export function expectDialFitsContent(dial: Box, content: Box, label: string): v
   expect(dial.width, `${label}: the dial has a positive width`).toBeGreaterThan(0);
   expect(dial.height, `${label}: the dial has a positive height`).toBeGreaterThan(0);
   const smallerContentSide = Math.min(content.width, content.height);
+  const expectedSide = TILE_ART_SCALE * smallerContentSide;
   expect(
-    Math.abs(dial.width - smallerContentSide),
-    `${label}: dial side ${dial.width}px equals the smaller content side ${smallerContentSide}px`,
+    Math.abs(dial.width - expectedSide),
+    `${label}: dial side ${dial.width}px equals ${TILE_ART_SCALE} x the smaller content side ${smallerContentSide}px`,
   ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
   expect(
     Math.abs(dial.width - dial.height),
@@ -1532,6 +1566,18 @@ export function expectDialFitsContent(dial: Box, content: Box, label: string): v
     isInside(dial, content, BOX_TOLERANCE_PX),
     `${label}: the dial lies inside the content box`,
   ).toBe(true);
+  const dialCentreX = dial.x + dial.width / 2;
+  const dialCentreY = dial.y + dial.height / 2;
+  const contentCentreX = content.x + content.width / 2;
+  const contentCentreY = content.y + content.height / 2;
+  expect(
+    Math.abs(dialCentreX - contentCentreX),
+    `${label}: dial centre x ${dialCentreX}px equals the content centre x ${contentCentreX}px`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    Math.abs(dialCentreY - contentCentreY),
+    `${label}: dial centre y ${dialCentreY}px equals the content centre y ${contentCentreY}px`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
 }
 
 export function expectFuelDialFits(fit: FuelFitReport, label: string): void {

@@ -81,7 +81,8 @@
   --fuel-low-color: var(--state-caution-deep-color);
   --fuel-critical-color: var(--state-critical-color);
   --fuel-track-color: var(--slot-edge);
-  --fuel-arc-thickness: clamp(6px, 1.5vmin, 14px);
+  --tile-art-scale: 0.85;
+  --fuel-arc-thickness: calc(clamp(6px, 1.5vmin, 14px) * var(--tile-art-scale));
   --focus-color: #4db8ff;
   --action-warning-bg: #ffb020;
   --action-warning-color: #1a1205;
@@ -293,6 +294,7 @@ gear-art {
   display: grid;
   align-items: start;
   justify-items: center;
+  transform: scale(var(--tile-art-scale));
 }
 
 gear-art-glyph {
@@ -349,6 +351,7 @@ operator-art {
   justify-items: center;
   align-items: center;
   row-gap: var(--operator-art-gap);
+  transform: scale(var(--tile-art-scale));
 }
 
 operator-art-glyph {
@@ -420,7 +423,7 @@ deck-button > button[data-state="active"] operator-art-marker {
 }
 
 fuel-art { container-type: size; position: absolute; inset: 0; display: grid; place-items: center; }
-fuel-dial { position: relative; display: grid; place-items: center; block-size: min(100cqw, 100cqh); inline-size: min(100cqw, 100cqh); }
+fuel-dial { position: relative; display: grid; place-items: center; block-size: calc(var(--tile-art-scale) * min(100cqw, 100cqh)); inline-size: calc(var(--tile-art-scale) * min(100cqw, 100cqh)); }
 fuel-arc {
   grid-area: 1 / 1;
   display: block;
@@ -500,12 +503,13 @@ deck-offline-art[data-kind="glyph"] {
   mask-position: center;
   mask-repeat: no-repeat;
   mask-size: contain;
+  transform: scale(var(--tile-art-scale));
 }
 
 deck-offline-arc {
   display: block;
-  inline-size: min(100cqw, 100cqh);
-  block-size: min(100cqw, 100cqh);
+  inline-size: calc(var(--tile-art-scale) * min(100cqw, 100cqh));
+  block-size: calc(var(--tile-art-scale) * min(100cqw, 100cqh));
   border-radius: 50%;
   background: conic-gradient(from 225deg, var(--offline-art-color) 0 270deg, transparent 270deg);
   mask-image: radial-gradient(closest-side, transparent calc(100% - var(--fuel-arc-thickness)), #000 calc(100% - var(--fuel-arc-thickness)));

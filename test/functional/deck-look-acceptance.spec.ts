@@ -122,6 +122,7 @@ import {
   QT_FUEL_TYPE,
   QUANTUM_TRAVEL_TYPE,
   enterEditMode,
+  expectArtRootBox,
   expectContentFits,
   expectDialFitsContent,
   expectFuelDialFits,
@@ -148,7 +149,6 @@ import {
   readWordText,
   recordActionRequests,
   recordLayoutRequests,
-  sameFrame,
   slotAt,
   slotEditButton,
   slotsWith,
@@ -2483,10 +2483,7 @@ for (const viewport of VIEWPORTS) {
             `${label}: the tile shows a value or art`,
           ).toBe(true);
           if (fit.art !== null) {
-            expect(
-              sameFrame(fit.art, fit.content, BOX_TOLERANCE_PX),
-              `${label}: the ${fit.artTag} art box fills the content box`,
-            ).toBe(true);
+            expectArtRootBox(fit.art, fit.artTag, fit.content, label);
           }
           if (type === H2_FUEL_TYPE || type === QT_FUEL_TYPE) {
             const dial = requireValue(fit.dial, `${label} fuel dial`);

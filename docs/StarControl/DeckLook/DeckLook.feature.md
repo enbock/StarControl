@@ -42,7 +42,7 @@ DeckLook is a new Feature with its own Tasks folder and its own numbering (`docs
 - [x] [Task 09 — Glass finish on tiles and picker](./Tasks/09-GlassFinish.task.md) — depends on: Task 08 — size: L — Glass finish story 2026-12-30 (frosted glass tiles and picker; contract v5)
 - [x] [Task 10 — Offline grey resting images](./Tasks/10-OfflineGreyImages.task.md) — depends on: Task 09 — size: L — change request #2 2026-12-30 (grey rest image: operator glyph, gear-up glyph, static grey fuel arc; contract v5)
 - [x] [Task 11 — `QUANTUM NAV.` / `Quantum Nav.` label](./Tasks/11-QuantumNavLabel.task.md) — depends on: Task 09 (and Task 08 for the v5 measurements) — size: S — change request #2 2026-12-30 (label rename; contract v5)
-- [ ] [Task 12 — Tile art 15 % smaller, centred](./Tasks/12-ArtScale.task.md) — depends on: Task 10 (offline resting art) — size: M — change request #3 2026-12-30 (`--tile-art-scale: 0.85`; contract v5)
+- [x] [Task 12 — Tile art 15 % smaller, centred](./Tasks/12-ArtScale.task.md) — depends on: Task 10 (offline resting art) — size: M — change request #3 2026-12-30 (`--tile-art-scale: 0.85`; contract v5)
 
 ## Suggested Implementation Order
 

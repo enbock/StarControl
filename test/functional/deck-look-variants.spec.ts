@@ -8,7 +8,13 @@ import {
   boxOf,
   isInside,
 } from './support/deckPage.js';
-import { labelSizePx, secondarySizePx, valueSizePx } from './support/deckLook.js';
+import {
+  fuelEndSizePx,
+  fuelValueSizePx,
+  labelSizePx,
+  secondarySizePx,
+  valueSizePx,
+} from './support/deckLook.js';
 import {
   BROWSER_ARGS,
   BUTTON_FACE_CAPTION_TAG,
@@ -376,6 +382,7 @@ for (const viewport of VIEWPORTS) {
       const value = await readTypography(slot.locator(FUEL_VALUE_TAG));
       expectSaira(value, 'fuel value');
       expect(value.fontWeight, 'fuel value weight').toBe(LIGHT_WEIGHT);
+      expectPxClose(value.fontSizePx, fuelValueSizePx(viewport.size), 'fuel value size');
       expect(value.color, 'fuel value colour').toBe(VALUE_COLOUR);
 
       const ends = slot.locator(FUEL_END_TAG);
@@ -384,6 +391,7 @@ for (const viewport of VIEWPORTS) {
       for (const [index, text] of ['E', 'F'].entries()) {
         const endStyle = await readTypography(ends.nth(index));
         expect(endStyle.fontWeight, `fuel end ${text} weight`).toBe(BOLD_WEIGHT);
+        expectPxClose(endStyle.fontSizePx, fuelEndSizePx(viewport.size), `fuel end ${text} size`);
       }
 
       await harness.send(variantsSnapshot(2, { hydrogenFuel: 0.22 }));

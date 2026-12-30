@@ -43,6 +43,17 @@ export const CAPTION_LINE_HEIGHT = 1.1;
 export const OFFLINE_ART_GAP_VMIN = 0.6;
 export const OFFLINE_ART_GAP_MIN_PX = 2;
 export const OFFLINE_ART_GAP_MAX_PX = 6;
+export const TILE_ART_SCALE = 0.85;
+
+const FUEL_ARC_THICKNESS_MIN_PX = 6;
+const FUEL_ARC_THICKNESS_VMIN = 1.5;
+const FUEL_ARC_THICKNESS_MAX_PX = 14;
+const FUEL_VALUE_SIZE_MIN_PX = 0.95 * ROOT_FONT_SIZE_PX;
+const FUEL_VALUE_SIZE_VMIN = 3;
+const FUEL_VALUE_SIZE_MAX_PX = 1.6 * ROOT_FONT_SIZE_PX;
+const FUEL_END_SIZE_MIN_PX = 0.62 * ROOT_FONT_SIZE_PX;
+const FUEL_END_SIZE_VMIN = 1.6;
+const FUEL_END_SIZE_MAX_PX = 0.9 * ROOT_FONT_SIZE_PX;
 
 export const TILE_ASPECT_RATIO = 1;
 export const TILE_ASPECT_TOLERANCE = 0.01;
@@ -184,6 +195,33 @@ export function offlineArtGapPx(viewportSize: ViewportSize): number {
     OFFLINE_ART_GAP_MIN_PX,
     OFFLINE_ART_GAP_VMIN * vminOf(viewportSize),
     OFFLINE_ART_GAP_MAX_PX,
+  );
+}
+
+export function fuelArcThicknessPx(viewportSize: ViewportSize): number {
+  return (
+    TILE_ART_SCALE *
+    clampPx(
+      FUEL_ARC_THICKNESS_MIN_PX,
+      FUEL_ARC_THICKNESS_VMIN * vminOf(viewportSize),
+      FUEL_ARC_THICKNESS_MAX_PX,
+    )
+  );
+}
+
+export function fuelValueSizePx(viewportSize: ViewportSize): number {
+  return clampPx(
+    FUEL_VALUE_SIZE_MIN_PX,
+    FUEL_VALUE_SIZE_VMIN * vminOf(viewportSize),
+    FUEL_VALUE_SIZE_MAX_PX,
+  );
+}
+
+export function fuelEndSizePx(viewportSize: ViewportSize): number {
+  return clampPx(
+    FUEL_END_SIZE_MIN_PX,
+    FUEL_END_SIZE_VMIN * vminOf(viewportSize),
+    FUEL_END_SIZE_MAX_PX,
   );
 }
 
