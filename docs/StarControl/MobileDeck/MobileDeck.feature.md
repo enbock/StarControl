@@ -118,6 +118,8 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 - [x] [Task 57 — `doorsLocked` vehicle state field](./Tasks/57-DoorsLockedState.task.md) — depends on: none — size: M
 - [x] [Task 58 — Request and port button plugins, commands and picker pins](./Tasks/58-RequestAndPortButtons.task.md) — depends on: Task 57 — size: M
 - [x] [Task 59 — Story 10 functional coverage: harness spec, acceptance spec and servers](./Tasks/59-Story10Acceptance.task.md) — depends on: Task 57, Task 58 — size: M
+- [ ] [Task 60 — Request button icon assets and provenance](./Tasks/60-RequestButtonIconAssets.task.md) — depends on: none — size: S
+- [ ] [Task 61 — Request button glyphs in catalog, plugin, CSS, picker and specs](./Tasks/61-RequestButtonGlyphs.task.md) — depends on: Task 60 — size: M
 
 ## Suggested Implementation Order
 
@@ -186,3 +188,5 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 1. Task 57 first: `doorsLocked` through Core state, codec, mapper, demo script and `support/stateSnapshots.ts`; it changes no view and breaks no functional spec, and its mapper/codec tests pin the state contract the unlock tile reads.
 2. Task 58 next: `DeckCommands` +3, the `RequestAndPort` catalog/plugins/display, registry entries (14 -> 17) and the two value-colour CSS rules, with the picker/command/registry/keyboard pin updates in the same commit (`createDeckButtonRegistry.test.ts`, `DeckCommands.test.ts`, `picker-harness.spec.ts`, `story-8-acceptance.spec.ts`, `story-7-acceptance.spec.ts`) so the suite stays green.
 3. Task 59 last: `REQUESTS_LAYOUT` and the servers 8439/8440, `REQUESTS_DECK_URL`/`OFFLINE_REQUESTS_DECK_URL`, the README test-server count, `request-and-port-harness.spec.ts` and `story-10-acceptance.spec.ts` (AC 1-6 at both viewports; AC 4 with mocked `doorsLocked` snapshots, real taps on 8439, real offline tiles on 8440).
+4. Change request #5 (`docs/StarControl/MobileDeck/Stories/RequestAndPortButtons/RequestAndPortButtons.architecture.md`, contract v2): Task 60 first - the two upstream glyph SVGs (`hud_message_bubble_atc.svg`, `icon_common_mode_scm_doc.svg`) byte-identical into `src/Application/Deck/View/Icons/`, the two `LICENSE.md` provenance rows and the README `## Assets` sentence; no code, no test, verifiable by the upstream blob SHAs.
+5. Task 61 last: catalog `icon`, `RequestPlugin` `icon`/`offlineArt`/`data-button-type`/`<request-art>`, the request-art rules and the two per-type mask rules in `deck.css`, the catalog/registry unit pins, the two picker rows, the `readTileFit` selector extension and the two Story 10 specs (7-AC title renumbering, new AC 2 glyph tests, offline and fit glyph assertions); it needs Task 60's files in `dist/site/icons/` so the masks and the harness icon route resolve.
