@@ -403,3 +403,48 @@ deck-settings-button svg {
 deck-button > button:focus-visible {
   outline-offset: -6px;
 }
+
+edit-mode-indicator {
+  display: block;
+  min-block-size: 1em;
+  margin-inline-end: auto;
+  color: var(--state-caution-color);
+  font-weight: 700;
+  font-size: clamp(0.75rem, 1.8vmin, 1.1rem);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+deck-settings-button[data-edit-mode="on"] button {
+  background: var(--state-caution-color);
+  color: var(--deck-bg);
+}
+
+deck-slot > button[data-slot-edit] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+
+deck-slot > button[data-slot-edit]:focus-visible {
+  outline-offset: -6px;
+}
+
+deck-page[data-edit-mode="on"] deck-slot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 2px dashed var(--state-caution-color);
+  border-radius: inherit;
+  pointer-events: none;
+}

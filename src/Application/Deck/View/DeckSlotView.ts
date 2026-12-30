@@ -27,10 +27,16 @@ export const DECK_ACTION_WARNING_TAG_NAME = 'deck-action-warning';
 export const ACTION_REFUSED_TEXT = 'Action refused';
 export const ACTION_WARNING_SYMBOL = '!';
 export const ACTION_WARNING_DURATION_MS = 2000;
+export const SLOT_EDIT_BUTTON_ATTRIBUTE = 'data-slot-edit';
+export const SLOT_EDIT_EMPTY_TITLE = 'empty';
 
 const ACTION_WARNING_ROLE = 'status';
 const VISUALLY_HIDDEN_CLASS = 'visually-hidden';
 const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
+const ARIA_LABEL_ATTRIBUTE = 'aria-label';
+const BUTTON_TAG_NAME = 'button';
+const BUTTON_TYPE_BUTTON = 'button';
+const FIRST_SLOT_INDEX = 0;
 
 interface MountedPlugin {
   readonly plugin: ButtonPlugin;
@@ -38,11 +44,19 @@ interface MountedPlugin {
   readonly instance: ButtonPluginInstance;
 }
 
+export function slotEditLabel(slotIndex: number, title: string): string {
+  return `Assign slot ${slotIndex + 1}: ${title}`;
+}
+
 export default class DeckSlotView extends HTMLElement {
   private services: DeckViewServices | undefined;
   private mounted: MountedPlugin | undefined;
   private detachDispatch: (() => void) | undefined;
   private cancelWarning: CancelScheduled | undefined;
+  private editMode = false;
+  private slotIndex = FIRST_SLOT_INDEX;
+  private contentTitle = SLOT_EDIT_EMPTY_TITLE;
+  private editButton: HTMLButtonElement | undefined;
 
   connectedCallback(): void {
     if (!this.hasAttribute(SLOT_STATE_ATTRIBUTE)) {
@@ -54,13 +68,29 @@ export default class DeckSlotView extends HTMLElement {
     this.services = services;
   }
 
+  setEditMode(editing: boolean, slotIndex: number): void {
+    this.editMode = editing;
+    this.slotIndex = slotIndex;
+    if (editing) {
+      this.removeActionWarning();
+      this.syncEditMode();
+      return;
+    }
+    this.editButton?.remove();
+    for (const child of this.contentChildren()) {
+      child.inert = false;
+    }
+  }
+
   showState(state: DeckState, slotIndex: number): void {
     const services = this.requireServices();
     const content = resolveSlotContent(state.slots[slotIndex] ?? null, services.buttonPlugins);
     if (content.kind === 'placeholder') {
+      this.contentTitle = SLOT_EDIT_EMPTY_TITLE;
       this.clearSlot();
       return;
     }
+    this.contentTitle = content.plugin.title;
     if (!isOnlineDeckState(state)) {
       this.showOfflineBanner(content.plugin);
       return;
@@ -88,7 +118,7 @@ export default class DeckSlotView extends HTMLElement {
 
   private mountPlugin(plugin: ButtonPlugin, state: OnlineDeckState): void {
     const host = document.createElement(DECK_BUTTON_TAG_NAME);
-    this.append(host);
+    this.setContent([host]);
     try {
       const instance = plugin.create(host);
       this.mounted = { plugin, host, instance };
@@ -118,6 +148,9 @@ export default class DeckSlotView extends HTMLElement {
     command: CommandWord,
     instance: ButtonPluginInstance,
   ): void {
+    if (this.editMode) {
+      return;
+    }
     if (!event.isTrusted) {
       return;
     }
@@ -167,7 +200,7 @@ export default class DeckSlotView extends HTMLElement {
     const word = document.createElement(BUTTON_FACE_VALUE_TAG_NAME);
     word.textContent = OFFLINE_BANNER_TEXT;
     banner.append(caption, FACE_TEXT_SEPARATOR, word);
-    this.append(banner);
+    this.setContent([banner]);
     this.setAttribute(SLOT_STATE_ATTRIBUTE, OFFLINE_SLOT_STATE);
   }
 
@@ -177,11 +210,71 @@ export default class DeckSlotView extends HTMLElement {
     this.detachDispatch?.();
     this.detachDispatch = undefined;
     this.removeActionWarning();
-    this.replaceChildren();
+    this.setContent([]);
     this.setAttribute(SLOT_STATE_ATTRIBUTE, EMPTY_SLOT_STATE);
     if (mounted !== undefined) {
       mounted.instance.destroy();
     }
+  }
+
+  private setContent(nodes: readonly HTMLElement[]): void {
+    if (!this.editMode) {
+      this.replaceChildren(...nodes);
+      return;
+    }
+    const editButton = this.requireEditButton();
+    for (const child of this.contentChildren()) {
+      child.remove();
+    }
+    for (const node of nodes) {
+      node.inert = true;
+      this.insertBefore(node, editButton);
+    }
+    this.updateEditLabel();
+  }
+
+  private syncEditMode(): void {
+    const editButton = this.editButton ?? this.createEditButton();
+    for (const child of this.contentChildren()) {
+      child.inert = true;
+    }
+    this.updateEditLabel();
+    if (this.lastElementChild !== editButton) {
+      this.append(editButton);
+    }
+  }
+
+  private createEditButton(): HTMLButtonElement {
+    const button = document.createElement(BUTTON_TAG_NAME);
+    button.type = BUTTON_TYPE_BUTTON;
+    button.setAttribute(SLOT_EDIT_BUTTON_ATTRIBUTE, '');
+    this.editButton = button;
+    return button;
+  }
+
+  private requireEditButton(): HTMLButtonElement {
+    const editButton = this.editButton;
+    if (editButton === undefined) {
+      throw new Error('DeckSlotView requires an edit button while edit mode is on');
+    }
+    return editButton;
+  }
+
+  private updateEditLabel(): void {
+    const editButton = this.editButton;
+    if (editButton === undefined) {
+      return;
+    }
+    const label = slotEditLabel(this.slotIndex, this.contentTitle);
+    if (editButton.getAttribute(ARIA_LABEL_ATTRIBUTE) !== label) {
+      editButton.setAttribute(ARIA_LABEL_ATTRIBUTE, label);
+    }
+  }
+
+  private contentChildren(): HTMLElement[] {
+    return Array.from(this.children).filter(
+      (child): child is HTMLElement => child instanceof HTMLElement && child !== this.editButton,
+    );
   }
 }
 

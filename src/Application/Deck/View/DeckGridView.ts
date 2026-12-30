@@ -23,6 +23,12 @@ export default class DeckGridView extends HTMLElement {
     }
   }
 
+  setEditMode(editing: boolean): void {
+    this.slotViews().forEach((slot, slotIndex) => {
+      slot.setEditMode(editing, slotIndex);
+    });
+  }
+
   showState(state: DeckState): void {
     const slots = this.slotViews();
     if (slots.length !== DeckLayout.slotCount) {

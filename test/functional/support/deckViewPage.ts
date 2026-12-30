@@ -66,6 +66,12 @@ export const BUTTON_FACE_CAPTION_TAG = 'button-face-caption';
 export const BUTTON_FACE_VALUE_TAG = 'button-face-value';
 export const OFFLINE_BANNER_TAG = 'deck-offline-banner';
 export const QDRIVE_CAPTION = 'QDRIVE';
+export const DECK_PAGE_TAG = 'deck-page';
+export const EDIT_MODE_ATTRIBUTE = 'data-edit-mode';
+export const EDIT_MODE_ON_VALUE = 'on';
+export const SLOT_EDIT_BUTTON_ATTRIBUTE = 'data-slot-edit';
+export const EDIT_MODE_INDICATOR_TAG = 'edit-mode-indicator';
+export const EDIT_MODE_TEXT = 'EDIT MODE';
 
 export interface DeckViewHarnessSession {
   readonly sentMessages: readonly string[];
@@ -209,6 +215,20 @@ export async function expectTabNeverFocusesSlots(page: Page, presses: number): P
     slotFocusHits.push(await anyActiveElementInSlot(page));
   }
   expect(slotFocusHits).toEqual(Array.from({ length: presses }, () => false));
+}
+
+export async function enterEditMode(page: Page): Promise<void> {
+  await page.getByRole('button', { name: SETTINGS_BUTTON_NAME }).click();
+  await expect(page.locator(DECK_PAGE_TAG)).toHaveAttribute(EDIT_MODE_ATTRIBUTE, EDIT_MODE_ON_VALUE);
+}
+
+export async function leaveEditMode(page: Page): Promise<void> {
+  await page.getByRole('button', { name: SETTINGS_BUTTON_NAME }).click();
+  await expect(page.locator(DECK_PAGE_TAG)).not.toHaveAttribute(EDIT_MODE_ATTRIBUTE);
+}
+
+export function slotEditButton(slot: Locator): Locator {
+  return slot.locator(`button[${SLOT_EDIT_BUTTON_ATTRIBUTE}]`);
 }
 
 export function slotAt(page: Page, slotIndex: number): Locator {

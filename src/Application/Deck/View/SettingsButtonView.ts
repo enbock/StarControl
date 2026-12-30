@@ -1,6 +1,12 @@
 export const DECK_SETTINGS_BUTTON_TAG_NAME = 'deck-settings-button';
+export const EDIT_MODE_INDICATOR_TAG_NAME = 'edit-mode-indicator';
+export const EDIT_MODE_INDICATOR_TEXT = 'EDIT MODE';
+export const EDIT_MODE_ATTRIBUTE = 'data-edit-mode';
 
 const BUTTON_LABEL = 'Settings';
+const EDIT_MODE_ON_VALUE = 'on';
+const PRESSED_ATTRIBUTE = 'aria-pressed';
+const BUTTON_TAG_NAME = 'button';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const GEAR_VIEW_BOX = '0 0 24 24';
 const GEAR_PATH =
@@ -18,14 +24,47 @@ export default class SettingsButtonView extends HTMLElement {
     if (this.childElementCount > 0) {
       return;
     }
-    this.append(createSettingsButton());
+    this.append(createEditModeIndicator(), createSettingsButton());
+  }
+
+  setEditMode(editing: boolean): void {
+    this.settingsButton().setAttribute(PRESSED_ATTRIBUTE, editing ? 'true' : 'false');
+    this.editModeIndicator().textContent = editing ? EDIT_MODE_INDICATOR_TEXT : '';
+    if (editing) {
+      this.setAttribute(EDIT_MODE_ATTRIBUTE, EDIT_MODE_ON_VALUE);
+    } else {
+      this.removeAttribute(EDIT_MODE_ATTRIBUTE);
+    }
+  }
+
+  private settingsButton(): HTMLButtonElement {
+    const button = this.querySelector(BUTTON_TAG_NAME);
+    if (button === null) {
+      throw new Error(`<${DECK_SETTINGS_BUTTON_TAG_NAME}> requires a <${BUTTON_TAG_NAME}> child element`);
+    }
+    return button;
+  }
+
+  private editModeIndicator(): HTMLElement {
+    const indicator = this.querySelector(EDIT_MODE_INDICATOR_TAG_NAME);
+    if (!(indicator instanceof HTMLElement)) {
+      throw new Error(
+        `<${DECK_SETTINGS_BUTTON_TAG_NAME}> requires a <${EDIT_MODE_INDICATOR_TAG_NAME}> child element`,
+      );
+    }
+    return indicator;
   }
 }
 
+function createEditModeIndicator(): HTMLElement {
+  return document.createElement(EDIT_MODE_INDICATOR_TAG_NAME);
+}
+
 function createSettingsButton(): HTMLButtonElement {
-  const button = document.createElement('button');
+  const button = document.createElement(BUTTON_TAG_NAME);
   button.type = 'button';
   button.setAttribute('aria-label', BUTTON_LABEL);
+  button.setAttribute(PRESSED_ATTRIBUTE, 'false');
   button.append(createGearIcon());
   return button;
 }
