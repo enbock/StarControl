@@ -1,6 +1,11 @@
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { contrastOnTile, rgbStringOf } from './support/contrast.js';
+import {
+  contrastOnGlass,
+  contrastOnGlassBandWord,
+  contrastOnGlassOfflineCaption,
+  rgbStringOf,
+} from './support/contrast.js';
 import { SHARED_LAYOUT, layoutSlotIndex } from './support/deckServers.js';
 import {
   BOX_TOLERANCE_PX,
@@ -357,7 +362,9 @@ for (const viewport of VIEWPORTS) {
       expect(qt.ariaLabel).toBeNull();
       expect(qt.liveRegions).toEqual([]);
       const qtFit = await readFuelFit(qtSlot, FIT_SELECTORS);
-      const mutedRatio = contrastOnTile(MUTED_VALUE_COLOUR_RGB, qtFit.surface);
+      const mutedRatio = contrastOnGlass(MUTED_VALUE_COLOUR_RGB, {
+        tileOpacity: qtFit.surface.tileOpacity,
+      });
       expect(
         mutedRatio,
         `the QT em dash contrast ${mutedRatio.toFixed(2)}:1`,
@@ -406,7 +413,9 @@ for (const viewport of VIEWPORTS) {
         expect(tile.accent, label).toBe(UNAVAILABLE_ACCENT);
         expect(tile.accessibleText, label).toBe(`${caption} ${NO_DATA_TEXT}`);
         const fit = await readFuelFit(slot, FIT_SELECTORS);
-        const ratio = contrastOnTile(tile.valueColor ?? '', fit.surface);
+        const ratio = contrastOnGlass(tile.valueColor ?? '', {
+          tileOpacity: fit.surface.tileOpacity,
+        });
         expect(
           ratio,
           `${label} em dash contrast ${ratio.toFixed(2)}:1`,
@@ -606,7 +615,10 @@ for (const viewport of VIEWPORTS) {
             fit.contentScrollHeight,
             `${label}: the content has no vertical scroll overflow`,
           ).toBeLessThanOrEqual(fit.contentClientHeight);
-          const captionRatio = contrastOnTile(fit.captionColor, fit.surface);
+          const captionRatio = contrastOnGlass(fit.captionColor, {
+            tileOpacity: fit.surface.tileOpacity,
+            sheened: true,
+          });
           expect(
             captionRatio,
             `${label}: caption contrast ${captionRatio.toFixed(2)}:1`,
@@ -623,7 +635,9 @@ for (const viewport of VIEWPORTS) {
               `${label}: the placeholder value lies inside the content`,
             ).toBe(true);
             expect(report.valueColor, label).toBe(MUTED_VALUE_COLOUR_RGB);
-            const mutedRatio = contrastOnTile(MUTED_VALUE_COLOUR_RGB, fit.surface);
+            const mutedRatio = contrastOnGlass(MUTED_VALUE_COLOUR_RGB, {
+              tileOpacity: fit.surface.tileOpacity,
+            });
             expect(
               mutedRatio,
               `${label}: unavailable value contrast ${mutedRatio.toFixed(2)}:1`,
@@ -665,12 +679,16 @@ for (const viewport of VIEWPORTS) {
             ).toBe(true);
           }
           expect(report.valueColor, label).toBe(VALUE_COLOUR_RGB);
-          const valueRatio = contrastOnTile(VALUE_COLOUR_RGB, fit.surface);
+          const valueRatio = contrastOnGlass(VALUE_COLOUR_RGB, {
+            tileOpacity: fit.surface.tileOpacity,
+          });
           expect(
             valueRatio,
             `${label}: value contrast ${valueRatio.toFixed(2)}:1`,
           ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
-          const arcRatio = contrastOnTile(rgbStringOf(arcColour), fit.surface);
+          const arcRatio = contrastOnGlass(rgbStringOf(arcColour), {
+            tileOpacity: fit.surface.tileOpacity,
+          });
           expect(
             arcRatio,
             `${label}: arc contrast ${arcRatio.toFixed(2)}:1`,
@@ -835,12 +853,18 @@ for (const viewport of VIEWPORTS) {
         await expect(slot.locator(BUTTON_FACE_TAG), label).toHaveCount(0);
         const report = await readOfflineBanner(slot);
         expect(report.surface.tileOpacity, label).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
-        const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+        const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+          tileOpacity: report.surface.tileOpacity,
+          bannerOpacity: report.bannerOpacity,
+        });
         expect(
           wordRatio,
           `${caption} OFFLINE word contrast ${wordRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight));
-        const captionRatio = contrastOnTile(report.captionColor, report.surface);
+        const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+          tileOpacity: report.surface.tileOpacity,
+          bannerOpacity: report.bannerOpacity,
+        });
         expect(
           captionRatio,
           `${caption} OFFLINE caption contrast ${captionRatio.toFixed(2)}:1`,

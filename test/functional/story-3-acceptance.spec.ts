@@ -1,6 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { contrastOnTile } from './support/contrast.js';
+import { contrastOnGlassBandWord, contrastOnGlassOfflineCaption } from './support/contrast.js';
 import { BOX_TOLERANCE_PX, SLOT_COUNT, VIEWPORTS, isInside } from './support/deckPage.js';
 import { labelSizePx } from './support/deckLook.js';
 import {
@@ -187,17 +187,23 @@ for (const viewport of VIEWPORTS) {
         `the caption bottom ${report.caption.y + report.caption.height} lies above the band top ${report.band.y}`,
       ).toBeLessThanOrEqual(report.band.y + BOX_TOLERANCE_PX);
 
-      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+      const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       const wordThreshold = wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight);
       expect(
         wordRatio,
         `OFFLINE band word ${report.wordColor} contrast ${wordRatio.toFixed(2)}:1 against the band ${report.wordBackground}`,
       ).toBeGreaterThanOrEqual(wordThreshold);
 
-      const captionRatio = contrastOnTile(report.captionColor, report.surface);
+      const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(
         captionRatio,
-        `OFFLINE caption ${report.captionColor} contrast ${captionRatio.toFixed(2)}:1 on the tile`,
+        `OFFLINE caption ${report.captionColor} contrast ${captionRatio.toFixed(2)}:1 on the glass tile`,
       ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
     });
 

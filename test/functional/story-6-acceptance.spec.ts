@@ -1,7 +1,13 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import type { GearDeployment } from '../../src/Core/Deck/VehicleGameState.js';
-import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
+import {
+  contrastOnGlass,
+  contrastOnGlassBandWord,
+  contrastOnGlassOfflineCaption,
+  rgbStringOf,
+  type Surface,
+} from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
   GEAR_DECK_URL,
@@ -404,7 +410,9 @@ for (const viewport of VIEWPORTS) {
         const shape = checkpoint.shape;
         if (shape === null) {
           expect(face.values, checkpoint.name).toEqual([NO_DATA_TEXT]);
-          const valueRatio = contrastOnTile(face.valueColor ?? '', face.surface);
+          const valueRatio = contrastOnGlass(face.valueColor ?? '', {
+            tileOpacity: face.surface.tileOpacity,
+          });
           expect(
             valueRatio,
             `${checkpoint.name}: the value "—" contrast ${valueRatio.toFixed(2)}:1`,
@@ -417,12 +425,16 @@ for (const viewport of VIEWPORTS) {
         if (glyph === null || motion === null) {
           throw new Error(`${checkpoint.name}: the gear art is missing its glyph or motion marker.`);
         }
-        const glyphRatio = contrastOnTile(glyph.backgroundColor, face.surface);
+        const glyphRatio = contrastOnGlass(glyph.backgroundColor, {
+          tileOpacity: face.surface.tileOpacity,
+        });
         expect(
           glyphRatio,
           `${checkpoint.name}: the glyph contrast ${glyphRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(MIN_ART_CONTRAST);
-        const ringRatio = contrastOnTile(rgbStringOf(face.accent), face.surface);
+        const ringRatio = contrastOnGlass(rgbStringOf(face.accent), {
+          tileOpacity: face.surface.tileOpacity,
+        });
         expect(
           ringRatio,
           `${checkpoint.name}: the ring contrast ${ringRatio.toFixed(2)}:1`,
@@ -858,11 +870,17 @@ for (const viewport of VIEWPORTS) {
 
       const report = await readOfflineBanner(slot);
       expect(report.surface.tileOpacity).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
-      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+      const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(wordRatio, `OFFLINE word contrast ${wordRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
         wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight),
       );
-      const captionRatio = contrastOnTile(report.captionColor, report.surface);
+      const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(captionRatio, `GEAR caption contrast ${captionRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
         MIN_TEXT_CONTRAST,
       );
@@ -930,7 +948,10 @@ function isCycleShape(shape: string): shape is GearFaceState {
 }
 
 function expectCaptionContrast(face: GearFaceReport, label: string): void {
-  const captionRatio = contrastOnTile(face.captionColor ?? '', face.surface);
+  const captionRatio = contrastOnGlass(face.captionColor ?? '', {
+    tileOpacity: face.surface.tileOpacity,
+    sheened: true,
+  });
   expect(
     captionRatio,
     `${label}: caption contrast ${captionRatio.toFixed(2)}:1`,

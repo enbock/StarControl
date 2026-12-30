@@ -1,7 +1,13 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import createDeckButtonRegistry from '../../src/Application/Deck/View/Buttons/createDeckButtonRegistry.js';
-import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
+import {
+  contrastOnGlass,
+  contrastOnGlassBandWord,
+  contrastOnGlassOfflineCaption,
+  rgbStringOf,
+  type Surface,
+} from './support/contrast.js';
 import { SHARED_LAYOUT, layoutSlotIndex } from './support/deckServers.js';
 import {
   BOX_TOLERANCE_PX,
@@ -412,18 +418,25 @@ for (const viewport of VIEWPORTS) {
           `${checkpoint.name}: the content has no vertical overflow`,
         ).toBeLessThanOrEqual(fit.contentClientHeight);
 
-        const wordRatio = contrastOnTile(fit.valueColor ?? '', fit.surface);
+        const wordRatio = contrastOnGlass(fit.valueColor ?? '', {
+          tileOpacity: fit.surface.tileOpacity,
+        });
         expect(
           wordRatio,
           `${checkpoint.name}: the word "${checkpoint.word}" contrast ${wordRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
-        const captionRatio = contrastOnTile(fit.captionColor ?? '', fit.surface);
+        const captionRatio = contrastOnGlass(fit.captionColor ?? '', {
+          tileOpacity: fit.surface.tileOpacity,
+          sheened: true,
+        });
         expect(
           captionRatio,
           `${checkpoint.name}: the caption contrast ${captionRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
         if (checkpoint.ringMinContrast !== null) {
-          const ringRatio = contrastOnTile(rgbStringOf(fit.accent), fit.surface);
+          const ringRatio = contrastOnGlass(rgbStringOf(fit.accent), {
+            tileOpacity: fit.surface.tileOpacity,
+          });
           expect(
             ringRatio,
             `${checkpoint.name}: the ring contrast ${ringRatio.toFixed(2)}:1`,
@@ -558,7 +571,9 @@ for (const viewport of VIEWPORTS) {
         expect(face.accessibleName, name).toBe(`${DECOUPLE_CAPTION} ${NO_DATA_WORD}`);
         expect(face.accent, name).toBe(UNAVAILABLE_ACCENT);
         expect(face.valueColor, name).toBe(MUTED_VALUE_COLOUR);
-        const valueRatio = contrastOnTile(face.valueColor ?? '', face.surface);
+        const valueRatio = contrastOnGlass(face.valueColor ?? '', {
+          tileOpacity: face.surface.tileOpacity,
+        });
         expect(
           valueRatio,
           `${name}: the placeholder "—" contrast ${valueRatio.toFixed(2)}:1`,
@@ -908,12 +923,18 @@ for (const viewport of VIEWPORTS) {
 
       const report = await readOfflineBanner(slot);
       expect(report.surface.tileOpacity).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
-      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+      const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(
         wordRatio,
         `DECOUPLE OFFLINE word contrast ${wordRatio.toFixed(2)}:1`,
       ).toBeGreaterThanOrEqual(wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight));
-      const captionRatio = contrastOnTile(report.captionColor, report.surface);
+      const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(
         captionRatio,
         `DECOUPLE caption contrast ${captionRatio.toFixed(2)}:1`,

@@ -1,11 +1,9 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
-  compositeOver,
-  contrastOnTile,
-  contrastRatio,
-  parseRgbColor,
-  withOpacity,
+  contrastOnGlass,
+  contrastOnGlassBandWord,
+  contrastOnGlassOfflineCaption,
 } from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
@@ -92,9 +90,7 @@ interface FaceTextMetrics {
 }
 
 interface FaceLayoutReport {
-  readonly background: string;
   readonly slotOpacity: number;
-  readonly pageBackground: string;
   readonly caption: FaceTextMetrics;
   readonly values: readonly FaceTextMetrics[];
   readonly faceInsideSlot: boolean;
@@ -352,7 +348,10 @@ for (const viewport of VIEWPORTS) {
         expect(report.caption.text, checkpoint.name).toBe(QDRIVE_CAPTION);
         expect(report.faceInsideSlot, `${checkpoint.name}: face box inside slot box`).toBe(true);
 
-        const captionRatio = faceContrast(report.caption.color, report);
+        const captionRatio = contrastOnGlass(report.caption.color, {
+          tileOpacity: report.slotOpacity,
+          sheened: true,
+        });
         expect(
           captionRatio,
           `${checkpoint.name}: caption contrast ${captionRatio.toFixed(2)}:1`,
@@ -361,7 +360,7 @@ for (const viewport of VIEWPORTS) {
 
         expect(report.values.length, checkpoint.name).toBe(checkpoint.values.length);
         for (const value of report.values) {
-          const ratio = faceContrast(value.color, report);
+          const ratio = contrastOnGlass(value.color, { tileOpacity: report.slotOpacity });
           expect(
             ratio,
             `${checkpoint.name}: "${value.text}" contrast ${ratio.toFixed(2)}:1`,
@@ -479,11 +478,17 @@ for (const viewport of VIEWPORTS) {
 
       const report = await readOfflineBanner(slot);
       expect(report.surface.tileOpacity).toBeCloseTo(SLOT_OFFLINE_OPACITY, 5);
-      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+      const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(wordRatio, `OFFLINE word contrast ${wordRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
         wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight),
       );
-      const captionRatio = contrastOnTile(report.captionColor, report.surface);
+      const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(captionRatio, `QDRIVE caption contrast ${captionRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
         OFFLINE_CAPTION_MIN_CONTRAST,
       );
@@ -663,9 +668,7 @@ function readFaceLayout(slot: Locator, tags: FaceSelectors): Promise<FaceLayoutR
         return readText(value);
       });
       return {
-        background: getComputedStyle(face).backgroundColor,
         slotOpacity: Number(getComputedStyle(slotElement).opacity),
-        pageBackground: getComputedStyle(document.body).backgroundColor,
         caption: readText(caption),
         values,
         faceInsideSlot:
@@ -677,19 +680,6 @@ function readFaceLayout(slot: Locator, tags: FaceSelectors): Promise<FaceLayoutR
     },
     { tolerance: BOX_TOLERANCE_PX, tagNames: tags },
   );
-}
-
-function faceContrast(color: string, report: FaceLayoutReport): number {
-  const pageBackground = parseRgbColor(report.pageBackground);
-  const tileOverPage = compositeOver(
-    withOpacity(parseRgbColor(report.background), report.slotOpacity),
-    pageBackground,
-  );
-  const textOverTile = compositeOver(
-    withOpacity(parseRgbColor(color), report.slotOpacity),
-    tileOverPage,
-  );
-  return contrastRatio(textOverTile, tileOverPage);
 }
 
 function expectTextFit(metrics: FaceTextMetrics, label: string): void {

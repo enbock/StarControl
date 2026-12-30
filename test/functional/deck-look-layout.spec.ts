@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import { parseRgbColor, relativeLuminance } from './support/contrast.js';
+import { compositeOver, parseRgbColor, relativeLuminance } from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
   GRID_COLUMN_COUNT,
@@ -181,7 +181,9 @@ for (const viewport of VIEWPORTS) {
       expect(styles.slotBackgrounds).toHaveLength(SLOT_COUNT);
       for (const slotBackground of styles.slotBackgrounds) {
         expect(
-          relativeLuminance(parseRgbColor(slotBackground)),
+          relativeLuminance(
+            compositeOver(parseRgbColor(slotBackground), parseRgbColor(styles.pageBackground)),
+          ),
           `tile ${slotBackground} is darker than the page ${styles.pageBackground}`,
         ).toBeLessThan(relativeLuminance(parseRgbColor(styles.pageBackground)));
       }

@@ -1,11 +1,14 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
-  contrastOnTile,
+  GLASS_DIALOG_FILL,
+  GLASS_FILL,
+  GLASS_OPTION_FILL,
+  compositeOver,
+  contrastOnGlass,
   parseRgbColor,
   relativeLuminance,
   rgbStringOf,
-  type Surface,
 } from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
@@ -107,7 +110,6 @@ const CAPTION_LETTER_SPACING_EM = 0.08;
 const VALUE_TO_CAPTION_MIN_RATIO = 1.5;
 const SLOT_BG_TOKEN = '#0e141b';
 const DECK_BG_TOKEN = '#1a232d';
-const TILE_BACKGROUND = 'rgb(14, 20, 27)';
 const PAGE_BACKGROUND = 'rgb(26, 35, 45)';
 const CONTOUR_PATH = '/assets/contour.svg';
 const CONTOUR_FILE = 'contour.svg';
@@ -146,14 +148,14 @@ const GEAR_ROOT_SELECTOR = `${DECK_BUTTON_TAG} > button`;
 const FUEL_ROOT_SELECTOR = `${DECK_BUTTON_TAG} > ${BUTTON_FACE_TAG}`;
 
 const CONTRAST_TOKENS: readonly ContrastEntry[] = [
-  { name: 'value', token: '--button-value-color', hex: '#e8eef5', minimum: 4.5, expected: 15.85 },
-  { name: 'caption', token: '--button-caption-color', hex: '#9fb0c2', minimum: 4.5, expected: 8.34 },
-  { name: 'muted', token: '--button-muted-color', hex: '#7d8b99', minimum: 4.5, expected: 5.31 },
-  { name: 'cyan', token: '--button-accent', hex: '#4db8ff', minimum: 3, expected: 8.48 },
-  { name: 'green', token: '--state-nominal-color', hex: '#00e6b0', minimum: 3, expected: 11.41 },
-  { name: 'amber', token: '--state-caution-color', hex: '#fac848', minimum: 3, expected: 11.83 },
-  { name: 'orange', token: '--state-caution-deep-color', hex: '#e88c28', minimum: 3, expected: 7.24 },
-  { name: 'red', token: '--state-critical-color', hex: '#ff5a52', minimum: 3, expected: 6.03 },
+  { name: 'value', token: '--button-value-color', hex: '#e8eef5', minimum: 4.5, expected: 14.81 },
+  { name: 'caption', token: '--button-caption-color', hex: '#9fb0c2', minimum: 4.5, expected: 7.80 },
+  { name: 'muted', token: '--button-muted-color', hex: '#7d8b99', minimum: 4.5, expected: 4.96 },
+  { name: 'cyan', token: '--button-accent', hex: '#4db8ff', minimum: 3, expected: 7.92 },
+  { name: 'green', token: '--state-nominal-color', hex: '#00e6b0', minimum: 3, expected: 10.67 },
+  { name: 'amber', token: '--state-caution-color', hex: '#fac848', minimum: 3, expected: 11.06 },
+  { name: 'orange', token: '--state-caution-deep-color', hex: '#e88c28', minimum: 3, expected: 6.77 },
+  { name: 'red', token: '--state-critical-color', hex: '#ff5a52', minimum: 3, expected: 5.63 },
 ];
 
 const test = base.extend<{ pageErrors: string[]; expectedPageErrors: string[] }>({
@@ -312,10 +314,12 @@ for (const viewport of VIEWPORTS) {
 
       expect(surfaces.slotToken, '--slot-bg token').toBe(SLOT_BG_TOKEN);
       expect(surfaces.pageToken, '--deck-bg token').toBe(DECK_BG_TOKEN);
-      expect(surfaces.tileBackground, 'tile background').toBe(TILE_BACKGROUND);
+      expect(surfaces.tileBackground, 'tile background').toBe(GLASS_FILL);
       expect(surfaces.pageBackground, 'page background').toBe(PAGE_BACKGROUND);
       expect(
-        relativeLuminance(parseRgbColor(surfaces.tileBackground)),
+        relativeLuminance(
+          compositeOver(parseRgbColor(surfaces.tileBackground), parseRgbColor(surfaces.pageBackground)),
+        ),
         'tile relative luminance is below the page luminance',
       ).toBeLessThan(relativeLuminance(parseRgbColor(surfaces.pageBackground)));
       expect(surfaces.pageBackgroundImage, 'page background image').toContain(CONTOUR_PATH);
@@ -493,7 +497,7 @@ for (const viewport of VIEWPORTS) {
       expect(
         (await readTypography(placeholder)).backgroundColor,
         'placeholder background',
-      ).toBe(TILE_BACKGROUND);
+      ).toBe(GLASS_FILL);
       expect(await readOpacity(placeholder), 'placeholder opacity').toBeCloseTo(EMPTY_OPACITY, 3);
 
       await enterEditMode(page);
@@ -504,16 +508,15 @@ for (const viewport of VIEWPORTS) {
 
       await openPickerForSlot(page, GEAR_SLOT_INDEX);
       const picker = await readPickerSurfaces(page);
-      expect(picker.dialogBackground, 'picker dialog background').toBe(TILE_BACKGROUND);
+      expect(picker.dialogBackground, 'picker dialog background').toBe(GLASS_DIALOG_FILL);
       expectPxClose(picker.dialogRadiusPx, placeholderRadius, 'picker dialog radius', RADIUS_TOLERANCE_PX);
-      expect(picker.optionBackground, 'picker option background').toBe(PAGE_BACKGROUND);
+      expect(picker.optionBackground, 'picker option background').toBe(GLASS_OPTION_FILL);
     });
 
     test('text and state colours clear their contrast thresholds on the new tile', async ({
       page,
     }) => {
       await openTiles(page);
-      const surfaces = await readTileSurfaces(page);
       const tokens = await page.evaluate((names) => {
         const style = getComputedStyle(document.documentElement);
         const values: Record<string, string> = {};
@@ -522,23 +525,18 @@ for (const viewport of VIEWPORTS) {
         }
         return values;
       }, CONTRAST_TOKENS.map((entry) => entry.token));
-      const surface: Surface = {
-        tileBackground: surfaces.tileBackground,
-        tileOpacity: 1,
-        pageBackground: surfaces.pageBackground,
-      };
 
       for (const entry of CONTRAST_TOKENS) {
         const measured = tokens[entry.token] ?? '';
         expect(measured, `${entry.name}: measured ${entry.token}`).toBe(entry.hex);
-        const ratio = contrastOnTile(rgbStringOf(measured), surface);
+        const ratio = contrastOnGlass(rgbStringOf(measured));
         expect(
           ratio,
-          `${entry.name} ${measured} contrast on the tile is ${ratio.toFixed(2)}:1`,
+          `${entry.name} ${measured} contrast on the glass tile is ${ratio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(entry.minimum);
         expect(
           Math.abs(ratio - entry.expected),
-          `${entry.name} ${measured} contrast on the tile is ${ratio.toFixed(2)}:1 against ${entry.expected}:1`,
+          `${entry.name} ${measured} contrast on the glass tile is ${ratio.toFixed(2)}:1 against ${entry.expected}:1`,
         ).toBeLessThanOrEqual(CONTRAST_EXPECTATION_TOLERANCE);
       }
     });

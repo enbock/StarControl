@@ -11,6 +11,33 @@ export interface Surface {
   readonly pageBackground: string;
 }
 
+export interface GlassTextOptions {
+  readonly tileOpacity?: number;
+  readonly sheened?: boolean;
+}
+
+export interface GlassDialogOptions {
+  readonly sheened?: boolean;
+}
+
+export interface GlassOptionOptions {
+  readonly dialogSheened?: boolean;
+  readonly sheened?: boolean;
+}
+
+export interface GlassOfflineOptions {
+  readonly tileOpacity?: number;
+  readonly bannerOpacity?: number;
+}
+
+export const GLASS_FILL = 'rgba(14, 20, 27, 0.75)';
+export const GLASS_DIALOG_FILL = 'rgba(14, 20, 27, 0.86)';
+export const GLASS_OPTION_FILL = 'rgba(26, 35, 45, 0.75)';
+export const GLASS_SHEEN_COLOUR = 'rgb(255, 255, 255)';
+export const GLASS_SHEEN_ALPHA = 0.02;
+export const GLASS_WORST_BACKDROP = '#26313d';
+export const GLASS_DIALOG_WORST_BACKDROP = '#e8eef5';
+
 const RGB_COLOR_PATTERN =
   /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*(?:,\s*(\d*\.?\d+)\s*)?\)$/;
 const HEX_COLOUR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -96,6 +123,74 @@ export function contrastOnTile(color: string, surface: Surface): number {
     tileOverPage,
   );
   return contrastRatio(textOverTile, tileOverPage);
+}
+
+export function glassTileSurface(tileOpacity = 1, sheened = false): RgbColor {
+  const tileOverBackdrop = compositeOver(
+    withOpacity(parseRgbColor(GLASS_FILL), tileOpacity),
+    parseRgbColor(rgbStringOf(GLASS_WORST_BACKDROP)),
+  );
+  return sheened ? sheenOver(tileOverBackdrop) : tileOverBackdrop;
+}
+
+export function glassDialogSurface(sheened = false): RgbColor {
+  const dialogOverBackdrop = compositeOver(
+    withOpacity(parseRgbColor(GLASS_DIALOG_FILL), 1),
+    parseRgbColor(rgbStringOf(GLASS_DIALOG_WORST_BACKDROP)),
+  );
+  return sheened ? sheenOver(dialogOverBackdrop) : dialogOverBackdrop;
+}
+
+export function glassOptionSurface(dialogSheened = false, sheened = false): RgbColor {
+  const optionOverDialog = compositeOver(
+    withOpacity(parseRgbColor(GLASS_OPTION_FILL), 1),
+    glassDialogSurface(dialogSheened),
+  );
+  return sheened ? sheenOver(optionOverDialog) : optionOverDialog;
+}
+
+export function contrastOnGlass(textColour: string, options: GlassTextOptions = {}): number {
+  const tileOpacity = options.tileOpacity ?? 1;
+  const tile = glassTileSurface(tileOpacity, options.sheened ?? false);
+  const text = compositeOver(withOpacity(parseRgbColor(textColour), tileOpacity), tile);
+  return contrastRatio(text, tile);
+}
+
+export function contrastOnGlassDialog(textColour: string, options: GlassDialogOptions = {}): number {
+  const surface = glassDialogSurface(options.sheened ?? false);
+  return contrastRatio(compositeOver(parseRgbColor(textColour), surface), surface);
+}
+
+export function contrastOnGlassOption(textColour: string, options: GlassOptionOptions = {}): number {
+  const surface = glassOptionSurface(options.dialogSheened ?? false, options.sheened ?? false);
+  return contrastRatio(compositeOver(parseRgbColor(textColour), surface), surface);
+}
+
+export function contrastOnGlassBandWord(
+  wordColour: string,
+  bandColour: string,
+  options: GlassOfflineOptions = {},
+): number {
+  const tileOpacity = options.tileOpacity ?? 1;
+  const dimming = tileOpacity * (options.bannerOpacity ?? 1);
+  const band = compositeOver(withOpacity(parseRgbColor(bandColour), dimming), glassTileSurface(tileOpacity));
+  const word = compositeOver(withOpacity(parseRgbColor(wordColour), dimming), band);
+  return contrastRatio(word, band);
+}
+
+export function contrastOnGlassOfflineCaption(
+  captionColour: string,
+  options: GlassOfflineOptions = {},
+): number {
+  const tileOpacity = options.tileOpacity ?? 1;
+  const dimming = tileOpacity * (options.bannerOpacity ?? 1);
+  const tile = glassTileSurface(tileOpacity, true);
+  const caption = compositeOver(withOpacity(parseRgbColor(captionColour), dimming), tile);
+  return contrastRatio(caption, tile);
+}
+
+function sheenOver(surface: RgbColor): RgbColor {
+  return compositeOver(withOpacity(parseRgbColor(GLASS_SHEEN_COLOUR), GLASS_SHEEN_ALPHA), surface);
 }
 
 function compositeChannel(front: number, back: number, frontAlpha: number, backAlpha: number, alpha: number): number {

@@ -1,7 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { BOX_TOLERANCE_PX, SLOT_COUNT, VIEWPORTS, type Box } from './support/deckPage.js';
-import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
+import { contrastOnGlass, rgbStringOf, type Surface } from './support/contrast.js';
 import {
   ACTION_ROUTE,
   ACTION_WARNING_TAG,
@@ -480,12 +480,14 @@ test('renders the edit ring, edit button and focus outline at full opacity on em
       report.surface.tileOpacity,
       `${report.label}: the tile renders at full opacity in edit mode`,
     ).toBe(1);
-    const ringRatio = contrastOnTile(report.ring, report.surface);
+    const ringRatio = contrastOnGlass(report.ring, { tileOpacity: report.surface.tileOpacity });
     expect(
       ringRatio,
       `${report.label}: the edit ring contrast is ${ringRatio.toFixed(2)}:1`,
     ).toBeGreaterThanOrEqual(MIN_EDIT_TARGET_CONTRAST);
-    const focusRatio = contrastOnTile(rgbStringOf(report.focusToken), report.surface);
+    const focusRatio = contrastOnGlass(rgbStringOf(report.focusToken), {
+      tileOpacity: report.surface.tileOpacity,
+    });
     expect(
       focusRatio,
       `${report.label}: the focus outline contrast is ${focusRatio.toFixed(2)}:1`,

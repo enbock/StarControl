@@ -5,7 +5,18 @@ import {
   OPERATOR_MODE_ENTRIES,
 } from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
 import type { QuantumTravelPhase, QuantumTravelState } from '../../src/Core/Deck/VehicleGameState.js';
-import { contrastOnTile, parseRgbColor, relativeLuminance, rgbStringOf, type Surface } from './support/contrast.js';
+import {
+  GLASS_DIALOG_FILL,
+  GLASS_FILL,
+  GLASS_OPTION_FILL,
+  compositeOver,
+  contrastOnGlass,
+  contrastOnGlassBandWord,
+  contrastOnGlassOfflineCaption,
+  parseRgbColor,
+  relativeLuminance,
+  rgbStringOf,
+} from './support/contrast.js';
 import {
   BOX_TOLERANCE_PX,
   GRID_COLUMN_COUNT,
@@ -245,7 +256,7 @@ interface UnavailableTileSample {
   readonly fontWeight: string;
   readonly fontSizePx: number;
   readonly color: string;
-  readonly tileBackground: string;
+  readonly slotBackground: string;
 }
 
 interface UnavailableSample {
@@ -256,8 +267,6 @@ interface UnavailableSample {
 const FONT_FAMILY = 'Saira Condensed';
 const LIGHT_WEIGHT = '300';
 const BOLD_WEIGHT = '700';
-const SLOT_BG_TOKEN = '#0e141b';
-const DECK_BG_TOKEN = '#1a232d';
 const SLOT_EDGE_TOKEN = '#2c3947';
 const VALUE_COLOR_HEX = '#e8eef5';
 const CAPTION_COLOR_HEX = '#9fb0c2';
@@ -278,8 +287,7 @@ const RED_COLOUR = rgbStringOf(RED_HEX);
 const SLATE_COLOUR = CAPTION_COLOUR;
 const PLACEHOLDER_RING_COLOUR = rgbStringOf(SLOT_EDGE_TOKEN);
 const CAUTION_COLOUR = AMBER_COLOUR;
-const TILE_BACKGROUND = rgbStringOf(SLOT_BG_TOKEN);
-const PAGE_BACKGROUND = rgbStringOf(DECK_BG_TOKEN);
+const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 const BAND_BACKGROUND = 'rgb(7, 11, 16)';
 const BAND_WORD_COLOUR = 'rgb(213, 224, 234)';
 const NO_DATA_TEXT = '—';
@@ -427,14 +435,14 @@ const FUEL_FIT_SELECTORS: FuelFitSelectors = {
   endTag: FUEL_END_TAG,
 };
 const CONTRAST_CHECKPOINTS: readonly ContrastCheckpoint[] = [
-  { name: 'value', token: '--button-value-color', hex: VALUE_COLOR_HEX, minimum: 4.5, expected: 15.85 },
-  { name: 'caption', token: '--button-caption-color', hex: CAPTION_COLOR_HEX, minimum: 4.5, expected: 8.34 },
-  { name: 'muted', token: '--button-muted-color', hex: MUTED_COLOR_HEX, minimum: 4.5, expected: 5.31 },
-  { name: 'cyan', token: '--button-accent', hex: CYAN_HEX, minimum: 3, expected: 8.48 },
-  { name: 'green', token: '--state-nominal-color', hex: GREEN_HEX, minimum: 3, expected: 11.41 },
-  { name: 'amber', token: '--state-caution-color', hex: AMBER_HEX, minimum: 3, expected: 11.83 },
-  { name: 'orange', token: '--state-caution-deep-color', hex: ORANGE_HEX, minimum: 3, expected: 7.24 },
-  { name: 'red', token: '--state-critical-color', hex: RED_HEX, minimum: 3, expected: 6.03 },
+  { name: 'value', token: '--button-value-color', hex: VALUE_COLOR_HEX, minimum: 4.5, expected: 14.81 },
+  { name: 'caption', token: '--button-caption-color', hex: CAPTION_COLOR_HEX, minimum: 4.5, expected: 7.80 },
+  { name: 'muted', token: '--button-muted-color', hex: MUTED_COLOR_HEX, minimum: 4.5, expected: 4.96 },
+  { name: 'cyan', token: '--button-accent', hex: CYAN_HEX, minimum: 3, expected: 7.92 },
+  { name: 'green', token: '--state-nominal-color', hex: GREEN_HEX, minimum: 3, expected: 10.67 },
+  { name: 'amber', token: '--state-caution-color', hex: AMBER_HEX, minimum: 3, expected: 11.06 },
+  { name: 'orange', token: '--state-caution-deep-color', hex: ORANGE_HEX, minimum: 3, expected: 6.77 },
+  { name: 'red', token: '--state-critical-color', hex: RED_HEX, minimum: 3, expected: 5.63 },
 ];
 
 const test = base.extend<{ pageErrors: string[] }>({
@@ -641,8 +649,11 @@ function assertTilesDarkerAndRounded(
 ): void {
   expect(styles.slotBackgrounds).toHaveLength(SLOT_COUNT);
   for (const slotBackground of styles.slotBackgrounds) {
+    expect(slotBackground, `${label}: glass tile fill`).toBe(GLASS_FILL);
     expect(
-      relativeLuminance(parseRgbColor(slotBackground)),
+      relativeLuminance(
+        compositeOver(parseRgbColor(slotBackground), parseRgbColor(styles.pageBackground)),
+      ),
       `${label}: tile ${slotBackground} is darker than the page ${styles.pageBackground}`,
     ).toBeLessThan(relativeLuminance(parseRgbColor(styles.pageBackground)));
   }
@@ -705,15 +716,10 @@ async function expectStateRing(
 ): Promise<void> {
   const look = await readTileLook(slotAt(page, slotIndex));
   expect(look.ringColour, `${label}: ring colour`).toBe(rgbStringOf(expectedHex));
-  const surface: Surface = {
-    tileBackground: requireValue(look.faceBackground, `${label} face background`),
-    tileOpacity: look.slotOpacity,
-    pageBackground: look.pageBackground,
-  };
-  const ratio = contrastOnTile(rgbStringOf(expectedHex), surface);
+  const ratio = contrastOnGlass(rgbStringOf(expectedHex), { tileOpacity: look.slotOpacity });
   expect(
     ratio,
-    `${label}: ring ${expectedHex} on ${surface.tileBackground} contrast ${ratio.toFixed(2)}:1`,
+    `${label}: ring ${expectedHex} on the glass tile contrast ${ratio.toFixed(2)}:1`,
   ).toBeGreaterThanOrEqual(minimumContrast);
 }
 
@@ -1062,7 +1068,7 @@ function readUnavailableSample(
         fontWeight: string;
         fontSizePx: number;
         color: string;
-        tileBackground: string;
+        slotBackground: string;
       }[] = [];
       for (const entry of entries) {
         const slot = document.querySelectorAll(selectors.slotTag)[entry.slotIndex];
@@ -1088,7 +1094,7 @@ function readUnavailableSample(
           fontWeight: style.fontWeight,
           fontSizePx: Number.parseFloat(style.fontSize),
           color: style.color,
-          tileBackground: getComputedStyle(root).backgroundColor,
+          slotBackground: slot === undefined ? '' : getComputedStyle(slot).backgroundColor,
         });
       }
       return {
@@ -1306,7 +1312,8 @@ for (const viewport of VIEWPORTS) {
           const label = `${type} slot ${index}`;
           const look = await readTileLook(slotAt(page, index));
           expect(look.slotState, label).toBe(BUTTON_SLOT_STATE);
-          expect(look.faceBackground, `${label}: face background`).toBe(TILE_BACKGROUND);
+          expect(look.slotBackground, `${label}: slot glass fill`).toBe(GLASS_FILL);
+          expect(look.faceBackground, `${label}: face background`).toBe(TRANSPARENT);
 
           const caption = requireValue(look.caption, `${label} caption box`);
           const content = requireValue(look.content, `${label} content box`);
@@ -1593,10 +1600,8 @@ for (const viewport of VIEWPORTS) {
         expect(placeholder.slotState).toBe(EMPTY_SLOT_STATE);
         expect(placeholder.slotRingColour, 'placeholder ring colour').toBe(PLACEHOLDER_RING_COLOUR);
         expect(placeholder.slotOpacity, 'placeholder opacity').toBeCloseTo(EMPTY_OPACITY, 5);
-        const placeholderRatio = contrastOnTile(PLACEHOLDER_RING_COLOUR, {
-          tileBackground: placeholder.slotBackground,
+        const placeholderRatio = contrastOnGlass(PLACEHOLDER_RING_COLOUR, {
           tileOpacity: placeholder.slotOpacity,
-          pageBackground: placeholder.pageBackground,
         });
         expect(
           placeholderRatio,
@@ -1612,7 +1617,7 @@ for (const viewport of VIEWPORTS) {
         const placeholderIndex = requireValue(SHARED_PLACEHOLDER_INDEX, 'shared placeholder index');
         const placeholder = await readTileLook(slotAt(page, placeholderIndex));
         expect(placeholder.slotState, 'the empty placeholder stays empty').toBe(EMPTY_SLOT_STATE);
-        expect(placeholder.slotBackground, 'placeholder tile surface').toBe(TILE_BACKGROUND);
+        expect(placeholder.slotBackground, 'placeholder tile surface').toBe(GLASS_FILL);
         expect(placeholder.slotRingColour, 'placeholder muted ring').toBe(PLACEHOLDER_RING_COLOUR);
         expect(placeholder.slotOpacity, 'placeholder dimming').toBeCloseTo(EMPTY_OPACITY, 5);
 
@@ -1664,12 +1669,12 @@ for (const viewport of VIEWPORTS) {
         expectSairaWeight(heading, BOLD_WEIGHT, 'picker heading');
         expectSairaWeight(option, BOLD_WEIGHT, 'picker option');
         const picker = await readPickerSurfaces(page);
-        expect(picker.dialogBackground, 'picker dialog surface').toBe(TILE_BACKGROUND);
+        expect(picker.dialogBackground, 'picker dialog surface').toBe(GLASS_DIALOG_FILL);
         expect(
           Math.abs(picker.dialogRadiusPx - radiusPx),
           `picker dialog radius ${picker.dialogRadiusPx}px against the tile radius ${radiusPx}px`,
         ).toBeLessThanOrEqual(RADIUS_TOLERANCE_PX);
-        expect(picker.optionBackground, 'picker option surface').toBe(PAGE_BACKGROUND);
+        expect(picker.optionBackground, 'picker option surface').toBe(GLASS_OPTION_FILL);
         await page.keyboard.press('Escape');
         await expect(pickerDialog(page)).toBeHidden();
         await leaveEditMode(page);
@@ -1682,12 +1687,7 @@ for (const viewport of VIEWPORTS) {
 
         const surfaces = await readSurfaceStyles(page);
         const tileBackground = requireValue(surfaces.slotBackgrounds[0], 'shared tile background');
-        expect(tileBackground, 'shared tile background').toBe(TILE_BACKGROUND);
-        const tokenSurface: Surface = {
-          tileBackground,
-          tileOpacity: 1,
-          pageBackground: surfaces.pageBackground,
-        };
+        expect(tileBackground, 'shared tile background').toBe(GLASS_FILL);
         const tokens = await readStyleTokens(
           page,
           CONTRAST_CHECKPOINTS.map((entry) => entry.token),
@@ -1695,10 +1695,10 @@ for (const viewport of VIEWPORTS) {
         for (const entry of CONTRAST_CHECKPOINTS) {
           const measured = requireValue(tokens[entry.token], `${entry.name} token`);
           expect(measured, `${entry.name}: measured ${entry.token}`).toBe(entry.hex);
-          const ratio = contrastOnTile(rgbStringOf(measured), tokenSurface);
+          const ratio = contrastOnGlass(rgbStringOf(measured));
           expect(
             ratio,
-            `${entry.name} ${measured} contrast on the tile is ${ratio.toFixed(2)}:1`,
+            `${entry.name} ${measured} contrast on the glass tile is ${ratio.toFixed(2)}:1`,
           ).toBeGreaterThanOrEqual(entry.minimum);
           expect(
             Math.abs(ratio - entry.expected),
@@ -1772,26 +1772,26 @@ for (const viewport of VIEWPORTS) {
           FUEL_NORMAL_STATE,
         );
         const decoupleLook = await readTileLook(decoupleSlot);
-        const decoupleSurface: Surface = {
-          tileBackground: requireValue(decoupleLook.faceBackground, 'harness tile background'),
-          tileOpacity: decoupleLook.slotOpacity,
-          pageBackground: decoupleLook.pageBackground,
-        };
+        expect(decoupleLook.slotBackground, 'harness tile glass fill').toBe(GLASS_FILL);
         const captionColour = (await readTypography(decoupleSlot.locator(BUTTON_FACE_CAPTION_TAG))).color;
         expect(captionColour, 'measured caption colour').toBe(CAPTION_COLOUR);
-        const captionRatio = contrastOnTile(captionColour, decoupleSurface);
+        const captionRatio = contrastOnGlass(captionColour, {
+          tileOpacity: decoupleLook.slotOpacity,
+          sheened: true,
+        });
         expect(
           captionRatio,
-          `measured caption ${captionColour} contrast ${captionRatio.toFixed(2)}:1 on the tile`,
+          `measured caption ${captionColour} contrast ${captionRatio.toFixed(2)}:1 on the glass tile`,
         ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
 
         const fuelSlot = slotAt(extraPage, HARNESS_H2_INDEX);
+        const fuelLook = await readTileLook(fuelSlot);
         const fuelValueColour = (await readTypography(fuelSlot.locator(FUEL_VALUE_TAG))).color;
         expect(fuelValueColour, 'measured value colour').toBe(VALUE_COLOUR);
-        const valueRatio = contrastOnTile(fuelValueColour, decoupleSurface);
+        const valueRatio = contrastOnGlass(fuelValueColour, { tileOpacity: fuelLook.slotOpacity });
         expect(
           valueRatio,
-          `measured value ${fuelValueColour} contrast ${valueRatio.toFixed(2)}:1 on the tile`,
+          `measured value ${fuelValueColour} contrast ${valueRatio.toFixed(2)}:1 on the glass tile`,
         ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
 
         await expectStateRing(extraPage, HARNESS_GEAR_INDEX, GREEN_HEX, 'harness gear deployed', GRAPHIC_MIN_CONTRAST);
@@ -1804,19 +1804,15 @@ for (const viewport of VIEWPORTS) {
           UNAVAILABLE_STATE,
         );
         const mutedLook = await readTileLook(slotAt(extraPage, HARNESS_GEAR_INDEX));
-        const mutedSurface: Surface = {
-          tileBackground: requireValue(mutedLook.faceBackground, 'harness tile background'),
-          tileOpacity: mutedLook.slotOpacity,
-          pageBackground: mutedLook.pageBackground,
-        };
+        expect(mutedLook.slotBackground, 'harness muted tile glass fill').toBe(GLASS_FILL);
         const mutedColour = (
           await readTypography(slotAt(extraPage, HARNESS_GEAR_INDEX).locator(BUTTON_FACE_VALUE_TAG))
         ).color;
         expect(mutedColour, 'measured muted colour').toBe(MUTED_COLOUR);
-        const mutedRatio = contrastOnTile(mutedColour, mutedSurface);
+        const mutedRatio = contrastOnGlass(mutedColour, { tileOpacity: mutedLook.slotOpacity });
         expect(
           mutedRatio,
-          `measured muted ${mutedColour} contrast ${mutedRatio.toFixed(2)}:1 on the tile`,
+          `measured muted ${mutedColour} contrast ${mutedRatio.toFixed(2)}:1 on the glass tile`,
         ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
         expect(recordedErrors).toEqual([]);
         await extraPage.close();
@@ -1992,42 +1988,45 @@ for (const viewport of VIEWPORTS) {
           threshold,
           `the ${report.wordFontSizePx}px ${report.wordFontWeight} band word threshold`,
         ).toBe(TEXT_MIN_CONTRAST);
-        const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+        const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+          tileOpacity: report.surface.tileOpacity,
+          bannerOpacity: report.bannerOpacity,
+        });
         expect(
           wordRatio,
           `band word ${report.wordColor} on ${report.wordBackground} contrast ${wordRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(threshold);
-        const captionRatio = contrastOnTile(report.captionColor, report.surface);
+        const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+          tileOpacity: report.surface.tileOpacity,
+          bannerOpacity: report.bannerOpacity,
+        });
         expect(
           captionRatio,
-          `offline caption ${report.captionColor} on ${report.surface.tileBackground} contrast ${captionRatio.toFixed(2)}:1`,
+          `offline caption ${report.captionColor} on the glass tile contrast ${captionRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
 
         await enterEditMode(page);
         const editReport = await readOfflineBanner(slot);
         expect(editReport.surface.tileOpacity, 'slot opacity in edit mode').toBe(1);
         expect(editReport.bannerOpacity, 'banner opacity in edit mode').toBeCloseTo(OFFLINE_OPACITY, 5);
-        const editWordSurface: Surface = {
-          tileBackground: editReport.wordBackground,
-          tileOpacity: editReport.bannerOpacity,
-          pageBackground: editReport.surface.tileBackground,
-        };
-        const editCaptionSurface: Surface = {
-          tileBackground: editReport.surface.tileBackground,
-          tileOpacity: editReport.bannerOpacity,
-          pageBackground: editReport.surface.tileBackground,
-        };
-        const editWordRatio = contrastOnTile(editReport.wordColor, editWordSurface);
+        const editWordRatio = contrastOnGlassBandWord(
+          editReport.wordColor,
+          editReport.wordBackground,
+          { tileOpacity: editReport.surface.tileOpacity, bannerOpacity: editReport.bannerOpacity },
+        );
         expect(
           editWordRatio,
-          `edit mode band word ${editReport.wordColor} at banner opacity ${editReport.bannerOpacity} contrast ${editWordRatio.toFixed(2)}:1 over ${editReport.surface.tileBackground}`,
+          `edit mode band word ${editReport.wordColor} at banner opacity ${editReport.bannerOpacity} contrast ${editWordRatio.toFixed(2)}:1 over the glass tile`,
         ).toBeGreaterThanOrEqual(
           wordMinimumContrast(editReport.wordFontSizePx, editReport.wordFontWeight),
         );
-        const editCaptionRatio = contrastOnTile(editReport.captionColor, editCaptionSurface);
+        const editCaptionRatio = contrastOnGlassOfflineCaption(editReport.captionColor, {
+          tileOpacity: editReport.surface.tileOpacity,
+          bannerOpacity: editReport.bannerOpacity,
+        });
         expect(
           editCaptionRatio,
-          `edit mode caption ${editReport.captionColor} at banner opacity ${editReport.bannerOpacity} contrast ${editCaptionRatio.toFixed(2)}:1 on the tile`,
+          `edit mode caption ${editReport.captionColor} at banner opacity ${editReport.bannerOpacity} contrast ${editCaptionRatio.toFixed(2)}:1 on the glass tile`,
         ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
       });
     });
@@ -2420,14 +2419,11 @@ for (const viewport of VIEWPORTS) {
           expect(tile.fontWeight, `${tile.label}: Light weight`).toBe(LIGHT_WEIGHT);
           expectPxClose(tile.fontSizePx, valueSize, `${tile.label}: value size`);
           expect(tile.color, `${tile.label}: muted colour`).toBe(MUTED_COLOUR);
-          const ratio = contrastOnTile(tile.color, {
-            tileBackground: tile.tileBackground,
-            tileOpacity: 1,
-            pageBackground: sample.pageBackground,
-          });
+          expect(tile.slotBackground, `${tile.label}: muted tile glass fill`).toBe(GLASS_FILL);
+          const ratio = contrastOnGlass(tile.color);
           expect(
             ratio,
-            `${tile.label}: muted em dash contrast ${ratio.toFixed(2)}:1 on ${tile.tileBackground}`,
+            `${tile.label}: muted em dash contrast ${ratio.toFixed(2)}:1 on ${tile.slotBackground}`,
           ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
         }
 
@@ -2451,11 +2447,8 @@ for (const viewport of VIEWPORTS) {
           const typography = await readTypography(values.nth(0));
           expectValueTypography(typography, valueSize, MUTED_COLOUR, `harness ${tile.label} em dash`);
           const look = await readTileLook(slot);
-          const ratio = contrastOnTile(typography.color, {
-            tileBackground: requireValue(look.faceBackground, `${tile.label} tile background`),
-            tileOpacity: 1,
-            pageBackground: look.pageBackground,
-          });
+          expect(look.slotBackground, `${tile.label}: harness tile glass fill`).toBe(GLASS_FILL);
+          const ratio = contrastOnGlass(typography.color, { tileOpacity: look.slotOpacity });
           expect(
             ratio,
             `harness ${tile.label} em dash contrast ${ratio.toFixed(2)}:1`,

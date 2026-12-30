@@ -49,6 +49,14 @@
   --offline-band-padding: clamp(0.25rem, 0.7vmin, 0.6rem);
   --slot-empty-opacity: 0.4;
   --slot-offline-opacity: 0.55;
+  --glass-fill: rgb(14 20 27 / 0.75);
+  --glass-dialog-fill: rgb(14 20 27 / 0.86);
+  --glass-option-fill: rgb(26 35 45 / 0.75);
+  --glass-blur: clamp(8px, 2.4vmin, 28px);
+  --glass-saturate: 1.4;
+  --glass-sheen-alpha: 0.02;
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / var(--glass-sheen-alpha)) 0%, rgb(255 255 255 / 0) 32%);
+  --glass-edge: rgb(255 255 255 / 0.12);
   --offline-color: #dfe7ef;
   --button-accent: #4db8ff;
   --button-value-color: #e8eef5;
@@ -687,4 +695,38 @@ picker-error {
 
 picker-error[hidden] {
   display: none;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  deck-slot[data-state="empty"],
+  deck-slot[data-state="button"],
+  deck-slot[data-state="offline"] {
+    background: var(--glass-sheen) var(--glass-fill);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+
+  deck-slot::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--tile-ring-width) + 1px);
+    border-radius: calc(var(--tile-radius) - var(--tile-ring-width) - 1px);
+    box-shadow: inset 0 0 0 1px var(--glass-edge);
+    pointer-events: none;
+  }
+
+  deck-button > button,
+  button-face {
+    background: transparent;
+  }
+
+  dialog {
+    background: var(--glass-sheen) var(--glass-dialog-fill);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    border-color: var(--glass-edge);
+  }
+
+  picker-surface button {
+    background: var(--glass-sheen) var(--glass-option-fill);
+    box-shadow: inset 0 0 0 1px var(--glass-edge);
+  }
 }

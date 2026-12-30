@@ -6,7 +6,7 @@ import operatorModeEntryFor, {
   OPERATOR_MODE_ENTRIES,
 } from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
 import type { OperatorMode } from '../../src/Core/Deck/ActorGameState.js';
-import { contrastOnTile, rgbStringOf } from './support/contrast.js';
+import { contrastOnGlass, contrastOnGlassOption, rgbStringOf } from './support/contrast.js';
 import { SHARED_LAYOUT, layoutSlotIndex } from './support/deckServers.js';
 import {
   BOX_TOLERANCE_PX,
@@ -433,21 +433,30 @@ for (const viewport of VIEWPORTS) {
           `${entry.mode}: the content has no vertical scroll overflow`,
         ).toBeLessThanOrEqual(tile.contentClientHeight);
 
-        const glyphRatio = contrastOnTile(tile.glyphColor, tile.surface);
+        const glyphRatio = contrastOnGlass(tile.glyphColor, {
+          tileOpacity: tile.surface.tileOpacity,
+        });
         expect(
           glyphRatio,
           `${entry.mode}: glyph contrast ${glyphRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(MIN_GRAPHIC_CONTRAST);
-        const markerRatio = contrastOnTile(tile.markerColor, tile.surface);
+        const markerRatio = contrastOnGlass(tile.markerColor, {
+          tileOpacity: tile.surface.tileOpacity,
+        });
         expect(
           markerRatio,
           `${entry.mode}: marker contrast ${markerRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(MIN_GRAPHIC_CONTRAST);
-        const ringRatio = contrastOnTile(rgbStringOf(tile.accent), tile.surface);
+        const ringRatio = contrastOnGlass(rgbStringOf(tile.accent), {
+          tileOpacity: tile.surface.tileOpacity,
+        });
         expect(ringRatio, `${entry.mode}: ring contrast ${ringRatio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
           MIN_GRAPHIC_CONTRAST,
         );
-        const captionRatio = contrastOnTile(tile.captionColor, tile.surface);
+        const captionRatio = contrastOnGlass(tile.captionColor, {
+          tileOpacity: tile.surface.tileOpacity,
+          sheened: true,
+        });
         expect(
           captionRatio,
           `${entry.mode}: caption contrast ${captionRatio.toFixed(2)}:1`,
@@ -1132,7 +1141,7 @@ for (const viewport of VIEWPORTS) {
           isInside(option.box, report.surface, BOX_TOLERANCE_PX),
           `${label} is inside the surface`,
         ).toBe(true);
-        const contrast = contrastOnTile(option.color, option.surface);
+        const contrast = contrastOnGlassOption(option.color);
         expect(
           contrast,
           `${label} text contrast ${contrast.toFixed(2)}:1`,

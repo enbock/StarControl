@@ -1,6 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import type { Locator } from '@playwright/test';
-import { contrastOnTile, type Surface } from './support/contrast.js';
+import { contrastOnGlassBandWord, contrastOnGlassOfflineCaption } from './support/contrast.js';
 import { SHARED_LAYOUT, layoutSlotIndex } from './support/deckServers.js';
 import {
   BOX_TOLERANCE_PX,
@@ -203,16 +203,22 @@ for (const viewport of VIEWPORTS) {
         `the ${report.wordFontSizePx}px ${report.wordFontWeight} band word is below the large-text size`,
       ).toBe(TEXT_MIN_CONTRAST);
 
-      const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+      const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(
         wordRatio,
         `band word ${report.wordColor} on ${report.wordBackground} contrast ${wordRatio.toFixed(2)}:1 at ${report.wordFontSizePx}px`,
       ).toBeGreaterThanOrEqual(threshold);
 
-      const captionRatio = contrastOnTile(report.captionColor, report.surface);
+      const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(
         captionRatio,
-        `offline caption ${report.captionColor} contrast ${captionRatio.toFixed(2)}:1 on the tile`,
+        `offline caption ${report.captionColor} contrast ${captionRatio.toFixed(2)}:1 on the glass tile`,
       ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
     });
 
@@ -234,25 +240,21 @@ for (const viewport of VIEWPORTS) {
       expectOfflineBandSpansSlot(report, 'edit mode');
       expectBandHeight(report, viewport.size, 'edit mode');
 
-      const wordSurface: Surface = {
-        tileBackground: report.wordBackground,
-        tileOpacity: report.bannerOpacity,
-        pageBackground: report.surface.tileBackground,
-      };
-      const captionSurface: Surface = {
-        tileBackground: report.surface.tileBackground,
-        tileOpacity: report.bannerOpacity,
-        pageBackground: report.surface.tileBackground,
-      };
-      const wordRatio = contrastOnTile(report.wordColor, wordSurface);
+      const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(
         wordRatio,
-        `edit mode band word ${report.wordColor} at banner opacity ${report.bannerOpacity} contrast ${wordRatio.toFixed(2)}:1 over ${report.surface.tileBackground}`,
+        `edit mode band word ${report.wordColor} at banner opacity ${report.bannerOpacity} contrast ${wordRatio.toFixed(2)}:1 over the glass tile`,
       ).toBeGreaterThanOrEqual(wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight));
-      const captionRatio = contrastOnTile(report.captionColor, captionSurface);
+      const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
       expect(
         captionRatio,
-        `edit mode caption ${report.captionColor} at banner opacity ${report.bannerOpacity} contrast ${captionRatio.toFixed(2)}:1 on the tile`,
+        `edit mode caption ${report.captionColor} at banner opacity ${report.bannerOpacity} contrast ${captionRatio.toFixed(2)}:1 on the glass tile`,
       ).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
 
       const paint = await readSlotPaint(slot);
@@ -336,14 +338,20 @@ for (const viewport of VIEWPORTS) {
         const report = await readOfflineBanner(slot);
         expectOfflineBandSpansSlot(report, label);
         expect(report.wordBackground, `${label}: band background`).toBe(BAND_BACKGROUND);
-        const wordRatio = contrastOnTile(report.wordColor, report.bandSurface);
+        const wordRatio = contrastOnGlassBandWord(report.wordColor, report.wordBackground, {
+          tileOpacity: report.surface.tileOpacity,
+          bannerOpacity: report.bannerOpacity,
+        });
         expect(
           wordRatio,
           `${label}: OFFLINE word contrast ${wordRatio.toFixed(2)}:1`,
         ).toBeGreaterThanOrEqual(
           wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight),
         );
-        const captionRatio = contrastOnTile(report.captionColor, report.surface);
+        const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
+          tileOpacity: report.surface.tileOpacity,
+          bannerOpacity: report.bannerOpacity,
+        });
         expect(
           captionRatio,
           `${label}: caption contrast ${captionRatio.toFixed(2)}:1`,
