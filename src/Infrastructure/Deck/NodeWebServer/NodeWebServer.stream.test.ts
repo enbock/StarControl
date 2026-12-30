@@ -154,12 +154,20 @@ const UNUSED_ACTION_ENDPOINT: HttpRequestHandler = {
   handle: async () => ({ status: 405, headers: { Allow: 'POST' }, body: 'Method not allowed' }),
 };
 
+const UNUSED_LAYOUT_ENDPOINT: HttpRequestHandler = {
+  handle: async () => ({ status: 405, headers: { Allow: 'PUT' }, body: 'Method not allowed' }),
+};
+
 async function startStreamServer(t: TestContext, options: StreamServerOptions = {}): Promise<StreamServer> {
   const siteDirectory = await mkdtemp(join(tmpdir(), 'starcontrol-stream-'));
   await writeFile(join(siteDirectory, 'index.html'), INDEX_HTML, 'utf8');
   const store = new DeckStateStore();
   const codec = new StateMessageCodec();
-  const requestHandler = new DeckRequestRouter(new FileWebAssets(siteDirectory), UNUSED_ACTION_ENDPOINT);
+  const requestHandler = new DeckRequestRouter(
+    new FileWebAssets(siteDirectory),
+    UNUSED_ACTION_ENDPOINT,
+    UNUSED_LAYOUT_ENDPOINT,
+  );
   const socketListener = new ClosedSocketCounter(new StateStreamHandler(store, codec));
   const server = new NodeWebServer({
     host: TEST_HOST,

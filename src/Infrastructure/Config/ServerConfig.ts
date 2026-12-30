@@ -18,12 +18,14 @@ export interface ServerConfig {
   readonly port: number;
   readonly siteDirectory: string;
   readonly deckLayout: readonly SlotAssignment[] | undefined;
+  readonly layoutFile: string;
   readonly telemetry: TelemetryConfig;
 }
 
 const DEFAULT_HOST = '0.0.0.0';
 const DEFAULT_PORT = 8420;
 const DEFAULT_SITE_DIRECTORY = 'dist/site';
+const DEFAULT_LAYOUT_FILE = 'starcontrol-layout.json';
 const DEFAULT_GAME_HOST = '127.0.0.1';
 const DEFAULT_GAME_PORT = 2942;
 const DEFAULT_PROTO_DIRECTORY = 'proto';
@@ -37,8 +39,9 @@ export default function loadServerConfig(env: NodeJS.ProcessEnv): ServerConfig {
   return {
     host: readValue(env.STARCONTROL_HOST) ?? DEFAULT_HOST,
     port: parsePort(env.STARCONTROL_PORT, 'STARCONTROL_PORT', DEFAULT_PORT),
-    siteDirectory: resolveDirectory(env.STARCONTROL_SITE_DIR, DEFAULT_SITE_DIRECTORY),
+    siteDirectory: resolvePath(env.STARCONTROL_SITE_DIR, DEFAULT_SITE_DIRECTORY),
     deckLayout: readDeckLayout(env.STARCONTROL_LAYOUT),
+    layoutFile: resolvePath(env.STARCONTROL_LAYOUT_FILE, DEFAULT_LAYOUT_FILE),
     telemetry: readTelemetryConfig(env),
   };
 }
@@ -84,7 +87,7 @@ function readGameTelemetryConfig(env: NodeJS.ProcessEnv): TelemetryConfig {
     host: readValue(env.STARCONTROL_GAME_HOST) ?? DEFAULT_GAME_HOST,
     port: parsePort(env.STARCONTROL_GAME_PORT, 'STARCONTROL_GAME_PORT', DEFAULT_GAME_PORT),
     passphrase: readPassphrase(env.STARCONTROL_GAME_PASSPHRASE),
-    protoDirectory: resolveDirectory(env.STARCONTROL_TELEMETRY_PROTO_DIR, DEFAULT_PROTO_DIRECTORY),
+    protoDirectory: resolvePath(env.STARCONTROL_TELEMETRY_PROTO_DIR, DEFAULT_PROTO_DIRECTORY),
   };
 }
 
@@ -95,8 +98,8 @@ function readPassphrase(raw: string | undefined): string {
   return raw;
 }
 
-function resolveDirectory(raw: string | undefined, defaultDirectory: string): string {
-  return path.resolve(process.cwd(), readValue(raw) ?? defaultDirectory);
+function resolvePath(raw: string | undefined, defaultPath: string): string {
+  return path.resolve(process.cwd(), readValue(raw) ?? defaultPath);
 }
 
 function readValue(raw: string | undefined): string | undefined {

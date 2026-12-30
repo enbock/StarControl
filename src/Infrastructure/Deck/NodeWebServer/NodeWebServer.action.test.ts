@@ -22,6 +22,7 @@ import DECK_COMMANDS from '../../../Core/Actions/DeckCommands.js';
 import DeckStateStore from '../../../Core/Deck/DeckStateStore.js';
 import type { SlotAssignment } from '../../../Core/Deck/DeckState.js';
 import { offlineGameState, onlineGameState } from '../../../Core/Deck/GameState.js';
+import type HttpRequestHandler from '../../../Core/Web/HttpRequestHandler.js';
 import type StateSocketListener from '../../../Core/Web/StateSocketListener.js';
 import type WebAssets from '../../../Core/Web/WebAssets.js';
 import GrpcTelemetryClient from '../../Telemetry/GrpcTelemetryClient/GrpcTelemetryClient.js';
@@ -48,6 +49,10 @@ const NO_ACTION_WAIT_MS = 50;
 
 const MISSING_ASSETS: WebAssets = {
   readAsset: async () => undefined,
+};
+
+const UNUSED_LAYOUT_ENDPOINT: HttpRequestHandler = {
+  handle: async () => ({ status: 405, headers: { Allow: 'PUT' }, body: 'Method not allowed' }),
 };
 
 const NO_SOCKETS: StateSocketListener = {
@@ -170,7 +175,11 @@ async function startActionServer(t: TestContext): Promise<ActionServer> {
     protoDirectory: PROTO_DIRECTORY,
   });
   const commandDispatcher = new CommandDispatcher(new CommandCatalog(DECK_COMMANDS), store, telemetryClient);
-  const requestHandler = new DeckRequestRouter(MISSING_ASSETS, new ActionEndpoint(commandDispatcher));
+  const requestHandler = new DeckRequestRouter(
+    MISSING_ASSETS,
+    new ActionEndpoint(commandDispatcher),
+    UNUSED_LAYOUT_ENDPOINT,
+  );
   const server = new NodeWebServer({
     host: TEST_HOST,
     port: 0,

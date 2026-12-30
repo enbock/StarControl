@@ -3,7 +3,10 @@ import type { TelemetryStatus } from '../Application/Deck/Collector/TelemetryCol
 import CommandDispatcher from '../Application/Deck/CommandDispatcher/CommandDispatcher.js';
 import ActionEndpoint from '../Application/Deck/Controller/ActionEndpoint.js';
 import DeckRequestRouter from '../Application/Deck/Controller/DeckRequestRouter.js';
+import LayoutEndpoint from '../Application/Deck/Controller/LayoutEndpoint.js';
 import StateStreamHandler from '../Application/Deck/Controller/StateStreamHandler.js';
+import LayoutService from '../Application/Deck/LayoutService/LayoutService.js';
+import type { LayoutStartSource } from '../Application/Deck/LayoutService/LayoutService.js';
 import StateMessageCodec from '../Application/Deck/StateMessageCodec/StateMessageCodec.js';
 import CommandCatalog from '../Core/Actions/CommandCatalog.js';
 import DECK_COMMANDS from '../Core/Actions/DeckCommands.js';
@@ -14,6 +17,7 @@ import type Scheduler from '../Core/Time/Scheduler.js';
 import type WebServer from '../Core/Web/WebServer.js';
 import loadServerConfig from '../Infrastructure/Config/ServerConfig.js';
 import type { TelemetryConfig } from '../Infrastructure/Config/ServerConfig.js';
+import FileLayoutStorage from '../Infrastructure/Deck/FileLayoutStorage/FileLayoutStorage.js';
 import FileWebAssets from '../Infrastructure/Deck/FileWebAssets/FileWebAssets.js';
 import NodeWebServer from '../Infrastructure/Deck/NodeWebServer/NodeWebServer.js';
 import listLocalIpv4Addresses from '../Infrastructure/Network/LocalAddresses/LocalAddresses.js';
@@ -27,9 +31,8 @@ const TELEMETRY_RECONNECT_MAXIMUM_DELAY_MS = 5000;
 async function main(): Promise<void> {
   const config = loadServerConfig(process.env);
   const store = new DeckStateStore();
-  if (config.deckLayout !== undefined) {
-    store.changeSlots(config.deckLayout);
-  }
+  const layoutService = new LayoutService(store, new FileLayoutStorage(config.layoutFile));
+  const layoutSource = await layoutService.start(config.deckLayout);
   const codec = new StateMessageCodec();
   const socketListener = new StateStreamHandler(store, codec);
   const scheduler = new SystemScheduler();
@@ -37,7 +40,12 @@ async function main(): Promise<void> {
   const catalog = new CommandCatalog(DECK_COMMANDS);
   const commandDispatcher = new CommandDispatcher(catalog, store, telemetryClient);
   const actionEndpoint = new ActionEndpoint(commandDispatcher);
-  const requestHandler = new DeckRequestRouter(new FileWebAssets(config.siteDirectory), actionEndpoint);
+  const layoutEndpoint = new LayoutEndpoint(layoutService);
+  const requestHandler = new DeckRequestRouter(
+    new FileWebAssets(config.siteDirectory),
+    actionEndpoint,
+    layoutEndpoint,
+  );
   const server = new NodeWebServer({
     host: config.host,
     port: config.port,
@@ -58,6 +66,7 @@ async function main(): Promise<void> {
   for (const address of await listLocalIpv4Addresses()) {
     console.log(`StarControl deck: http://${address}:${port}/`);
   }
+  console.log(layoutStartupLine(layoutSource, config.layoutFile));
   collector.start();
   process.on('SIGINT', () => stopServer(collector, server));
   process.on('SIGTERM', () => stopServer(collector, server));
@@ -80,6 +89,16 @@ function telemetryStartupLine(config: TelemetryConfig): string {
     return 'StarControl telemetry: demo source';
   }
   return `StarControl telemetry: connecting to ${config.host}:${config.port}`;
+}
+
+function layoutStartupLine(source: LayoutStartSource, layoutFile: string): string {
+  if (source === 'saved') {
+    return `StarControl layout: saved layout from ${layoutFile}`;
+  }
+  if (source === 'seed') {
+    return 'StarControl layout: initial layout from STARCONTROL_LAYOUT';
+  }
+  return 'StarControl layout: empty';
 }
 
 function logTelemetryStatus(status: TelemetryStatus): void {

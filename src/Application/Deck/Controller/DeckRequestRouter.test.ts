@@ -33,6 +33,26 @@ class FakeActionEndpoint implements HttpRequestHandler {
   }
 }
 
+class FakeLayoutEndpoint implements HttpRequestHandler {
+  readonly requests: HttpRequest[] = [];
+
+  async handle(request: HttpRequest): Promise<{ status: number; headers: Record<string, string>; body: string }> {
+    this.requests.push(request);
+    if (request.method !== 'PUT') {
+      return {
+        status: 405,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', Allow: 'PUT' },
+        body: 'Method not allowed',
+      };
+    }
+    return {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      body: '{"slots":[]}',
+    };
+  }
+}
+
 function request(method: string, path: string): HttpRequest {
   return { method, path, headers: {}, body: '' };
 }
@@ -45,6 +65,7 @@ interface RouterFixture {
   readonly router: DeckRequestRouter;
   readonly assets: FakeWebAssets;
   readonly actionEndpoint: FakeActionEndpoint;
+  readonly layoutEndpoint: FakeLayoutEndpoint;
   readonly indexAsset: WebAsset;
 }
 
@@ -58,7 +79,14 @@ function createRouter(): RouterFixture {
     ]),
   );
   const actionEndpoint = new FakeActionEndpoint();
-  return { router: new DeckRequestRouter(assets, actionEndpoint), assets, actionEndpoint, indexAsset };
+  const layoutEndpoint = new FakeLayoutEndpoint();
+  return {
+    router: new DeckRequestRouter(assets, actionEndpoint, layoutEndpoint),
+    assets,
+    actionEndpoint,
+    layoutEndpoint,
+    indexAsset,
+  };
 }
 
 test('serves the index asset for the root path with its content type', async () => {
@@ -123,6 +151,46 @@ test('delegates POST on the action path to the action endpoint', async () => {
   assert.equal(response.body, '{"status":"accepted"}');
   assert.deepEqual(actionEndpoint.requests, [actionRequest]);
   assert.deepEqual(assets.requestedPaths, []);
+});
+
+test('delegates PUT on the layout path to the layout endpoint', async () => {
+  const { router, assets, actionEndpoint, layoutEndpoint } = createRouter();
+  const layoutRequest: HttpRequest = {
+    method: 'PUT',
+    path: '/layout',
+    headers: { 'content-type': 'application/json' },
+    body: '{"slots":[]}',
+  };
+
+  const response = await router.handle(layoutRequest);
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers['Content-Type'], 'application/json; charset=utf-8');
+  assert.equal(response.headers['Cache-Control'], 'no-store');
+  assert.equal(response.body, '{"slots":[]}');
+  assert.deepEqual(layoutEndpoint.requests, [layoutRequest]);
+  assert.deepEqual(assets.requestedPaths, []);
+  assert.deepEqual(actionEndpoint.requests, []);
+});
+
+test('delegates non-PUT methods on the layout path to the layout endpoint', async () => {
+  const { router, assets, actionEndpoint, layoutEndpoint } = createRouter();
+
+  for (const method of ['GET', 'POST', 'OPTIONS']) {
+    const response = await router.handle(request(method, '/layout'));
+
+    assert.equal(response.status, 405, method);
+    assert.equal(response.headers['Content-Type'], 'text/plain; charset=utf-8');
+    assert.equal(response.headers.Allow, 'PUT');
+    assert.equal(response.headers['Access-Control-Allow-Origin'], undefined);
+    assert.equal(response.body, 'Method not allowed');
+  }
+  assert.deepEqual(
+    layoutEndpoint.requests.map((received) => received.method),
+    ['GET', 'POST', 'OPTIONS'],
+  );
+  assert.deepEqual(assets.requestedPaths, []);
+  assert.deepEqual(actionEndpoint.requests, []);
 });
 
 test('answers 405 with Allow POST for GET or OPTIONS on the action path', async () => {

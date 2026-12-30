@@ -13,6 +13,10 @@ function loadDeckLayout(env: NodeJS.ProcessEnv): readonly SlotAssignment[] | und
   return loadServerConfig({ STARCONTROL_DEMO: '1', ...env }).deckLayout;
 }
 
+function loadLayoutFile(env: NodeJS.ProcessEnv): string {
+  return loadServerConfig({ STARCONTROL_DEMO: '1', ...env }).layoutFile;
+}
+
 function layoutOf(entries: readonly string[]): string {
   return entries.join(',');
 }
@@ -253,4 +257,36 @@ test('parses an unknown kebab-case id without an allowlist', () => {
   const layout = loadDeckLayout({ STARCONTROL_LAYOUT: 'not-a-known-type,,,,,,,,,,,,,,' });
 
   assert.deepEqual(layout, ['not-a-known-type', ...emptyAssignments(14)]);
+});
+
+test('defaults the layout file to starcontrol-layout.json in the working directory', () => {
+  const defaultLayoutFile = path.resolve(process.cwd(), 'starcontrol-layout.json');
+
+  assert.equal(loadLayoutFile({}), defaultLayoutFile);
+  assert.equal(loadServerConfig({ STARCONTROL_GAME_PASSPHRASE: PASSPHRASE }).layoutFile, defaultLayoutFile);
+});
+
+test('treats an empty or whitespace STARCONTROL_LAYOUT_FILE as the default layout file', () => {
+  const defaultLayoutFile = path.resolve(process.cwd(), 'starcontrol-layout.json');
+
+  for (const value of ['', '   ']) {
+    assert.equal(loadLayoutFile({ STARCONTROL_LAYOUT_FILE: value }), defaultLayoutFile, `value "${value}"`);
+  }
+});
+
+test('resolves a relative STARCONTROL_LAYOUT_FILE against the working directory', () => {
+  assert.equal(
+    loadLayoutFile({ STARCONTROL_LAYOUT_FILE: 'build/probe-layout.json' }),
+    path.resolve(process.cwd(), 'build/probe-layout.json'),
+  );
+  assert.equal(
+    loadLayoutFile({ STARCONTROL_LAYOUT_FILE: '  layouts/deck.json  ' }),
+    path.resolve(process.cwd(), 'layouts/deck.json'),
+  );
+});
+
+test('keeps an absolute STARCONTROL_LAYOUT_FILE path', () => {
+  const absolutePath = path.join(path.parse(process.cwd()).root, 'starcontrol-layouts', 'deck.json');
+
+  assert.equal(loadLayoutFile({ STARCONTROL_LAYOUT_FILE: absolutePath }), absolutePath);
 });
