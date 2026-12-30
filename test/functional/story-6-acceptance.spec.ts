@@ -48,10 +48,12 @@ import {
   enterEditMode,
   expectTabNeverFocusesSlots,
   leaveEditMode,
+  maskImagePath,
   mockActionEndpoint,
   mockLayoutEndpoint,
   openDeckViewHarness,
   openPickerForSlot,
+  readOutline,
   recordActionRequests,
   slotAt,
   slotsWith,
@@ -963,22 +965,6 @@ function markerSignature(motion: ArtPartReport): string {
     .map(([x, y]) => `${x},${y}`)
     .join(' ');
   return `${motion.display} ${points}`;
-}
-
-function maskImagePath(maskImage: string): string {
-  const match = /^url\("?([^")]+)"?\)$/.exec(maskImage);
-  const source = match?.[1];
-  if (source === undefined) {
-    throw new Error(`Unexpected computed mask image: "${maskImage}".`);
-  }
-  return new URL(source).pathname;
-}
-
-function readOutline(root: Locator): Promise<{ style: string; width: string; offset: string }> {
-  return root.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset };
-  });
 }
 
 function readGearFace(slot: Locator): Promise<GearFaceReport> {

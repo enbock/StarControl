@@ -1,6 +1,15 @@
 import { expect } from '@playwright/test';
-import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test';
+import type {
+  ElementHandle,
+  JSHandle,
+  Locator,
+  Page,
+  Route,
+  WebSocketRoute,
+} from '@playwright/test';
 import type { OperatorMode } from '../../../src/Core/Deck/ActorGameState.js';
+import type { Surface } from './contrast.js';
+import type { Box } from './deckPage.js';
 import {
   emptySlots,
   onlineStateSnapshot,
@@ -107,7 +116,12 @@ const ICON_FILE_NAME_PATTERN = /^[a-z0-9_]+\.svg$/;
 const ICON_CONTENT_TYPE = 'image/svg+xml';
 const MISSING_ICON_STATUS = 404;
 const ACTION_PATH = '/action';
+const LAYOUT_PATH = '/layout';
 const SETTINGS_BUTTON_NAME = 'Settings';
+const BUTTON_TAG = 'button';
+const TYPE_ATTRIBUTE = 'type';
+const ARIA_LABEL_ATTRIBUTE = 'aria-label';
+const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
 
 const HARNESS_HTML = `<!doctype html>
 <html lang="en">
@@ -336,4 +350,511 @@ export function readProbeCounts(page: Page): Promise<DeckViewProbeCounts> {
       clicks: readProbe('clicks'),
     };
   });
+}
+
+export function recordLayoutRequests(page: Page): { readonly requests: string[] } {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === LAYOUT_PATH) {
+      requests.push(`${request.method()} ${pathname}`);
+    }
+  });
+  return { requests };
+}
+
+export function maskImagePath(maskImage: string): string {
+  const match = /^url\("?([^")]+)"?\)$/.exec(maskImage);
+  const source = match?.[1];
+  if (source === undefined) {
+    throw new Error(`Unexpected computed mask image: "${maskImage}".`);
+  }
+  return new URL(source).pathname;
+}
+
+export function sitsOutsideTheButton(warning: Locator): Promise<boolean> {
+  return warning.evaluate(
+    (element, slotTag) =>
+      element.closest('button') === null && element.parentElement?.localName === slotTag,
+    DECK_SLOT_TAG,
+  );
+}
+
+export function isDirectChildOfSlot(warning: Locator): Promise<boolean> {
+  return warning.evaluate(
+    (element, slotTag) => element.parentElement?.localName === slotTag,
+    DECK_SLOT_TAG,
+  );
+}
+
+export function sameFrame(first: Box, second: Box, tolerance: number): boolean {
+  return (
+    Math.abs(first.x - second.x) <= tolerance &&
+    Math.abs(first.y - second.y) <= tolerance &&
+    Math.abs(first.width - second.width) <= tolerance &&
+    Math.abs(first.height - second.height) <= tolerance
+  );
+}
+
+export function isFocusedAndConnected(element: ElementHandle): Promise<boolean> {
+  return element.evaluate((node) => node.isConnected && node === document.activeElement);
+}
+
+export interface OutlineReport {
+  readonly style: string;
+  readonly width: string;
+  readonly offset: string;
+}
+
+export function readOutline(root: Locator): Promise<OutlineReport> {
+  return root.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset };
+  });
+}
+
+export function pickerDialog(page: Page): Locator {
+  return page.locator(`${DECK_PICKER_TAG} dialog`);
+}
+
+export function pickerOption(page: Page, buttonType: string): Locator {
+  return page.locator(`${PICKER_OPTIONS_TAG} button[${BUTTON_TYPE_ATTRIBUTE}="${buttonType}"]`);
+}
+
+export function layoutBody(slots: readonly (string | null)[]): string {
+  return JSON.stringify({ slots });
+}
+
+export interface PickerOptionReport {
+  readonly tag: string;
+  readonly optionType: string | null;
+  readonly htmlType: string | null;
+  readonly text: string;
+  readonly iconCount: number;
+  readonly iconMaskPath: string | null;
+  readonly iconAriaHidden: string | null;
+}
+
+export function readPickerOptions(page: Page): Promise<PickerOptionReport[]> {
+  return page.locator(`${PICKER_OPTIONS_TAG} button`).evaluateAll(
+    (buttons, selectors) => {
+      const maskPathOf = (maskImage: string): string => {
+        const match = /^url\("?(.*?)"?\)$/.exec(maskImage);
+        if (match === null) {
+          throw new Error(`Unexpected computed mask image: "${maskImage}".`);
+        }
+        return new URL(match[1] ?? '').pathname;
+      };
+      return buttons.map((button) => {
+        const icon = button.querySelector(selectors.iconTag);
+        const maskImage = icon === null ? null : getComputedStyle(icon).maskImage;
+        return {
+          tag: button.localName,
+          optionType: button.getAttribute(selectors.optionTypeAttribute),
+          htmlType: button.getAttribute(selectors.typeAttribute),
+          text: (button.textContent ?? '').trim(),
+          iconCount: icon === null ? 0 : 1,
+          iconMaskPath: maskImage === null ? null : maskPathOf(maskImage),
+          iconAriaHidden: icon?.getAttribute(selectors.ariaHiddenAttribute) ?? null,
+        };
+      });
+    },
+    {
+      iconTag: PICKER_ICON_TAG,
+      optionTypeAttribute: BUTTON_TYPE_ATTRIBUTE,
+      typeAttribute: TYPE_ATTRIBUTE,
+      ariaHiddenAttribute: ARIA_HIDDEN_ATTRIBUTE,
+    },
+  );
+}
+
+export interface PickerOptionLayout {
+  readonly text: string;
+  readonly box: Box;
+  readonly color: string;
+  readonly surface: Surface;
+  readonly scrollWidth: number;
+  readonly clientWidth: number;
+  readonly scrollHeight: number;
+  readonly clientHeight: number;
+  readonly labelRects: readonly Box[];
+}
+
+export interface PickerLayoutReport {
+  readonly viewport: Box;
+  readonly dialog: Box;
+  readonly surface: Box;
+  readonly dialogScrollHeight: number;
+  readonly dialogClientHeight: number;
+  readonly surfaceScrollHeight: number;
+  readonly surfaceClientHeight: number;
+  readonly surfaceScrollWidth: number;
+  readonly surfaceClientWidth: number;
+  readonly options: readonly PickerOptionLayout[];
+}
+
+export function readPickerLayout(page: Page): Promise<PickerLayoutReport> {
+  return page.evaluate(
+    (selectors) => {
+      const toBox = (rect: DOMRect): Box => ({
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+      });
+      const dialog = document.querySelector(selectors.dialogSelector);
+      const surface = document.querySelector(selectors.surfaceTag);
+      if (dialog === null || surface === null) {
+        throw new Error('The picker dialog or the picker surface is missing.');
+      }
+      const pageBackground = getComputedStyle(document.body).backgroundColor;
+      return {
+        viewport: { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight },
+        dialog: toBox(dialog.getBoundingClientRect()),
+        surface: toBox(surface.getBoundingClientRect()),
+        dialogScrollHeight: dialog.scrollHeight,
+        dialogClientHeight: dialog.clientHeight,
+        surfaceScrollHeight: surface.scrollHeight,
+        surfaceClientHeight: surface.clientHeight,
+        surfaceScrollWidth: surface.scrollWidth,
+        surfaceClientWidth: surface.clientWidth,
+        options: Array.from(document.querySelectorAll(selectors.optionSelector)).map((button) => {
+          const style = getComputedStyle(button);
+          const labelRects: Box[] = [];
+          const range = document.createRange();
+          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            if ((node.textContent ?? '').trim() === '') {
+              continue;
+            }
+            range.selectNodeContents(node);
+            for (const rect of Array.from(range.getClientRects())) {
+              labelRects.push(toBox(rect));
+            }
+          }
+          return {
+            text: (button.textContent ?? '').trim(),
+            box: toBox(button.getBoundingClientRect()),
+            color: style.color,
+            surface: {
+              tileBackground: style.backgroundColor,
+              tileOpacity: Number(style.opacity),
+              pageBackground,
+            },
+            scrollWidth: button.scrollWidth,
+            clientWidth: button.clientWidth,
+            scrollHeight: button.scrollHeight,
+            clientHeight: button.clientHeight,
+            labelRects,
+          };
+        }),
+      };
+    },
+    {
+      dialogSelector: `${DECK_PICKER_TAG} dialog`,
+      surfaceTag: PICKER_SURFACE_TAG,
+      optionSelector: `${PICKER_OPTIONS_TAG} button`,
+    },
+  );
+}
+
+export interface SlotChildReport {
+  readonly tag: string;
+  readonly editButton: boolean;
+  readonly inert: boolean;
+}
+
+export function readSlotChildren(slot: Locator): Promise<SlotChildReport[]> {
+  return slot.evaluate(
+    (slotElement, slots) =>
+      Array.from(slotElement.children).map((child) => ({
+        tag: child.localName,
+        editButton: child.localName === slots.buttonTag && child.hasAttribute(slots.editAttribute),
+        inert: child instanceof HTMLElement && child.inert,
+      })),
+    { buttonTag: BUTTON_TAG, editAttribute: SLOT_EDIT_BUTTON_ATTRIBUTE },
+  );
+}
+
+export interface SlotEditReport {
+  readonly editButtonCount: number;
+  readonly lastChildIsEditButton: boolean;
+  readonly label: string | null;
+  readonly buttonType: string | null;
+  readonly contentCount: number;
+  readonly nonInertContentCount: number;
+}
+
+export function readSlotEditReports(page: Page): Promise<SlotEditReport[]> {
+  return page.locator(DECK_SLOT_TAG).evaluateAll(
+    (slotElements, selectors) =>
+      slotElements.map((slotElement) => {
+        const children = Array.from(slotElement.children);
+        const lastChild = children.at(-1) ?? null;
+        const isEditButton = (child: Element): boolean =>
+          child.localName === selectors.buttonTag && child.hasAttribute(selectors.editAttribute);
+        const contentChildren = children.slice(0, -1);
+        return {
+          editButtonCount: children.filter(isEditButton).length,
+          lastChildIsEditButton: lastChild !== null && isEditButton(lastChild),
+          label: lastChild?.getAttribute(selectors.labelAttribute) ?? null,
+          buttonType: lastChild?.getAttribute(selectors.typeAttribute) ?? null,
+          contentCount: contentChildren.length,
+          nonInertContentCount: contentChildren.filter(
+            (child) => !(child instanceof HTMLElement) || !child.inert,
+          ).length,
+        };
+      }),
+    {
+      buttonTag: BUTTON_TAG,
+      editAttribute: SLOT_EDIT_BUTTON_ATTRIBUTE,
+      labelAttribute: ARIA_LABEL_ATTRIBUTE,
+      typeAttribute: TYPE_ATTRIBUTE,
+    },
+  );
+}
+
+export function editButtonIsHitTarget(page: Page, slotIndex: number): Promise<boolean> {
+  return page.evaluate(
+    (selectors) => {
+      const slot = document.querySelectorAll(selectors.slotTag)[selectors.slotIndex];
+      if (slot === undefined) {
+        throw new Error(`The deck has no slot at index ${selectors.slotIndex}.`);
+      }
+      const editButton = slot.querySelector(
+        `:scope > ${selectors.buttonTag}[${selectors.editAttribute}]`,
+      );
+      const rect = slot.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return hit !== null && hit === editButton;
+    },
+    {
+      slotTag: DECK_SLOT_TAG,
+      buttonTag: BUTTON_TAG,
+      editAttribute: SLOT_EDIT_BUTTON_ATTRIBUTE,
+      slotIndex,
+    },
+  );
+}
+
+export interface OperatorTileSelectors {
+  readonly rootSelector: string;
+  readonly contentTag: string;
+  readonly captionTag: string;
+  readonly artTag: string;
+  readonly glyphTag: string;
+  readonly markerTag: string;
+  readonly typeAttribute: string;
+  readonly stateAttribute: string;
+  readonly accessibleNameAttribute: string;
+  readonly buttonTypeAttribute: string;
+  readonly pressedAttribute: string;
+  readonly disabledAttribute: string;
+  readonly inertAttribute: string;
+  readonly liveAttribute: string;
+  readonly accentProperty: string;
+}
+
+export interface OperatorTileReport {
+  readonly rootTag: string;
+  readonly rootType: string | null;
+  readonly state: string | null;
+  readonly accessibleName: string | null;
+  readonly buttonType: string | null;
+  readonly ariaPressed: string | null;
+  readonly liveRegions: readonly string[];
+  readonly disabled: boolean;
+  readonly inert: boolean;
+  readonly accent: string;
+  readonly captionText: string | null;
+  readonly captionColor: string;
+  readonly captionLineCount: number;
+  readonly glyphColor: string;
+  readonly glyphMaskImage: string;
+  readonly markerColor: string;
+  readonly markerVisibility: string;
+  readonly slot: Box;
+  readonly face: Box;
+  readonly caption: Box;
+  readonly content: Box;
+  readonly glyph: Box;
+  readonly marker: Box;
+  readonly contentScrollWidth: number;
+  readonly contentClientWidth: number;
+  readonly contentScrollHeight: number;
+  readonly contentClientHeight: number;
+  readonly surface: Surface;
+}
+
+export function readOperatorTile(
+  slot: Locator,
+  selectors: OperatorTileSelectors,
+): Promise<OperatorTileReport> {
+  return slot.evaluate((slotElement, tileSelectors) => {
+    const toBox = (element: Element): Box => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    };
+    const root = slotElement.querySelector(tileSelectors.rootSelector);
+    if (!(root instanceof HTMLElement)) {
+      throw new Error('The operator slot has no native button root.');
+    }
+    const content = root.querySelector(tileSelectors.contentTag);
+    const caption = root.querySelector(tileSelectors.captionTag);
+    const art = root.querySelector(tileSelectors.artTag);
+    const glyph = root.querySelector(tileSelectors.glyphTag);
+    const marker = root.querySelector(tileSelectors.markerTag);
+    if (
+      !(content instanceof HTMLElement) ||
+      !(caption instanceof HTMLElement) ||
+      art === null ||
+      !(glyph instanceof HTMLElement) ||
+      !(marker instanceof HTMLElement)
+    ) {
+      throw new Error('The operator tile is missing its content, caption, art, glyph or marker.');
+    }
+    const range = document.createRange();
+    range.selectNodeContents(caption);
+    const glyphStyle = getComputedStyle(glyph);
+    const markerStyle = getComputedStyle(marker);
+    const slotStyle = getComputedStyle(slotElement);
+    const liveRegions: string[] = [];
+    let current: Element | null = root;
+    while (current !== null) {
+      const live = current.getAttribute(tileSelectors.liveAttribute);
+      if (live !== null) {
+        liveRegions.push(`${current.localName}=${live}`);
+      }
+      current = current.parentElement;
+    }
+    return {
+      rootTag: root.localName,
+      rootType: root.getAttribute(tileSelectors.typeAttribute),
+      state: root.getAttribute(tileSelectors.stateAttribute),
+      accessibleName: root.getAttribute(tileSelectors.accessibleNameAttribute),
+      buttonType: root.getAttribute(tileSelectors.buttonTypeAttribute),
+      ariaPressed: root.getAttribute(tileSelectors.pressedAttribute),
+      liveRegions,
+      disabled: root.hasAttribute(tileSelectors.disabledAttribute),
+      inert: root.hasAttribute(tileSelectors.inertAttribute),
+      accent: getComputedStyle(root).getPropertyValue(tileSelectors.accentProperty).trim(),
+      captionText: caption.textContent,
+      captionColor: getComputedStyle(caption).color,
+      captionLineCount: range.getClientRects().length,
+      glyphColor: glyphStyle.backgroundColor,
+      glyphMaskImage: glyphStyle.maskImage,
+      markerColor: markerStyle.backgroundColor,
+      markerVisibility: markerStyle.visibility,
+      slot: toBox(slotElement),
+      face: toBox(root),
+      caption: toBox(caption),
+      content: toBox(content),
+      glyph: toBox(glyph),
+      marker: toBox(marker),
+      contentScrollWidth: content.scrollWidth,
+      contentClientWidth: content.clientWidth,
+      contentScrollHeight: content.scrollHeight,
+      contentClientHeight: content.clientHeight,
+      surface: {
+        tileBackground: slotStyle.backgroundColor,
+        tileOpacity: Number(slotStyle.opacity),
+        pageBackground: getComputedStyle(document.body).backgroundColor,
+      },
+    };
+  }, selectors);
+}
+
+export interface MutationProbe {
+  readonly rootRecords: MutationRecord[];
+  readonly contentRecords: MutationRecord[];
+  readonly slotStateRecords: MutationRecord[];
+  reset(): void;
+}
+
+export interface MutationProbeSelectors {
+  readonly buttonRootSelector: string;
+  readonly contentTag: string;
+  readonly stateAttribute: string;
+}
+
+export function observeSnapshotWrites(
+  slot: Locator,
+  selectors: MutationProbeSelectors,
+): Promise<JSHandle<MutationProbe>> {
+  return slot.evaluateHandle((slotElement, probeSelectors) => {
+    const root = slotElement.querySelector(probeSelectors.buttonRootSelector);
+    const content = root?.querySelector(probeSelectors.contentTag) ?? null;
+    if (!(root instanceof HTMLElement) || content === null) {
+      throw new Error('The slot has no face root or face content element.');
+    }
+    const rootRecords: MutationRecord[] = [];
+    const contentRecords: MutationRecord[] = [];
+    const slotStateRecords: MutationRecord[] = [];
+    const contentObserver = new MutationObserver((batch) => {
+      contentRecords.push(...batch);
+    });
+    contentObserver.observe(content, {
+      childList: true,
+      characterData: true,
+      attributes: true,
+      subtree: true,
+    });
+    const rootObserver = new MutationObserver((batch) => {
+      rootRecords.push(...batch);
+    });
+    rootObserver.observe(root, { attributes: true });
+    const slotObserver = new MutationObserver((batch) => {
+      slotStateRecords.push(...batch);
+    });
+    slotObserver.observe(slotElement, {
+      attributes: true,
+      attributeFilter: [probeSelectors.stateAttribute],
+    });
+    return {
+      rootRecords,
+      contentRecords,
+      slotStateRecords,
+      reset(): void {
+        contentObserver.takeRecords();
+        rootObserver.takeRecords();
+        slotObserver.takeRecords();
+        rootRecords.length = 0;
+        contentRecords.length = 0;
+        slotStateRecords.length = 0;
+      },
+    };
+  }, selectors);
+}
+
+export function resetProbe(probe: JSHandle<MutationProbe>): Promise<void> {
+  return probe.evaluate((state) => {
+    state.reset();
+  });
+}
+
+export function rootWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
+  return probe.evaluate((state) => state.rootRecords.length);
+}
+
+export function contentWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
+  return probe.evaluate((state) => state.contentRecords.length);
+}
+
+export function slotStateWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
+  return probe.evaluate((state) => state.slotStateRecords.length);
+}
+
+export function rootAttributeNames(probe: JSHandle<MutationProbe>): Promise<string[]> {
+  return probe.evaluate((state) =>
+    state.rootRecords.map((record) => record.attributeName ?? '').sort(),
+  );
+}
+
+export async function drainMicrotasks(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(() => resolve(), 0);
+      }),
+  );
 }

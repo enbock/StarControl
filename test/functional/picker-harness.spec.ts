@@ -1,7 +1,7 @@
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { OPERATOR_MODE_ENTRIES } from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
-import { BOX_TOLERANCE_PX, VIEWPORTS, boxOf, isInside, type Box } from './support/deckPage.js';
+import { BOX_TOLERANCE_PX, VIEWPORTS, boxOf, isInside } from './support/deckPage.js';
 import {
   BROWSER_ARGS,
   BUTTON_SLOT_STATE,
@@ -19,15 +19,18 @@ import {
   PICKER_EMPTY_ATTRIBUTE,
   PICKER_ERROR_TAG,
   PICKER_HEADING_TAG,
-  PICKER_ICON_TAG,
   PICKER_OPTIONS_TAG,
-  PICKER_SURFACE_TAG,
   QUANTUM_TRAVEL_TYPE,
   SECOND_SLOT_INDEX,
   enterEditMode,
+  layoutBody,
   mockLayoutEndpoint,
   openDeckViewHarness,
   openPickerForSlot,
+  pickerDialog,
+  pickerOption,
+  readPickerLayout,
+  readPickerOptions,
   slotAt,
   slotEditButton,
   slotsWith,
@@ -41,40 +44,6 @@ interface OptionExpectation {
   readonly type: string | null;
   readonly title: string;
   readonly icon: string | null;
-}
-
-interface OptionReport {
-  readonly tag: string;
-  readonly type: string | null;
-  readonly buttonType: string | null;
-  readonly text: string;
-  readonly iconCount: number;
-  readonly iconMaskImage: string | null;
-  readonly iconMaskPath: string | null;
-  readonly iconAriaHidden: string | null;
-}
-
-interface OptionLayoutReport {
-  readonly text: string;
-  readonly box: Box;
-  readonly scrollWidth: number;
-  readonly clientWidth: number;
-  readonly scrollHeight: number;
-  readonly clientHeight: number;
-  readonly labelRects: readonly Box[];
-}
-
-interface PickerLayoutReport {
-  readonly viewport: Box;
-  readonly dialog: Box;
-  readonly surface: Box;
-  readonly dialogScrollHeight: number;
-  readonly dialogClientHeight: number;
-  readonly surfaceScrollHeight: number;
-  readonly surfaceClientHeight: number;
-  readonly surfaceScrollWidth: number;
-  readonly surfaceClientWidth: number;
-  readonly options: readonly OptionLayoutReport[];
 }
 
 const STUB_PROBE_TYPE = 'stub-probe';
@@ -152,30 +121,17 @@ test('opens the assignment dialog for slot 0 and lists the registry plugins in o
   await expect(dialog).toBeVisible();
   await expect(page.locator(`${DECK_PICKER_TAG} ${PICKER_HEADING_TAG}`)).toHaveText('Assign slot 1');
 
-  const reports = (await readPickerOptions(page)).map((report) => ({
-    ...report,
-    iconMaskPath: report.iconMaskImage === null ? null : maskPathOf(report.iconMaskImage),
-  }));
+  const reports = await readPickerOptions(page);
   const expectedOptions: readonly OptionExpectation[] = [
     ...PRODUCTION_OPTIONS,
     ...STUB_OPTIONS,
     { type: null, title: EMPTY_OPTION_TEXT, icon: null },
   ];
-  expect(
-    reports.map((report) => ({
-      tag: report.tag,
-      type: report.type,
-      buttonType: report.buttonType,
-      text: report.text,
-      iconCount: report.iconCount,
-      iconMaskPath: report.iconMaskPath,
-      iconAriaHidden: report.iconAriaHidden,
-    })),
-  ).toEqual(
+  expect(reports).toEqual(
     expectedOptions.map((option) => ({
       tag: 'button',
-      type: option.type,
-      buttonType: 'button',
+      optionType: option.type,
+      htmlType: 'button',
       text: option.title,
       iconCount: option.icon === null ? 0 : 1,
       iconMaskPath: option.icon === null ? null : `/icons/${option.icon}`,
@@ -548,10 +504,6 @@ function defaultSlots(): (string | null)[] {
   return slots;
 }
 
-function layoutBody(slots: readonly (string | null)[]): string {
-  return JSON.stringify({ slots });
-}
-
 function parseLayoutSlots(body: string): (string | null)[] {
   return (JSON.parse(body) as { slots: (string | null)[] }).slots;
 }
@@ -567,12 +519,8 @@ async function openDeckInEditMode(
   return harness;
 }
 
-function pickerDialog(page: Page) {
-  return page.locator(`${DECK_PICKER_TAG} dialog`);
-}
-
 function gearOption(page: Page) {
-  return page.locator(`${PICKER_OPTIONS_TAG} button[${BUTTON_TYPE_ATTRIBUTE}="${GEAR_TOGGLE_TYPE}"]`);
+  return pickerOption(page, GEAR_TOGGLE_TYPE);
 }
 
 async function expectDisabledOptions(page: Page, expectedCount: number): Promise<void> {
@@ -588,94 +536,4 @@ function layoutGuardRequests() {
     throw new Error('The layout guard endpoint was not registered.');
   }
   return layoutGuard.requests;
-}
-
-function readPickerOptions(page: Page): Promise<OptionReport[]> {
-  return page.locator(`${PICKER_OPTIONS_TAG} button`).evaluateAll(
-    (buttons, selectors) =>
-      buttons.map((button) => {
-        const icon = button.querySelector(selectors.iconTag);
-        return {
-          tag: button.localName,
-          type: button.getAttribute(selectors.typeAttribute),
-          buttonType: button.getAttribute('type'),
-          text: (button.textContent ?? '').trim(),
-          iconCount: icon === null ? 0 : 1,
-          iconMaskImage: icon === null ? null : getComputedStyle(icon).maskImage,
-          iconMaskPath: null,
-          iconAriaHidden: icon?.getAttribute(selectors.ariaHiddenAttribute) ?? null,
-        };
-      }),
-    {
-      iconTag: PICKER_ICON_TAG,
-      typeAttribute: BUTTON_TYPE_ATTRIBUTE,
-      ariaHiddenAttribute: 'aria-hidden',
-    },
-  );
-}
-
-function maskPathOf(maskImage: string): string | null {
-  const match = /^url\("?(.*?)"?\)$/.exec(maskImage);
-  if (match === null) {
-    return null;
-  }
-  return new URL(match[1] ?? '').pathname;
-}
-
-function readPickerLayout(page: Page): Promise<PickerLayoutReport> {
-  return page.evaluate(
-    (selectors) => {
-      const toBox = (rect: DOMRect): Box => ({
-        x: rect.x,
-        y: rect.y,
-        width: rect.width,
-        height: rect.height,
-      });
-      const dialog = document.querySelector(selectors.dialogSelector);
-      const surface = document.querySelector(selectors.surfaceTag);
-      if (dialog === null || surface === null) {
-        throw new Error('The picker dialog or the picker surface is missing.');
-      }
-      return {
-        viewport: { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight },
-        dialog: toBox(dialog.getBoundingClientRect()),
-        surface: toBox(surface.getBoundingClientRect()),
-        dialogScrollHeight: dialog.scrollHeight,
-        dialogClientHeight: dialog.clientHeight,
-        surfaceScrollHeight: surface.scrollHeight,
-        surfaceClientHeight: surface.clientHeight,
-        surfaceScrollWidth: surface.scrollWidth,
-        surfaceClientWidth: surface.clientWidth,
-        options: Array.from(document.querySelectorAll(selectors.optionSelector)).map((button) => {
-          const labelRects: Box[] = [];
-          const range = document.createRange();
-          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-            if ((node.textContent ?? '').trim() === '') {
-              continue;
-            }
-            range.selectNodeContents(node);
-            for (const rect of Array.from(range.getClientRects())) {
-              labelRects.push(toBox(rect));
-            }
-          }
-          const rect = button.getBoundingClientRect();
-          return {
-            text: (button.textContent ?? '').trim(),
-            box: toBox(rect),
-            scrollWidth: button.scrollWidth,
-            clientWidth: button.clientWidth,
-            scrollHeight: button.scrollHeight,
-            clientHeight: button.clientHeight,
-            labelRects,
-          };
-        }),
-      };
-    },
-    {
-      dialogSelector: `${DECK_PICKER_TAG} dialog`,
-      surfaceTag: PICKER_SURFACE_TAG,
-      optionSelector: `${PICKER_OPTIONS_TAG} button`,
-    },
-  );
 }

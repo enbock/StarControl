@@ -2,7 +2,7 @@ import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import createDeckButtonRegistry from '../../src/Application/Deck/View/Buttons/createDeckButtonRegistry.js';
 import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
-import { SHARED_LAYOUT } from './support/deckServers.js';
+import { SHARED_LAYOUT, layoutSlotIndex } from './support/deckServers.js';
 import {
   BOX_TOLERANCE_PX,
   OFFLINE_SHARED_DECK_URL,
@@ -54,7 +54,9 @@ import {
   mockLayoutEndpoint,
   openDeckViewHarness,
   openPickerForSlot,
+  readOutline,
   recordActionRequests,
+  sitsOutsideTheButton,
   slotAt,
   slotsWith,
 } from './support/deckViewPage.js';
@@ -133,12 +135,6 @@ interface OfflineBannerReport {
   readonly wordColor: string;
   readonly captionColor: string;
   readonly surface: Surface;
-}
-
-interface OutlineReport {
-  readonly style: string;
-  readonly width: string;
-  readonly offset: string;
 }
 
 interface FaceSelectors {
@@ -509,7 +505,7 @@ for (const viewport of VIEWPORTS) {
       await expect(warning).toBeVisible();
       await expect(warning).toHaveAttribute(ROLE_ATTRIBUTE, STATUS_ROLE);
       expect(
-        await sitsInSlotOutsideButton(warning),
+        await sitsOutsideTheButton(warning),
         'the warning sits in the slot outside the button',
       ).toBe(true);
       await page.waitForTimeout(WARNING_STILL_VISIBLE_MS);
@@ -985,14 +981,6 @@ test('Given the button is assigned: edit mode assigns decouple-toggle to slot 0 
   await leaveEditMode(page);
 });
 
-function layoutSlotIndex(buttonType: string): number {
-  const index = SHARED_LAYOUT.indexOf(buttonType);
-  if (index < 0) {
-    throw new Error(`The shared deck layout has no ${buttonType} slot.`);
-  }
-  return index;
-}
-
 function stateSnapshot(revision: number, ifcsCoupled: boolean): OnlineStateSnapshot {
   return onlineSnapshot(revision, { ifcsCoupled });
 }
@@ -1012,13 +1000,6 @@ function expectedTabStops(): readonly TabStop[] {
     }
     const caption = INTERACTIVE_CAPTION_BY_TYPE.get(buttonType);
     return caption === undefined ? [] : [{ slotIndex, caption }];
-  });
-}
-
-function readOutline(root: Locator): Promise<OutlineReport> {
-  return root.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset };
   });
 }
 
@@ -1202,15 +1183,6 @@ function isDecoupleTileShowingState(page: Page): Promise<boolean> {
       buttonSlotState: BUTTON_SLOT_STATE,
       cycleShapes: [...CYCLE_SHAPES],
     },
-  );
-}
-
-function sitsInSlotOutsideButton(warning: Locator): Promise<boolean> {
-  return warning.evaluate(
-    (element, selectors) =>
-      element.closest(selectors.buttonTag) === null &&
-      element.parentElement?.localName === selectors.slotTag,
-    { buttonTag: ROOT_BUTTON_TAG, slotTag: DECK_SLOT_TAG },
   );
 }
 

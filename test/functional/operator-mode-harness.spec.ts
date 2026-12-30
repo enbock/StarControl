@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import type { ElementHandle, JSHandle, Locator, Page } from '@playwright/test';
+import type { JSHandle, Locator, Page } from '@playwright/test';
 import operatorModeEntryFor, {
   OPERATOR_MODE_ENTRIES,
 } from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
@@ -23,7 +23,6 @@ import {
   BUTTON_TYPE_ATTRIBUTE,
   DATA_STATE_ATTRIBUTE,
   DECK_BUTTON_TAG,
-  DECK_SLOT_TAG,
   FIRST_SLOT_INDEX,
   NEGATIVE_SETTLE_MS,
   OFFLINE_BANNER_TAG,
@@ -32,11 +31,24 @@ import {
   OPERATOR_ART_MARKER_TAG,
   OPERATOR_ART_TAG,
   SECOND_SLOT_INDEX,
+  contentWriteCount,
+  drainMicrotasks,
+  isDirectChildOfSlot,
+  isFocusedAndConnected,
+  maskImagePath,
   mockActionEndpoint,
+  observeSnapshotWrites,
   openDeckViewHarness,
   operatorModeTypeOf,
+  resetProbe,
+  rootAttributeNames,
+  rootWriteCount,
+  sameFrame,
+  sitsOutsideTheButton,
   slotAt,
+  slotStateWriteCount,
   slotsWith,
+  type MutationProbe,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import {
@@ -107,13 +119,6 @@ interface FocusStep {
   readonly name: string;
   readonly operatorMode: OperatorMode | null;
   readonly faceState: string;
-}
-
-interface MutationProbe {
-  readonly rootRecords: MutationRecord[];
-  readonly contentRecords: MutationRecord[];
-  readonly slotStateRecords: MutationRecord[];
-  reset(): void;
 }
 
 const BUTTON_ROOT_SELECTOR = `${DECK_BUTTON_TAG} > button`;
@@ -367,7 +372,7 @@ test('skips every DOM write while the operator mode is unchanged and writes root
   const slot = slotAt(page, FIRST_SLOT_INDEX);
   const root = slot.locator(BUTTON_ROOT_SELECTOR);
   await expect(root).toHaveAttribute(DATA_STATE_ATTRIBUTE, ACTIVE_STATE);
-  const probe = await observeSnapshotWrites(slot);
+  const probe = await observeSnapshotWrites(slot, FACE_SELECTORS);
 
   await harness.send(flightSnapshot(2, 'flight'));
   await awaitProcessedSnapshot(page, probe);
@@ -585,15 +590,6 @@ function requirePart(face: OperatorFaceReport, part: 'glyph' | 'marker'): Operat
   return report;
 }
 
-function maskImagePath(maskImage: string): string {
-  const match = /^url\("?([^")]+)"?\)$/.exec(maskImage);
-  const source = match?.[1];
-  if (source === undefined) {
-    throw new Error(`Unexpected computed mask image: "${maskImage}".`);
-  }
-  return new URL(source).pathname;
-}
-
 function readOperatorFace(slot: Locator): Promise<OperatorFaceReport> {
   return slot.evaluate((slotElement, selectors) => {
     const readPart = (scope: Element, tag: string): OperatorArtPartReport | null => {
@@ -674,112 +670,10 @@ function readOperatorFit(slot: Locator): Promise<OperatorFitReport> {
   }, FACE_SELECTORS);
 }
 
-function observeSnapshotWrites(slot: Locator): Promise<JSHandle<MutationProbe>> {
-  return slot.evaluateHandle((slotElement, selectors) => {
-    const root = slotElement.querySelector(selectors.buttonRootSelector);
-    const content = root?.querySelector(selectors.contentTag) ?? null;
-    if (!(root instanceof HTMLElement) || content === null) {
-      throw new Error('The operator slot has no face root or face content element.');
-    }
-    const rootRecords: MutationRecord[] = [];
-    const contentRecords: MutationRecord[] = [];
-    const slotStateRecords: MutationRecord[] = [];
-    const contentObserver = new MutationObserver((batch) => {
-      contentRecords.push(...batch);
-    });
-    contentObserver.observe(content, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-    });
-    const rootObserver = new MutationObserver((batch) => {
-      rootRecords.push(...batch);
-    });
-    rootObserver.observe(root, { attributes: true });
-    const slotObserver = new MutationObserver((batch) => {
-      slotStateRecords.push(...batch);
-    });
-    slotObserver.observe(slotElement, {
-      attributes: true,
-      attributeFilter: [selectors.stateAttribute],
-    });
-    return {
-      rootRecords,
-      contentRecords,
-      slotStateRecords,
-      reset(): void {
-        contentObserver.takeRecords();
-        rootObserver.takeRecords();
-        slotObserver.takeRecords();
-        rootRecords.length = 0;
-        contentRecords.length = 0;
-        slotStateRecords.length = 0;
-      },
-    };
-  }, FACE_SELECTORS);
-}
-
 async function awaitProcessedSnapshot(
   page: Page,
   probe: JSHandle<MutationProbe>,
 ): Promise<void> {
   await expect.poll(() => slotStateWriteCount(probe)).toBeGreaterThan(0);
   await drainMicrotasks(page);
-}
-
-function resetProbe(probe: JSHandle<MutationProbe>): Promise<void> {
-  return probe.evaluate((state) => {
-    state.reset();
-  });
-}
-
-function rootWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
-  return probe.evaluate((state) => state.rootRecords.length);
-}
-
-function rootAttributeNames(probe: JSHandle<MutationProbe>): Promise<string[]> {
-  return probe.evaluate((state) =>
-    state.rootRecords.map((record) => record.attributeName ?? '').sort(),
-  );
-}
-
-function contentWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
-  return probe.evaluate((state) => state.contentRecords.length);
-}
-
-function slotStateWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
-  return probe.evaluate((state) => state.slotStateRecords.length);
-}
-
-function sitsOutsideTheButton(warning: Locator): Promise<boolean> {
-  return warning.evaluate((element) => element.closest('button') === null);
-}
-
-function isDirectChildOfSlot(warning: Locator): Promise<boolean> {
-  return warning.evaluate(
-    (element, slotTag) => element.parentElement?.localName === slotTag,
-    DECK_SLOT_TAG,
-  );
-}
-
-function sameFrame(first: Box, second: Box, tolerance: number): boolean {
-  return (
-    Math.abs(first.x - second.x) <= tolerance &&
-    Math.abs(first.y - second.y) <= tolerance &&
-    Math.abs(first.width - second.width) <= tolerance &&
-    Math.abs(first.height - second.height) <= tolerance
-  );
-}
-
-function isFocusedAndConnected(element: ElementHandle): Promise<boolean> {
-  return element.evaluate((node) => node.isConnected && node === document.activeElement);
-}
-
-async function drainMicrotasks(page: Page): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        setTimeout(() => resolve(), 0);
-      }),
-  );
 }

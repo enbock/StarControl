@@ -16,13 +16,11 @@ import {
   BUTTON_FACE_CAPTION_TAG,
   BUTTON_FACE_VALUE_TAG,
   BUTTON_SLOT_STATE,
-  BUTTON_TYPE_ATTRIBUTE,
   DATA_STATE_ATTRIBUTE,
   DECOUPLE_CAPTION,
   DECOUPLE_TOGGLE_TYPE,
   DECK_BUTTON_TAG,
   DECK_PAGE_TAG,
-  DECK_PICKER_TAG,
   DECK_SLOT_TAG,
   EDIT_MODE_ATTRIBUTE,
   EDIT_MODE_INDICATOR_TAG,
@@ -44,8 +42,11 @@ import {
   SLOT_EDIT_BUTTON_ATTRIBUTE,
   anyActiveElementInSlot,
   enterEditMode,
+  layoutBody,
   leaveEditMode,
   openPickerForSlot,
+  pickerDialog,
+  pickerOption,
   recordActionRequests,
   slotAt,
   slotEditButton,
@@ -425,20 +426,8 @@ async function exposeLayoutResponseBodies(page: Page): Promise<void> {
   });
 }
 
-function pickerDialog(page: Page): Locator {
-  return page.locator(`${DECK_PICKER_TAG} dialog`);
-}
-
-function pickerOption(page: Page, buttonType: string): Locator {
-  return page.locator(`${PICKER_OPTIONS_TAG} button[${BUTTON_TYPE_ATTRIBUTE}="${buttonType}"]`);
-}
-
 function emptyOption(page: Page): Locator {
   return page.locator(`${PICKER_OPTIONS_TAG} button[${PICKER_EMPTY_ATTRIBUTE}]`);
-}
-
-function layoutBody(slots: readonly (string | null)[]): string {
-  return JSON.stringify({ slots });
 }
 
 async function expectPickSaved(

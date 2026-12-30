@@ -1,13 +1,13 @@
 import { expect, test as base } from '@playwright/test';
-import type { ElementHandle, Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import createDeckButtonRegistry from '../../src/Application/Deck/View/Buttons/createDeckButtonRegistry.js';
 import operatorModeEntryFor, {
   OPERATOR_MODE_BUTTON_TYPES,
   OPERATOR_MODE_ENTRIES,
 } from '../../src/Application/Deck/View/Buttons/OperatorMode/operatorModeCatalog.js';
 import type { OperatorMode } from '../../src/Core/Deck/ActorGameState.js';
-import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
-import { SHARED_LAYOUT } from './support/deckServers.js';
+import { contrastOnTile, rgbStringOf } from './support/contrast.js';
+import { SHARED_LAYOUT, layoutSlotIndex } from './support/deckServers.js';
 import {
   BOX_TOLERANCE_PX,
   OFFLINE_SHARED_DECK_URL,
@@ -56,22 +56,36 @@ import {
   OPERATOR_ART_TAG,
   PICKER_CLOSE_ATTRIBUTE,
   PICKER_HEADING_TAG,
-  PICKER_ICON_TAG,
   PICKER_OPTIONS_TAG,
-  PICKER_SURFACE_TAG,
   QUANTUM_TRAVEL_TYPE,
   SECOND_SLOT_INDEX,
   SLOT_EDIT_BUTTON_ATTRIBUTE,
+  editButtonIsHitTarget,
   enterEditMode,
+  isFocusedAndConnected,
+  layoutBody,
   leaveEditMode,
+  maskImagePath,
   mockActionEndpoint,
   mockLayoutEndpoint,
   openDeckViewHarness,
   openPickerForSlot,
+  pickerDialog,
+  pickerOption,
+  readOperatorTile,
+  readOutline,
+  readPickerLayout,
+  readPickerOptions,
+  readSlotChildren,
+  readSlotEditReports,
   recordActionRequests,
+  recordLayoutRequests,
+  sameFrame,
   slotAt,
   slotEditButton,
   slotsWith,
+  type OperatorTileSelectors,
+  type PickerOptionReport,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import {
@@ -81,55 +95,6 @@ import {
   type OnlineStateSnapshot,
 } from './support/stateSnapshots.js';
 
-interface OperatorTileSelectors {
-  readonly rootSelector: string;
-  readonly contentTag: string;
-  readonly captionTag: string;
-  readonly artTag: string;
-  readonly glyphTag: string;
-  readonly markerTag: string;
-  readonly typeAttribute: string;
-  readonly stateAttribute: string;
-  readonly accessibleNameAttribute: string;
-  readonly buttonTypeAttribute: string;
-  readonly pressedAttribute: string;
-  readonly disabledAttribute: string;
-  readonly inertAttribute: string;
-  readonly liveAttribute: string;
-  readonly accentProperty: string;
-}
-
-interface OperatorTileReport {
-  readonly rootTag: string;
-  readonly rootType: string | null;
-  readonly state: string | null;
-  readonly accessibleName: string | null;
-  readonly buttonType: string | null;
-  readonly ariaPressed: string | null;
-  readonly liveRegions: readonly string[];
-  readonly disabled: boolean;
-  readonly inert: boolean;
-  readonly accent: string;
-  readonly captionText: string | null;
-  readonly captionColor: string;
-  readonly captionLineCount: number;
-  readonly glyphColor: string;
-  readonly glyphMaskImage: string;
-  readonly markerColor: string;
-  readonly markerVisibility: string;
-  readonly slot: Box;
-  readonly face: Box;
-  readonly caption: Box;
-  readonly content: Box;
-  readonly glyph: Box;
-  readonly marker: Box;
-  readonly contentScrollWidth: number;
-  readonly contentClientWidth: number;
-  readonly contentScrollHeight: number;
-  readonly contentClientHeight: number;
-  readonly surface: Surface;
-}
-
 interface ActiveOperatorTile {
   readonly slotIndex: number;
   readonly buttonType: string;
@@ -137,12 +102,6 @@ interface ActiveOperatorTile {
 
 interface OperatorSample {
   readonly activeTiles: readonly ActiveOperatorTile[];
-}
-
-interface OutlineReport {
-  readonly style: string;
-  readonly width: string;
-  readonly offset: string;
 }
 
 interface ActiveTileSelectors {
@@ -157,55 +116,6 @@ interface PickerOptionExpectation {
   readonly type: string | null;
   readonly title: string;
   readonly icon: string | null;
-}
-
-interface PickerOptionReport {
-  readonly tag: string;
-  readonly optionType: string | null;
-  readonly htmlType: string | null;
-  readonly text: string;
-  readonly iconCount: number;
-  readonly iconMaskPath: string | null;
-  readonly iconAriaHidden: string | null;
-}
-
-interface PickerOptionLayout {
-  readonly text: string;
-  readonly box: Box;
-  readonly color: string;
-  readonly surface: Surface;
-  readonly scrollWidth: number;
-  readonly clientWidth: number;
-  readonly scrollHeight: number;
-  readonly clientHeight: number;
-  readonly labelRects: readonly Box[];
-}
-
-interface PickerLayoutReport {
-  readonly dialog: Box;
-  readonly surface: Box;
-  readonly dialogScrollHeight: number;
-  readonly dialogClientHeight: number;
-  readonly surfaceScrollHeight: number;
-  readonly surfaceClientHeight: number;
-  readonly surfaceScrollWidth: number;
-  readonly surfaceClientWidth: number;
-  readonly options: readonly PickerOptionLayout[];
-}
-
-interface SlotEditReport {
-  readonly editButtonCount: number;
-  readonly lastChildIsEditButton: boolean;
-  readonly label: string | null;
-  readonly buttonType: string | null;
-  readonly contentCount: number;
-  readonly nonInertContentCount: number;
-}
-
-interface SlotChildReport {
-  readonly tag: string;
-  readonly editButton: boolean;
-  readonly inert: boolean;
 }
 
 const ACTIVE_STATE = 'active';
@@ -230,7 +140,6 @@ const LIVE_ATTRIBUTE = 'aria-live';
 const DISABLED_ATTRIBUTE = 'disabled';
 const INERT_ATTRIBUTE = 'inert';
 const TYPE_ATTRIBUTE = 'type';
-const ARIA_HIDDEN_ATTRIBUTE = 'aria-hidden';
 const ACCENT_PROPERTY = '--button-accent';
 const ROOT_BUTTON_TAG = 'button';
 const ROOT_SELECTOR = `${DECK_BUTTON_TAG} > ${ROOT_BUTTON_TAG}`;
@@ -278,7 +187,6 @@ const SHARED_OPTION_COUNT = 13;
 const DIALOG_EDGE_INSET_PX = 2;
 const BACKDROP_CLICK_X = 4;
 const BACKDROP_CLICK_Y = 4;
-const LAYOUT_PATH = '/layout';
 const LAYOUT_GUARD_STATUS = 500;
 const LAYOUT_GUARD_BODY = '';
 
@@ -403,7 +311,7 @@ for (const viewport of VIEWPORTS) {
           `${entry.mode}: one native button root`,
         ).toBe(1);
 
-        const tile = await readOperatorTile(slot);
+        const tile = await readOperatorTile(slot, TILE_SELECTORS);
         expect(tile.rootTag, entry.mode).toBe(ROOT_BUTTON_TAG);
         expect(tile.rootType, entry.mode).toBe(ROOT_BUTTON_TAG);
         expect(tile.state, entry.mode).toBe(INACTIVE_STATE);
@@ -480,7 +388,7 @@ for (const viewport of VIEWPORTS) {
 
       const glyphBoxes: Box[] = [];
       for (const [slotIndex, entry] of OPERATOR_MODE_ENTRIES.entries()) {
-        const tile = await readOperatorTile(slotAt(page, slotIndex));
+        const tile = await readOperatorTile(slotAt(page, slotIndex), TILE_SELECTORS);
         expect(tile.captionLineCount, `${entry.mode}: the caption renders on one line`).toBe(1);
         expect(
           isInside(tile.caption, tile.face, BOX_TOLERANCE_PX),
@@ -544,7 +452,7 @@ for (const viewport of VIEWPORTS) {
         if (glyphBox === undefined) {
           throw new Error(`${entry.mode}: the glyph box of the active snapshot was not recorded.`);
         }
-        const tile = await readOperatorTile(slotAt(page, slotIndex));
+        const tile = await readOperatorTile(slotAt(page, slotIndex), TILE_SELECTORS);
         expect(
           sameFrame(glyphBox, tile.glyph, BOX_TOLERANCE_PX),
           `${entry.mode}: the glyph box stays the same after leaving the active state`,
@@ -680,7 +588,7 @@ for (const viewport of VIEWPORTS) {
       const slot = slotAt(page, FIRST_SLOT_INDEX);
       const root = slot.locator(ROOT_SELECTOR);
       await expect(root).toHaveAttribute(DATA_STATE_ATTRIBUTE, ACTIVE_STATE);
-      const before = await readOperatorTile(slot);
+      const before = await readOperatorTile(slot, TILE_SELECTORS);
 
       const responsePromise = page.waitForResponse(ACTION_ROUTE);
       await root.click();
@@ -691,12 +599,12 @@ for (const viewport of VIEWPORTS) {
       const warning = slot.locator(ACTION_WARNING_TAG);
       await expect(warning).toBeVisible();
       await expect(warning).toHaveAttribute(ROLE_ATTRIBUTE, STATUS_ROLE);
-      expect(await readOperatorTile(slot)).toEqual(before);
+      expect(await readOperatorTile(slot, TILE_SELECTORS)).toEqual(before);
 
       await page.waitForTimeout(WARNING_STILL_VISIBLE_MS);
       await expect(warning).toBeVisible();
       await expect(warning).toHaveCount(0, { timeout: WARNING_GONE_TIMEOUT_MS });
-      expect(await readOperatorTile(slot)).toEqual(before);
+      expect(await readOperatorTile(slot, TILE_SELECTORS)).toEqual(before);
     });
 
     test('AC 1-4: the shared deck shows the nine operator tiles and the demo cycle highlights one mode at a time', async ({
@@ -1362,7 +1270,7 @@ async function expectOperatorHighlight(
       ARIA_LABEL_ATTRIBUTE,
       `${entry.caption} ${active ? ACTIVE_WORD : INACTIVE_WORD}`,
     );
-    const tile = await readOperatorTile(slot);
+    const tile = await readOperatorTile(slot, TILE_SELECTORS);
     expect(tile.accent, tileLabel).toBe(active ? ACTIVE_COLOUR : INACTIVE_COLOUR);
     expect(tile.glyphColor, tileLabel).toBe(active ? ACTIVE_GLYPH_COLOUR : INACTIVE_GLYPH_COLOUR);
     expect(tile.markerColor, tileLabel).toBe(active ? ACTIVE_GLYPH_COLOUR : INACTIVE_GLYPH_COLOUR);
@@ -1390,118 +1298,6 @@ function flightAndCombatSnapshot(
   const slots = slotsWith(FIRST_SLOT_INDEX, FLIGHT.type);
   slots[SECOND_SLOT_INDEX] = COMBAT.type;
   return onlineStateSnapshot({ revision, slots, operatorMode });
-}
-
-function layoutSlotIndex(buttonType: string): number {
-  const index = SHARED_LAYOUT.indexOf(buttonType);
-  if (index < 0) {
-    throw new Error(`The shared deck layout has no ${buttonType} slot.`);
-  }
-  return index;
-}
-
-function readOperatorTile(slot: Locator): Promise<OperatorTileReport> {
-  return slot.evaluate((slotElement, selectors) => {
-    const toBox = (element: Element): Box => {
-      const rect = element.getBoundingClientRect();
-      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-    };
-    const root = slotElement.querySelector(selectors.rootSelector);
-    if (!(root instanceof HTMLElement)) {
-      throw new Error('The operator slot has no native button root.');
-    }
-    const content = root.querySelector(selectors.contentTag);
-    const caption = root.querySelector(selectors.captionTag);
-    const art = root.querySelector(selectors.artTag);
-    const glyph = root.querySelector(selectors.glyphTag);
-    const marker = root.querySelector(selectors.markerTag);
-    if (
-      !(content instanceof HTMLElement) ||
-      !(caption instanceof HTMLElement) ||
-      art === null ||
-      !(glyph instanceof HTMLElement) ||
-      !(marker instanceof HTMLElement)
-    ) {
-      throw new Error('The operator tile is missing its content, caption, art, glyph or marker.');
-    }
-    const range = document.createRange();
-    range.selectNodeContents(caption);
-    const glyphStyle = getComputedStyle(glyph);
-    const markerStyle = getComputedStyle(marker);
-    const slotStyle = getComputedStyle(slotElement);
-    const liveRegions: string[] = [];
-    let current: Element | null = root;
-    while (current !== null) {
-      const live = current.getAttribute(selectors.liveAttribute);
-      if (live !== null) {
-        liveRegions.push(`${current.localName}=${live}`);
-      }
-      current = current.parentElement;
-    }
-    return {
-      rootTag: root.localName,
-      rootType: root.getAttribute(selectors.typeAttribute),
-      state: root.getAttribute(selectors.stateAttribute),
-      accessibleName: root.getAttribute(selectors.accessibleNameAttribute),
-      buttonType: root.getAttribute(selectors.buttonTypeAttribute),
-      ariaPressed: root.getAttribute(selectors.pressedAttribute),
-      liveRegions,
-      disabled: root.hasAttribute(selectors.disabledAttribute),
-      inert: root.hasAttribute(selectors.inertAttribute),
-      accent: getComputedStyle(root).getPropertyValue(selectors.accentProperty).trim(),
-      captionText: caption.textContent,
-      captionColor: getComputedStyle(caption).color,
-      captionLineCount: range.getClientRects().length,
-      glyphColor: glyphStyle.backgroundColor,
-      glyphMaskImage: glyphStyle.maskImage,
-      markerColor: markerStyle.backgroundColor,
-      markerVisibility: markerStyle.visibility,
-      slot: toBox(slotElement),
-      face: toBox(root),
-      caption: toBox(caption),
-      content: toBox(content),
-      glyph: toBox(glyph),
-      marker: toBox(marker),
-      contentScrollWidth: content.scrollWidth,
-      contentClientWidth: content.clientWidth,
-      contentScrollHeight: content.scrollHeight,
-      contentClientHeight: content.clientHeight,
-      surface: {
-        tileBackground: slotStyle.backgroundColor,
-        tileOpacity: Number(slotStyle.opacity),
-        pageBackground: getComputedStyle(document.body).backgroundColor,
-      },
-    };
-  }, TILE_SELECTORS);
-}
-
-function maskImagePath(maskImage: string): string {
-  const match = /^url\("?([^")]+)"?\)$/.exec(maskImage);
-  const source = match?.[1];
-  if (source === undefined) {
-    throw new Error(`Unexpected computed mask image: "${maskImage}".`);
-  }
-  return new URL(source).pathname;
-}
-
-function readOutline(root: Locator): Promise<OutlineReport> {
-  return root.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset };
-  });
-}
-
-function sameFrame(first: Box, second: Box, tolerance: number): boolean {
-  return (
-    Math.abs(first.x - second.x) <= tolerance &&
-    Math.abs(first.y - second.y) <= tolerance &&
-    Math.abs(first.width - second.width) <= tolerance &&
-    Math.abs(first.height - second.height) <= tolerance
-  );
-}
-
-function isFocusedAndConnected(element: ElementHandle): Promise<boolean> {
-  return element.evaluate((node) => node.isConnected && node === document.activeElement);
 }
 
 function collectOperatorSamples(
@@ -1576,61 +1372,6 @@ async function waitForActiveOperatorTile(
   throw new Error('No operator mode tile was active within one demo cycle.');
 }
 
-function pickerDialog(page: Page): Locator {
-  return page.locator(`${DECK_PICKER_TAG} dialog`);
-}
-
-function pickerOption(page: Page, buttonType: string): Locator {
-  return page.locator(`${PICKER_OPTIONS_TAG} button[${BUTTON_TYPE_ATTRIBUTE}="${buttonType}"]`);
-}
-
-function layoutBody(slots: readonly (string | null)[]): string {
-  return JSON.stringify({ slots });
-}
-
-function recordLayoutRequests(page: Page): { readonly requests: string[] } {
-  const requests: string[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === LAYOUT_PATH) {
-      requests.push(`${request.method()} ${LAYOUT_PATH}`);
-    }
-  });
-  return { requests };
-}
-
-function readPickerOptions(page: Page): Promise<PickerOptionReport[]> {
-  return page.locator(`${PICKER_OPTIONS_TAG} button`).evaluateAll(
-    (buttons, selectors) => {
-      const maskPathOf = (maskImage: string): string => {
-        const match = /^url\("?(.*?)"?\)$/.exec(maskImage);
-        if (match === null) {
-          throw new Error(`Unexpected computed mask image: "${maskImage}".`);
-        }
-        return new URL(match[1] ?? '').pathname;
-      };
-      return buttons.map((button) => {
-        const icon = button.querySelector(selectors.iconTag);
-        const maskImage = icon === null ? null : getComputedStyle(icon).maskImage;
-        return {
-          tag: button.localName,
-          optionType: button.getAttribute(selectors.optionTypeAttribute),
-          htmlType: button.getAttribute(selectors.typeAttribute),
-          text: (button.textContent ?? '').trim(),
-          iconCount: icon === null ? 0 : 1,
-          iconMaskPath: maskImage === null ? null : maskPathOf(maskImage),
-          iconAriaHidden: icon?.getAttribute(selectors.ariaHiddenAttribute) ?? null,
-        };
-      });
-    },
-    {
-      iconTag: PICKER_ICON_TAG,
-      optionTypeAttribute: BUTTON_TYPE_ATTRIBUTE,
-      typeAttribute: TYPE_ATTRIBUTE,
-      ariaHiddenAttribute: ARIA_HIDDEN_ATTRIBUTE,
-    },
-  );
-}
-
 function expectOptionReports(
   reports: readonly PickerOptionReport[],
   expectedOptions: readonly PickerOptionExpectation[],
@@ -1648,118 +1389,4 @@ function expectOptionReports(
   );
 }
 
-function readPickerLayout(page: Page): Promise<PickerLayoutReport> {
-  return page.evaluate(
-    (selectors) => {
-      const toBox = (rect: DOMRect): Box => ({
-        x: rect.x,
-        y: rect.y,
-        width: rect.width,
-        height: rect.height,
-      });
-      const dialog = document.querySelector(selectors.dialogSelector);
-      const surface = document.querySelector(selectors.surfaceTag);
-      if (dialog === null || surface === null) {
-        throw new Error('The picker dialog or the picker surface is missing.');
-      }
-      const pageBackground = getComputedStyle(document.body).backgroundColor;
-      return {
-        dialog: toBox(dialog.getBoundingClientRect()),
-        surface: toBox(surface.getBoundingClientRect()),
-        dialogScrollHeight: dialog.scrollHeight,
-        dialogClientHeight: dialog.clientHeight,
-        surfaceScrollHeight: surface.scrollHeight,
-        surfaceClientHeight: surface.clientHeight,
-        surfaceScrollWidth: surface.scrollWidth,
-        surfaceClientWidth: surface.clientWidth,
-        options: Array.from(document.querySelectorAll(selectors.optionSelector)).map((button) => {
-          const style = getComputedStyle(button);
-          const labelRects: Box[] = [];
-          const range = document.createRange();
-          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-            if ((node.textContent ?? '').trim() === '') {
-              continue;
-            }
-            range.selectNodeContents(node);
-            for (const rect of Array.from(range.getClientRects())) {
-              labelRects.push(toBox(rect));
-            }
-          }
-          return {
-            text: (button.textContent ?? '').trim(),
-            box: toBox(button.getBoundingClientRect()),
-            color: style.color,
-            surface: {
-              tileBackground: style.backgroundColor,
-              tileOpacity: Number(style.opacity),
-              pageBackground,
-            },
-            scrollWidth: button.scrollWidth,
-            clientWidth: button.clientWidth,
-            scrollHeight: button.scrollHeight,
-            clientHeight: button.clientHeight,
-            labelRects,
-          };
-        }),
-      };
-    },
-    {
-      dialogSelector: `${DECK_PICKER_TAG} dialog`,
-      surfaceTag: PICKER_SURFACE_TAG,
-      optionSelector: `${PICKER_OPTIONS_TAG} button`,
-    },
-  );
-}
 
-function readSlotEditReports(page: Page): Promise<SlotEditReport[]> {
-  return page.locator(DECK_SLOT_TAG).evaluateAll(
-    (slotElements, editAttribute) =>
-      slotElements.map((slotElement) => {
-        const children = Array.from(slotElement.children);
-        const lastChild = children.at(-1) ?? null;
-        const isEditButton = (child: Element): boolean =>
-          child.localName === 'button' && child.hasAttribute(editAttribute);
-        const contentChildren = children.slice(0, -1);
-        return {
-          editButtonCount: children.filter(isEditButton).length,
-          lastChildIsEditButton: lastChild !== null && isEditButton(lastChild),
-          label: lastChild?.getAttribute('aria-label') ?? null,
-          buttonType: lastChild?.getAttribute('type') ?? null,
-          contentCount: contentChildren.length,
-          nonInertContentCount: contentChildren.filter(
-            (child) => !(child instanceof HTMLElement) || !child.inert,
-          ).length,
-        };
-      }),
-    SLOT_EDIT_BUTTON_ATTRIBUTE,
-  );
-}
-
-function readSlotChildren(slot: Locator): Promise<SlotChildReport[]> {
-  return slot.evaluate(
-    (slotElement, editAttribute) =>
-      Array.from(slotElement.children).map((child) => ({
-        tag: child.localName,
-        editButton: child.localName === 'button' && child.hasAttribute(editAttribute),
-        inert: child instanceof HTMLElement && child.inert,
-      })),
-    SLOT_EDIT_BUTTON_ATTRIBUTE,
-  );
-}
-
-function editButtonIsHitTarget(page: Page, slotIndex: number): Promise<boolean> {
-  return page.evaluate(
-    (selectors) => {
-      const slot = document.querySelectorAll(selectors.slotTag)[selectors.slotIndex];
-      if (slot === undefined) {
-        throw new Error(`The deck has no slot at index ${selectors.slotIndex}.`);
-      }
-      const editButton = slot.querySelector(`:scope > button[${selectors.editAttribute}]`);
-      const rect = slot.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      return hit !== null && hit === editButton;
-    },
-    { slotTag: DECK_SLOT_TAG, editAttribute: SLOT_EDIT_BUTTON_ATTRIBUTE, slotIndex },
-  );
-}

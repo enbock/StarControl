@@ -1257,7 +1257,7 @@ Verdict: **feasible with caveats**.
 ### User Story 9 — H2 and QT fuel arcs
 
 - [x] [Task 52 — Fuel display rules](./Tasks/Task-52-FuelDisplay.md) — depends on: Task 51 — size: S
-- [ ] [Task 53 — Review follow-up hygiene: shared spec helpers in `support/deckViewPage.ts`](./Tasks/Task-53-ReviewHygiene.md) — depends on: Task 51 — size: M
+- [x] [Task 53 — Review follow-up hygiene: shared spec helpers in `support/deckViewPage.ts`](./Tasks/Task-53-ReviewHygiene.md) — depends on: Task 51 — size: M
 - [ ] [Task 54 — Fuel catalog, H2/QT fuel plugins, tile styles, registry entries and picker list pins](./Tasks/Task-54-FuelPlugin.md) — depends on: Task 52, Task 53 — size: M
 - [ ] [Task 55 — Shared layout with the fuel tiles and the Story 9 picker un-skip](./Tasks/Task-55-SharedLayoutAndUnskip.md) — depends on: Task 54 — size: M
 - [ ] [Task 56 — Story 9 acceptance tests](./Tasks/Task-56-Story9AcceptanceTests.md) — depends on: Task 54, Task 55 — size: M

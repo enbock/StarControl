@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import type { ElementHandle, JSHandle, Locator, Page } from '@playwright/test';
+import type { JSHandle, Locator, Page } from '@playwright/test';
 import type { GearDeployment } from '../../src/Core/Deck/VehicleGameState.js';
 import { rgbStringOf } from './support/contrast.js';
 import {
@@ -8,7 +8,6 @@ import {
   boxOf,
   intersects,
   isInside,
-  type Box,
 } from './support/deckPage.js';
 import {
   ACTION_ROUTE,
@@ -20,7 +19,6 @@ import {
   BUTTON_SLOT_STATE,
   DATA_STATE_ATTRIBUTE,
   DECK_BUTTON_TAG,
-  DECK_SLOT_TAG,
   FIRST_SLOT_INDEX,
   GEAR_ART_GLYPH_TAG,
   GEAR_ART_MOTION_TAG,
@@ -29,10 +27,22 @@ import {
   GEAR_TOGGLE_TYPE,
   OFFLINE_BANNER_TAG,
   OFFLINE_SLOT_STATE,
+  contentWriteCount,
+  drainMicrotasks,
+  isDirectChildOfSlot,
+  isFocusedAndConnected,
+  maskImagePath,
   mockActionEndpoint,
+  observeSnapshotWrites,
   openDeckViewHarness,
+  resetProbe,
+  rootWriteCount,
+  sameFrame,
+  sitsOutsideTheButton,
   slotAt,
+  slotStateWriteCount,
   slotsWith,
+  type MutationProbe,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
 import {
@@ -81,13 +91,6 @@ interface GearFaceReport {
   readonly artChildCount: number;
   readonly glyph: ArtPartReport | null;
   readonly motion: ArtPartReport | null;
-}
-
-interface MutationProbe {
-  readonly rootRecords: MutationRecord[];
-  readonly contentRecords: MutationRecord[];
-  readonly slotStateRecords: MutationRecord[];
-  reset(): void;
 }
 
 interface GearFaceSelectors {
@@ -322,7 +325,7 @@ test('lays out the gear art as a definite box at both viewports from a cold star
   const coldArtBox = await boxOf(root.locator(GEAR_ART_TAG));
   expect(coldArtBox.height, 'cold start: gear-art has a non-zero height').toBeGreaterThan(0);
   expect(
-    sameSize(coldArtBox, coldContentBox, BOX_TOLERANCE_PX),
+    sameFrame(coldArtBox, coldContentBox, BOX_TOLERANCE_PX),
     'cold start: gear-art fills the content box',
   ).toBe(true);
   await expect(root.locator(GEAR_ART_GLYPH_TAG)).toHaveCount(1);
@@ -339,7 +342,7 @@ test('lays out the gear art as a definite box at both viewports from a cold star
       const contentBox = await boxOf(root.locator(BUTTON_FACE_CONTENT_TAG));
       const artBox = await boxOf(root.locator(GEAR_ART_TAG));
       expect(artBox.height, `${label}: gear-art has a non-zero height`).toBeGreaterThan(0);
-      expect(sameSize(artBox, contentBox, BOX_TOLERANCE_PX), `${label}: gear-art fills the content box`).toBe(
+      expect(sameFrame(artBox, contentBox, BOX_TOLERANCE_PX), `${label}: gear-art fills the content box`).toBe(
         true,
       );
 
@@ -379,7 +382,7 @@ test('skips every DOM write while the gear state is unchanged and writes only on
   const slot = slotAt(page, FIRST_SLOT_INDEX);
   const root = slot.locator(BUTTON_ROOT_SELECTOR);
   await expect(root).toHaveAttribute(DATA_STATE_ATTRIBUTE, READY_FACE_STATE);
-  const probe = await observeSnapshotWrites(slot);
+  const probe = await observeSnapshotWrites(slot, FACE_SELECTORS);
 
   await harness.send(gearSnapshot(2, READY_FACE_STATE));
   await awaitProcessedSnapshot(page, probe);
@@ -593,15 +596,6 @@ function polygonPoints(clipPath: string): readonly ClipPoint[] {
   });
 }
 
-function maskImagePath(maskImage: string): string {
-  const match = /^url\("?([^")]+)"?\)$/.exec(maskImage);
-  const source = match?.[1];
-  if (source === undefined) {
-    throw new Error(`Unexpected computed mask image: "${maskImage}".`);
-  }
-  return new URL(source).pathname;
-}
-
 function readGearFace(slot: Locator): Promise<GearFaceReport> {
   return slot.evaluate((slotElement, selectors) => {
     const readPart = (scope: Element, tag: string): ArtPartReport | null => {
@@ -644,110 +638,10 @@ function readGearFace(slot: Locator): Promise<GearFaceReport> {
   }, FACE_SELECTORS);
 }
 
-function observeSnapshotWrites(slot: Locator): Promise<JSHandle<MutationProbe>> {
-  return slot.evaluateHandle((slotElement, selectors) => {
-    const root = slotElement.querySelector(selectors.buttonRootSelector);
-    const content = root?.querySelector(selectors.contentTag) ?? null;
-    if (!(root instanceof HTMLElement) || content === null) {
-      throw new Error('The gear slot has no face root or face content element.');
-    }
-    const rootRecords: MutationRecord[] = [];
-    const contentRecords: MutationRecord[] = [];
-    const slotStateRecords: MutationRecord[] = [];
-    const contentObserver = new MutationObserver((batch) => {
-      contentRecords.push(...batch);
-    });
-    contentObserver.observe(content, {
-      childList: true,
-      characterData: true,
-      attributes: true,
-      subtree: true,
-    });
-    const rootObserver = new MutationObserver((batch) => {
-      rootRecords.push(...batch);
-    });
-    rootObserver.observe(root, {
-      attributes: true,
-      attributeFilter: [selectors.stateAttribute, selectors.accessibleNameAttribute],
-    });
-    const slotObserver = new MutationObserver((batch) => {
-      slotStateRecords.push(...batch);
-    });
-    slotObserver.observe(slotElement, {
-      attributes: true,
-      attributeFilter: [selectors.stateAttribute],
-    });
-    return {
-      rootRecords,
-      contentRecords,
-      slotStateRecords,
-      reset(): void {
-        contentObserver.takeRecords();
-        rootObserver.takeRecords();
-        slotObserver.takeRecords();
-        rootRecords.length = 0;
-        contentRecords.length = 0;
-        slotStateRecords.length = 0;
-      },
-    };
-  }, FACE_SELECTORS);
-}
-
 async function awaitProcessedSnapshot(
   page: Page,
   probe: JSHandle<MutationProbe>,
 ): Promise<void> {
   await expect.poll(() => slotStateWriteCount(probe)).toBeGreaterThan(0);
   await drainMicrotasks(page);
-}
-
-function resetProbe(probe: JSHandle<MutationProbe>): Promise<void> {
-  return probe.evaluate((state) => {
-    state.reset();
-  });
-}
-
-function rootWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
-  return probe.evaluate((state) => state.rootRecords.length);
-}
-
-function contentWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
-  return probe.evaluate((state) => state.contentRecords.length);
-}
-
-function slotStateWriteCount(probe: JSHandle<MutationProbe>): Promise<number> {
-  return probe.evaluate((state) => state.slotStateRecords.length);
-}
-
-function sitsOutsideTheButton(warning: Locator): Promise<boolean> {
-  return warning.evaluate((element) => element.closest('button') === null);
-}
-
-function isDirectChildOfSlot(warning: Locator): Promise<boolean> {
-  return warning.evaluate(
-    (element, slotTag) => element.parentElement?.localName === slotTag,
-    DECK_SLOT_TAG,
-  );
-}
-
-function sameSize(first: Box, second: Box, tolerance: number): boolean {
-  return (
-    Math.abs(first.x - second.x) <= tolerance &&
-    Math.abs(first.y - second.y) <= tolerance &&
-    Math.abs(first.width - second.width) <= tolerance &&
-    Math.abs(first.height - second.height) <= tolerance
-  );
-}
-
-function isFocusedAndConnected(element: ElementHandle): Promise<boolean> {
-  return element.evaluate((node) => node.isConnected && node === document.activeElement);
-}
-
-async function drainMicrotasks(page: Page): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        setTimeout(() => resolve(), 0);
-      }),
-  );
 }

@@ -39,6 +39,14 @@ export const SHARED_LAYOUT: readonly (string | null)[] = layoutStartingWith(
   ...OPERATOR_MODE_BUTTON_TYPES,
 );
 
+export function layoutSlotIndex(buttonType: string): number {
+  const index = SHARED_LAYOUT.indexOf(buttonType);
+  if (index < 0) {
+    throw new Error(`The shared deck layout has no ${buttonType} slot.`);
+  }
+  return index;
+}
+
 export const DECK_SERVERS: readonly DeckServer[] = [
   { name: 'deck demo', port: 8429, online: true, layout: EMPTY_LAYOUT, layoutFile: playwrightLayoutFile(8429) },
   { name: 'deck offline', port: 8430, online: false, layout: EMPTY_LAYOUT, layoutFile: playwrightLayoutFile(8430) },

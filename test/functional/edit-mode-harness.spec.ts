@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import type { ElementHandle, Locator, Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { BOX_TOLERANCE_PX, SLOT_COUNT, VIEWPORTS, type Box } from './support/deckPage.js';
 import { contrastOnTile, rgbStringOf, type Surface } from './support/contrast.js';
 import {
@@ -21,12 +21,17 @@ import {
   OFFLINE_SLOT_STATE,
   SECOND_SLOT_INDEX,
   SLOT_EDIT_BUTTON_ATTRIBUTE,
+  editButtonIsHitTarget,
   enterEditMode,
+  isFocusedAndConnected,
   leaveEditMode,
   mockActionEndpoint,
   mockLayoutEndpoint,
   onlineSnapshotFor,
   openDeckViewHarness,
+  readSlotChildren,
+  readSlotEditReports,
+  sameFrame,
   slotAt,
   slotEditButton,
   slotsWith,
@@ -40,21 +45,6 @@ interface FocusStop {
   readonly isEditButton: boolean;
   readonly slotIndex: number | null;
   readonly inSettings: boolean;
-}
-
-interface SlotChildReport {
-  readonly tag: string;
-  readonly editButton: boolean;
-  readonly inert: boolean;
-}
-
-interface SlotEditReport {
-  readonly editButtonCount: number;
-  readonly lastChildIsEditButton: boolean;
-  readonly label: string | null;
-  readonly buttonType: string | null;
-  readonly contentCount: number;
-  readonly nonInertContentCount: number;
 }
 
 interface SlotRingReport {
@@ -627,17 +617,23 @@ function readDeckBoxes(page: Page): Promise<DeckBoxes> {
 }
 
 function expectDeckBoxesMatch(expected: DeckBoxes, actual: DeckBoxes, label: string): void {
-  expect(sameFrame(expected.grid, actual.grid), `${label}: the grid box is unchanged`).toBe(true);
   expect(
-    sameFrame(expected.settingsRow, actual.settingsRow),
+    sameFrame(expected.grid, actual.grid, BOX_TOLERANCE_PX),
+    `${label}: the grid box is unchanged`,
+  ).toBe(true);
+  expect(
+    sameFrame(expected.settingsRow, actual.settingsRow, BOX_TOLERANCE_PX),
     `${label}: the settings row box is unchanged`,
   ).toBe(true);
-  expect(sameFrame(expected.gear, actual.gear), `${label}: the gear button box is unchanged`).toBe(true);
+  expect(
+    sameFrame(expected.gear, actual.gear, BOX_TOLERANCE_PX),
+    `${label}: the gear button box is unchanged`,
+  ).toBe(true);
   expect(actual.slots, `${label}: the slot count is unchanged`).toHaveLength(expected.slots.length);
   for (const [slotIndex, slotBox] of expected.slots.entries()) {
     const actualSlotBox = actual.slots[slotIndex];
     expect(
-      actualSlotBox !== undefined && sameFrame(slotBox, actualSlotBox),
+      actualSlotBox !== undefined && sameFrame(slotBox, actualSlotBox, BOX_TOLERANCE_PX),
       `${label}: slot index ${slotIndex} is unchanged`,
     ).toBe(true);
   }
@@ -656,61 +652,6 @@ function readSettingsTextNodes(page: Page): Promise<string[]> {
     }
     return texts;
   }, DECK_SETTINGS_BUTTON_TAG);
-}
-
-function sameFrame(first: Box, second: Box): boolean {
-  return (
-    Math.abs(first.x - second.x) <= BOX_TOLERANCE_PX &&
-    Math.abs(first.y - second.y) <= BOX_TOLERANCE_PX &&
-    Math.abs(first.width - second.width) <= BOX_TOLERANCE_PX &&
-    Math.abs(first.height - second.height) <= BOX_TOLERANCE_PX
-  );
-}
-
-function readSlotEditReports(page: Page): Promise<SlotEditReport[]> {
-  return page.locator(DECK_SLOT_TAG).evaluateAll(
-    (slotElements, editAttribute) =>
-      slotElements.map((slotElement) => {
-        const children = Array.from(slotElement.children);
-        const lastChild = children.at(-1) ?? null;
-        const isEditButton = (child: Element): boolean =>
-          child.localName === 'button' && child.hasAttribute(editAttribute);
-        const contentChildren = children.slice(0, -1);
-        return {
-          editButtonCount: children.filter(isEditButton).length,
-          lastChildIsEditButton: lastChild !== null && isEditButton(lastChild),
-          label: lastChild?.getAttribute('aria-label') ?? null,
-          buttonType: lastChild?.getAttribute('type') ?? null,
-          contentCount: contentChildren.length,
-          nonInertContentCount: contentChildren.filter(
-            (child) => !(child instanceof HTMLElement) || !child.inert,
-          ).length,
-        };
-      }),
-    SLOT_EDIT_BUTTON_ATTRIBUTE,
-  );
-}
-
-function editButtonIsHitTarget(page: Page, slotIndex: number): Promise<boolean> {
-  return page.evaluate(
-    (selectors) => {
-      const slot = document.querySelectorAll(selectors.slotTag)[selectors.slotIndex];
-      if (slot === undefined) {
-        throw new Error(`The deck has no slot at index ${selectors.slotIndex}.`);
-      }
-      const editButton = slot.querySelector(
-        `:scope > button[${selectors.editAttribute}]`,
-      );
-      const rect = slot.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      return hit !== null && hit === editButton;
-    },
-    {
-      slotTag: DECK_SLOT_TAG,
-      editAttribute: SLOT_EDIT_BUTTON_ATTRIBUTE,
-      slotIndex,
-    },
-  );
 }
 
 function readFocusStop(page: Page): Promise<FocusStop> {
@@ -737,18 +678,6 @@ function readFocusStop(page: Page): Promise<FocusStop> {
   );
 }
 
-function readSlotChildren(slot: Locator): Promise<SlotChildReport[]> {
-  return slot.evaluate(
-    (slotElement, editAttribute) =>
-      Array.from(slotElement.children).map((child) => ({
-        tag: child.localName,
-        editButton: child.localName === 'button' && child.hasAttribute(editAttribute),
-        inert: child instanceof HTMLElement && child.inert,
-      })),
-    SLOT_EDIT_BUTTON_ATTRIBUTE,
-  );
-}
-
 function readSlotRing(slot: Locator): Promise<SlotRingReport> {
   return slot.evaluate((slotElement) => {
     const style = getComputedStyle(slotElement, '::after');
@@ -758,8 +687,4 @@ function readSlotRing(slot: Locator): Promise<SlotRingReport> {
       borderColor: style.borderTopColor,
     };
   });
-}
-
-function isFocusedAndConnected(element: ElementHandle): Promise<boolean> {
-  return element.evaluate((node) => node.isConnected && node === document.activeElement);
 }
