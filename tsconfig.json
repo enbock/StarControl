@@ -10,6 +10,7 @@
   "exclude": [
     "src/Application/Deck/View/**",
     "src/Infrastructure/Deck/BrowserActionTransport/**",
+    "src/Infrastructure/Deck/BrowserLayoutTransport/**",
     "src/Infrastructure/Deck/BrowserStateConnection/**",
     "src/CompositionRoot/BrowserMain.ts"
   ]

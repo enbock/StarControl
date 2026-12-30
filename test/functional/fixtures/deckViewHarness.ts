@@ -2,6 +2,7 @@ import ActionMessageCodec from '../../../src/Application/Deck/ActionMessageCodec
 import ActionSender from '../../../src/Application/Deck/ActionSender/ActionSender.js';
 import DeckStateMirror from '../../../src/Application/Deck/Adapter/DeckStateMirror.js';
 import StateStreamLink from '../../../src/Application/Deck/Adapter/StateStreamLink.js';
+import LayoutSender from '../../../src/Application/Deck/LayoutSender/LayoutSender.js';
 import StateMessageCodec from '../../../src/Application/Deck/StateMessageCodec/StateMessageCodec.js';
 import type ButtonPluginRegistry from '../../../src/Application/Deck/View/Buttons/ButtonPluginRegistry.js';
 import createDeckButtonRegistry from '../../../src/Application/Deck/View/Buttons/createDeckButtonRegistry.js';
@@ -13,6 +14,7 @@ import SettingsButtonView, {
 } from '../../../src/Application/Deck/View/SettingsButtonView.js';
 import ReconnectBackoff from '../../../src/Core/Time/ReconnectBackoff.js';
 import BrowserActionTransport from '../../../src/Infrastructure/Deck/BrowserActionTransport/BrowserActionTransport.js';
+import BrowserLayoutTransport from '../../../src/Infrastructure/Deck/BrowserLayoutTransport/BrowserLayoutTransport.js';
 import BrowserStateConnection from '../../../src/Infrastructure/Deck/BrowserStateConnection/BrowserStateConnection.js';
 import SystemScheduler from '../../../src/Infrastructure/Time/SystemScheduler/SystemScheduler.js';
 import {
@@ -25,6 +27,7 @@ import {
 const RECONNECT_INITIAL_DELAY_MS = 250;
 const RECONNECT_MAXIMUM_DELAY_MS = 2000;
 const ACTION_ENDPOINT_URL = '/action';
+const LAYOUT_ENDPOINT_URL = '/layout';
 const STUB_PROBE_TYPE = 'stub-probe';
 const STUB_PROBE_CAPTION = 'STUB';
 const STUB_PROBE_COMMAND = 'gear-toggle';
@@ -53,6 +56,7 @@ function startHarness(): void {
   const stateCodec = new StateMessageCodec();
   const actionCodec = new ActionMessageCodec();
   const actionClient = new ActionSender(new BrowserActionTransport(ACTION_ENDPOINT_URL), actionCodec);
+  const layoutClient = new LayoutSender(new BrowserLayoutTransport(LAYOUT_ENDPOINT_URL));
   const mirror = new DeckStateMirror(stateCodec);
   const link = new StateStreamLink({
     createConnection: () => new BrowserStateConnection(streamUrl(location)),
@@ -60,7 +64,7 @@ function startHarness(): void {
     scheduler,
   });
   link.onMessage((text) => mirror.receive(text));
-  page.useDeckServices({ buttonPlugins: createRegistry(), actionClient, scheduler });
+  page.useDeckServices({ buttonPlugins: createRegistry(), actionClient, layoutClient, scheduler });
   mirror.subscribe((state) => page.showState(state));
   link.start();
 }
