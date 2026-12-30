@@ -119,12 +119,20 @@ for (const viewport of VIEWPORTS) {
       const deckPageChildTags = await page
         .locator('deck-page')
         .evaluate((element) => Array.from(element.children).map((child) => child.localName));
-      expect(deckPageChildTags).toEqual(['deck-grid', 'deck-settings-button']);
+      expect(deckPageChildTags).toEqual([
+        'deck-grid',
+        'deck-fullscreen-button',
+        'deck-settings-button',
+      ]);
     });
 
-    test('focuses only the settings button and no slot', async ({ page }) => {
+    test('focuses the fullscreen button, then the settings button and no slot', async ({ page }) => {
       await openDeck(page);
+      const fullscreenButton = page.getByRole('button', { name: 'Enter fullscreen' });
       const settingsButton = page.getByRole('button', { name: 'Settings' });
+      await page.keyboard.press('Tab');
+      await expect(fullscreenButton).toBeFocused();
+
       await page.keyboard.press('Tab');
       await expect(settingsButton).toBeFocused();
 

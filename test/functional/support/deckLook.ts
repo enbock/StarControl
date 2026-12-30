@@ -17,6 +17,9 @@ const LEFT_MARGIN_VMIN = 8;
 export const FREE_COLUMN_VMIN = 30;
 const SETTINGS_VMIN = 8;
 const SETTINGS_MAX_PX = 96;
+const CHROME_GAP_VMIN = 1.6;
+const CHROME_GAP_MIN_PX = 6;
+const CHROME_GAP_MAX_PX = 20;
 const TILE_RADIUS_MIN_PX = 8;
 const TILE_RADIUS_VMIN = 2.6;
 const RING_WIDTH_MIN_PX = 2;
@@ -144,6 +147,10 @@ export function gridTopPx(viewportSize: ViewportSize): number {
 
 export function settingsSizePx(viewportSize: ViewportSize): number {
   return clampPx(MIN_SETTINGS_BUTTON_SIZE_PX, SETTINGS_VMIN * vminOf(viewportSize), SETTINGS_MAX_PX);
+}
+
+export function chromeGapPx(viewportSize: ViewportSize): number {
+  return clampPx(CHROME_GAP_MIN_PX, CHROME_GAP_VMIN * vminOf(viewportSize), CHROME_GAP_MAX_PX);
 }
 
 export function tileRadiusPx(viewportSize: ViewportSize): number {

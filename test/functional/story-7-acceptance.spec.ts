@@ -191,6 +191,7 @@ const RESPONSE_SETTLE_MS = 150;
 const WARNING_STILL_VISIBLE_MS = 1200;
 const WARNING_GONE_TIMEOUT_MS = 1000;
 const SETTINGS_BUTTON_NAME = 'Settings';
+const FULLSCREEN_BUTTON_NAME = 'Enter fullscreen';
 const ROOT_BUTTON_TAG = 'button';
 const ROOT_SELECTOR = `${DECK_BUTTON_TAG} > ${ROOT_BUTTON_TAG}`;
 const ACCESSIBLE_NAME_ATTRIBUTE = 'aria-label';
@@ -872,7 +873,7 @@ for (const viewport of VIEWPORTS) {
         .toBe(true);
     });
 
-    test('Keyboard order: Tab walks the assigned slots in layout order and then the Settings button', async ({
+    test('Keyboard order: Tab walks the assigned slots in layout order, then the fullscreen button and the Settings button', async ({
       page,
     }) => {
       const { firstSnapshot } = watchStateSocket(page);
@@ -895,6 +896,8 @@ for (const viewport of VIEWPORTS) {
         await expect(root, `Tab focuses slot ${tabStop.slotIndex} (${tabStop.caption})`).toBeFocused();
         await expect(root.locator(BUTTON_FACE_CAPTION_TAG)).toHaveText(tabStop.caption);
       }
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: FULLSCREEN_BUTTON_NAME })).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', { name: SETTINGS_BUTTON_NAME })).toBeFocused();
     });

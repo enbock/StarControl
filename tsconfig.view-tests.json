@@ -6,5 +6,8 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["src/Application/Deck/View/Buttons/**/*.ts"]
+  "include": [
+    "src/Application/Deck/View/Buttons/**/*.ts",
+    "src/Application/Deck/View/Fullscreen/**/*.ts"
+  ]
 }

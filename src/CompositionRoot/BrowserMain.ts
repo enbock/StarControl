@@ -9,6 +9,7 @@ import DeckGridView, { DECK_GRID_TAG_NAME } from '../Application/Deck/View/DeckG
 import DeckPageView, { DECK_PAGE_TAG_NAME } from '../Application/Deck/View/DeckPageView.js';
 import DeckPickerView, { DECK_PICKER_TAG_NAME } from '../Application/Deck/View/DeckPickerView.js';
 import DeckSlotView, { DECK_SLOT_TAG_NAME } from '../Application/Deck/View/DeckSlotView.js';
+import FullscreenButtonView, { DECK_FULLSCREEN_BUTTON_TAG_NAME } from '../Application/Deck/View/Fullscreen/FullscreenButtonView.js';
 import SettingsButtonView, { DECK_SETTINGS_BUTTON_TAG_NAME } from '../Application/Deck/View/SettingsButtonView.js';
 import ReconnectBackoff from '../Core/Time/ReconnectBackoff.js';
 import BrowserActionTransport from '../Infrastructure/Deck/BrowserActionTransport/BrowserActionTransport.js';
@@ -25,6 +26,7 @@ function defineDeckElements(): void {
   customElements.define(DECK_SLOT_TAG_NAME, DeckSlotView);
   customElements.define(DECK_GRID_TAG_NAME, DeckGridView);
   customElements.define(DECK_SETTINGS_BUTTON_TAG_NAME, SettingsButtonView);
+  customElements.define(DECK_FULLSCREEN_BUTTON_TAG_NAME, FullscreenButtonView);
   customElements.define(DECK_PICKER_TAG_NAME, DeckPickerView);
   customElements.define(DECK_PAGE_TAG_NAME, DeckPageView);
 }

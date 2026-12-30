@@ -15,7 +15,7 @@ FullscreenToggle adds a fullscreen button to the deck page directly above the se
 
 FullscreenToggle has its own Tasks folder (`Tasks/<NN>-<Slug>.task.md`); MobileDeck's 01-56, DeckLook's 01-12 and PwaInstall's 01-10 stay untouched.
 
-- [ ] [Task 01 — Fullscreen button above the settings button](./Tasks/01-FullscreenButton.task.md) — depends on: none — size: M
+- [x] [Task 01 — Fullscreen button above the settings button](./Tasks/01-FullscreenButton.task.md) — depends on: none — size: M
 
 ## Suggested Implementation Order
 

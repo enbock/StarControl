@@ -175,6 +175,7 @@ export const INSECURE_PAGE_URL = `${INSECURE_ORIGIN}/`;
 const STATE_SOCKET_PATH = '/state';
 const STATE_SOCKET_ROUTE = '**/state';
 const SETTINGS_BUTTON_NAME = 'Settings';
+const FULLSCREEN_BUTTON_NAME = 'Enter fullscreen';
 const SETTINGS_BUTTON_TAG = 'deck-settings-button';
 const FOCUSABLE_SELECTOR = 'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
 const EXTRA_TAB_PRESSES = 3;
@@ -673,16 +674,25 @@ async function expectAccessibilitySmoke(page: Page): Promise<void> {
   const deckGrid = page.getByRole('group');
   await expect(deckGrid).toHaveCount(1);
   await expect(deckGrid).toHaveAccessibleName(/\S/);
+  const fullscreenButton = page.getByRole('button', { name: FULLSCREEN_BUTTON_NAME });
+  await expect(fullscreenButton).toHaveCount(1);
+  await expect(fullscreenButton).toHaveAccessibleName(FULLSCREEN_BUTTON_NAME);
   const settingsButton = page.getByRole('button', { name: SETTINGS_BUTTON_NAME });
   await expect(settingsButton).toHaveCount(1);
   await expect(settingsButton).toHaveAccessibleName(SETTINGS_BUTTON_NAME);
 
-  expect(await focusableControlsOf(page)).toEqual([{ tag: 'button', inSettingsButton: true }]);
+  expect(await focusableControlsOf(page)).toEqual([
+    { tag: 'button', inSettingsButton: false },
+    { tag: 'button', inSettingsButton: true },
+  ]);
 
   await clearFocus(page);
   await page.keyboard.press('Tab');
+  await expect(fullscreenButton).toBeFocused();
+  await expectFocusOutlineInsideViewport(fullscreenButton);
+  await page.keyboard.press('Tab');
   await expect(settingsButton).toBeFocused();
-  await expectSettingsFocusOutlineInsideViewport(settingsButton);
+  await expectFocusOutlineInsideViewport(settingsButton);
 
   const slotFocusedOnTab: boolean[] = [];
   for (let press = 0; press < EXTRA_TAB_PRESSES; press += 1) {
@@ -709,8 +719,8 @@ async function focusIsInsideSlot(page: Page): Promise<boolean> {
   );
 }
 
-async function expectSettingsFocusOutlineInsideViewport(settingsButton: Locator): Promise<void> {
-  const outline = await settingsButton.evaluate((element) => {
+async function expectFocusOutlineInsideViewport(button: Locator): Promise<void> {
+  const outline = await button.evaluate((element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
     return {

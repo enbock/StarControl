@@ -36,6 +36,7 @@
   --tile-width-limit: calc((100dvw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--deck-left-margin) - 6 * var(--tile-gap) - var(--free-column-width)) / 7);
   --tile-size: min(var(--tile-height-limit), var(--tile-width-limit));
   --settings-size: clamp(44px, 8vmin, 96px);
+  --chrome-gap: clamp(6px, 1.6vmin, 20px);
   --placeholder-ring-color: var(--slot-edge);
   --font-value-weight: 300;
   --font-label-weight: 700;
@@ -107,6 +108,8 @@ body {
 deck-page {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  row-gap: var(--chrome-gap);
   box-sizing: border-box;
   inline-size: 100dvw;
   block-size: 100dvh;
@@ -122,6 +125,8 @@ deck-grid {
   gap: var(--tile-gap);
   align-self: center;
   justify-self: start;
+  grid-column: 1;
+  grid-row: 1 / -1;
   margin-block: var(--deck-block-margin);
   margin-inline-start: var(--deck-left-margin);
   min-inline-size: 0;
@@ -547,9 +552,11 @@ deck-settings-button {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: clamp(6px, 1.6vmin, 20px);
+  gap: var(--chrome-gap);
   align-self: end;
   justify-self: stretch;
+  grid-column: 2;
+  grid-row: 3;
   padding: 0 var(--deck-block-margin) var(--deck-block-margin) 0;
 }
 
@@ -569,6 +576,38 @@ deck-settings-button button {
 }
 
 deck-settings-button svg {
+  inline-size: 52%;
+  block-size: 52%;
+}
+
+deck-fullscreen-button {
+  display: block;
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  margin-inline-end: var(--deck-block-margin);
+}
+
+deck-fullscreen-button[hidden] {
+  display: none;
+}
+
+deck-fullscreen-button button {
+  display: grid;
+  place-items: center;
+  inline-size: var(--settings-size);
+  block-size: var(--settings-size);
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gear-color);
+  cursor: pointer;
+}
+
+deck-fullscreen-button svg {
   inline-size: 52%;
   block-size: 52%;
 }

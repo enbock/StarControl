@@ -125,7 +125,11 @@ for (const viewport of VIEWPORTS) {
         ),
       }));
       expect(pageStructure.bodyChildTags).toEqual(['deck-page']);
-      expect(pageStructure.deckPageChildTags).toEqual(['deck-grid', 'deck-settings-button']);
+      expect(pageStructure.deckPageChildTags).toEqual([
+        'deck-grid',
+        'deck-fullscreen-button',
+        'deck-settings-button',
+      ]);
 
       const settingsButton = page.getByRole('button', { name: 'Settings' });
       await expect(settingsButton).toBeVisible();
@@ -159,7 +163,11 @@ for (const viewport of VIEWPORTS) {
       const deckPageChildTags = await page.locator('deck-page').evaluate((element) =>
         Array.from(element.children).map((child) => child.localName),
       );
-      expect(deckPageChildTags).toEqual(['deck-grid', 'deck-settings-button']);
+      expect(deckPageChildTags).toEqual([
+        'deck-grid',
+        'deck-fullscreen-button',
+        'deck-settings-button',
+      ]);
 
       const documentContent = await page.evaluate(() => {
         const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -179,7 +187,10 @@ for (const viewport of VIEWPORTS) {
         return { texts, imagery };
       });
       expect(documentContent.texts).toEqual([]);
-      expect(documentContent.imagery).toEqual([{ tag: 'svg', inSettingsButton: true }]);
+      expect(documentContent.imagery).toEqual([
+        { tag: 'svg', inSettingsButton: false },
+        { tag: 'svg', inSettingsButton: true },
+      ]);
     });
 
     test('AC 5: Given a slot has no button assigned, then the slot appears as a dimmed empty placeholder; outside edit mode, tapping it does nothing', async ({

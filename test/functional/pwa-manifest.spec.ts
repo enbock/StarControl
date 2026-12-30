@@ -133,7 +133,10 @@ for (const viewport of VIEWPORTS) {
 
       const structure = await readPageStructure(page);
       expect(structure.texts).toEqual([]);
-      expect(structure.imagery).toEqual([{ tag: 'svg', inSettingsButton: true }]);
+      expect(structure.imagery).toEqual([
+        { tag: 'svg', inSettingsButton: false },
+        { tag: 'svg', inSettingsButton: true },
+      ]);
     });
 
     test('ships own-art icons in the deck palette and a licence note', async ({ page }) => {

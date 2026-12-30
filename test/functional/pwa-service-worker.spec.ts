@@ -41,8 +41,11 @@ const LAYOUT_SAVED_BODY = '{"status":"saved"}';
 const ACTION_COMMAND_BODY = '{"command":"gear-toggle"}';
 const JSON_CONTENT_TYPE = 'application/json';
 const ASSIGNED_SLOT_INDEX = 0;
-const DECK_PAGE_CHILDREN = ['deck-grid', 'deck-settings-button'];
-const SETTINGS_IMAGERY = [{ tag: 'svg', inSettingsButton: true }];
+const DECK_PAGE_CHILDREN = ['deck-grid', 'deck-fullscreen-button', 'deck-settings-button'];
+const CHROME_IMAGERY = [
+  { tag: 'svg', inSettingsButton: false },
+  { tag: 'svg', inSettingsButton: true },
+];
 
 interface WorkerReport {
   readonly activeState: string | null;
@@ -260,8 +263,11 @@ for (const viewport of VIEWPORTS) {
       const structure = await readPageStructure(page);
       expect(structure.pageChildren).toEqual(DECK_PAGE_CHILDREN);
       expect(structure.texts).toEqual([]);
-      expect(structure.imagery).toEqual(SETTINGS_IMAGERY);
-      expect(await focusableControlsOf(page)).toEqual([{ tag: 'button', inSettingsButton: true }]);
+      expect(structure.imagery).toEqual(CHROME_IMAGERY);
+      expect(await focusableControlsOf(page)).toEqual([
+        { tag: 'button', inSettingsButton: false },
+        { tag: 'button', inSettingsButton: true },
+      ]);
     });
   });
 }

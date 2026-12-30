@@ -332,8 +332,9 @@ const SAMPLE_INTERVAL_MS = 50;
 const MIN_SAMPLE_COUNT = 100;
 const TABLET_VIEWPORT: ViewportSize = { width: 2700, height: 1224 };
 const PHONE_VIEWPORT: ViewportSize = { width: 1080, height: 490 };
-const DECK_PAGE_CHILDREN = ['deck-grid', 'deck-settings-button'];
+const DECK_PAGE_CHILDREN = ['deck-grid', 'deck-fullscreen-button', 'deck-settings-button'];
 const DECK_CUSTOM_TAGS = [
+  'deck-fullscreen-button',
   'deck-grid',
   'deck-page',
   'deck-settings-button',
@@ -1296,7 +1297,10 @@ for (const viewport of VIEWPORTS) {
           Array.from({ length: SLOT_COUNT }, () => 'deck-slot'),
         );
         expect(structure.texts).toEqual([]);
-        expect(structure.imagery).toEqual([{ tag: 'svg', inSettingsButton: true }]);
+        expect(structure.imagery).toEqual([
+          { tag: 'svg', inSettingsButton: false },
+          { tag: 'svg', inSettingsButton: true },
+        ]);
         expect(structure.customTags).toEqual(DECK_CUSTOM_TAGS);
       });
     });

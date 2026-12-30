@@ -975,7 +975,8 @@ for (const viewport of VIEWPORTS) {
       expect(layout.scrollHeight, 'no vertical scroll').toBeLessThanOrEqual(layout.innerHeight);
       const structure = await readPageStructure(page);
       expect(structure.texts, 'the body text walk is empty').toEqual([]);
-      expect(structure.imagery, 'the body imagery is the Settings SVG only').toEqual([
+      expect(structure.imagery, 'the body imagery is the fullscreen and settings SVGs').toEqual([
+        { tag: 'svg', inSettingsButton: false },
         { tag: 'svg', inSettingsButton: true },
       ]);
 

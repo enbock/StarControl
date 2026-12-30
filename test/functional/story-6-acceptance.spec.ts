@@ -192,6 +192,7 @@ const REFUSED_OUTCOME_BODY = '{"status":"refused","reason":"not-available"}';
 const OK_STATUS = 200;
 const ICON_CONTENT_TYPE = 'image/svg+xml';
 const SETTINGS_BUTTON_NAME = 'Settings';
+const FULLSCREEN_BUTTON_NAME = 'Enter fullscreen';
 const ROOT_SELECTOR = `${DECK_BUTTON_TAG} > button`;
 const ACCESSIBLE_NAME_ATTRIBUTE = 'aria-label';
 const ARIA_HIDDEN_VALUE = 'true';
@@ -826,7 +827,7 @@ for (const viewport of VIEWPORTS) {
         .toBe(true);
     });
 
-    test('Keyboard order: Tab focuses the GEAR button first and the Settings button next', async ({
+    test('Keyboard order: Tab focuses the GEAR button, the fullscreen button and the Settings button', async ({
       page,
     }) => {
       const { firstSnapshot } = watchStateSocket(page);
@@ -839,6 +840,8 @@ for (const viewport of VIEWPORTS) {
 
       await page.keyboard.press('Tab');
       await expect(root).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: FULLSCREEN_BUTTON_NAME })).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', { name: SETTINGS_BUTTON_NAME })).toBeFocused();
     });

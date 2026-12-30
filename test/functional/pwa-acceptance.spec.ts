@@ -58,9 +58,15 @@ const REQUIRED_ICONS = [
   { sizes: '512x512', purpose: 'maskable' },
 ] as const;
 const SETTINGS_BUTTON_NAME = 'Settings';
-const SETTINGS_IMAGERY = [{ tag: 'svg', inSettingsButton: true }];
-const FOCUSABLE_SETTINGS_CONTROL = [{ tag: 'button', inSettingsButton: true }];
-const DECK_PAGE_CHILDREN = ['deck-grid', 'deck-settings-button'];
+const CHROME_IMAGERY = [
+  { tag: 'svg', inSettingsButton: false },
+  { tag: 'svg', inSettingsButton: true },
+];
+const FOCUSABLE_CHROME_CONTROLS = [
+  { tag: 'button', inSettingsButton: false },
+  { tag: 'button', inSettingsButton: true },
+];
+const DECK_PAGE_CHILDREN = ['deck-grid', 'deck-fullscreen-button', 'deck-settings-button'];
 const FULLY_OPAQUE_ALPHA = 255;
 const TRANSPARENT_ALPHA = 0;
 const SERVICE_WORKER_PATH = '/sw.js';
@@ -219,7 +225,7 @@ test.describe('Web app manifest, app icon and install metadata', () => {
 
         const structure = await readPageStructure(page);
         expect(structure.texts).toEqual([]);
-        expect(structure.imagery).toEqual(SETTINGS_IMAGERY);
+        expect(structure.imagery).toEqual(CHROME_IMAGERY);
       });
 
       test('AC 4: the installed start is fullscreen in landscape and the deck fills the screen without scrollbars at both viewports', async ({
@@ -438,8 +444,8 @@ test.describe('Minimal service worker and registration', () => {
         const structure = await readPageStructure(page);
         expect(structure.pageChildren).toEqual(DECK_PAGE_CHILDREN);
         expect(structure.texts).toEqual([]);
-        expect(structure.imagery).toEqual(SETTINGS_IMAGERY);
-        expect(await focusableControlsOf(page)).toEqual(FOCUSABLE_SETTINGS_CONTROL);
+        expect(structure.imagery).toEqual(CHROME_IMAGERY);
+        expect(await focusableControlsOf(page)).toEqual(FOCUSABLE_CHROME_CONTROLS);
       });
     });
   }

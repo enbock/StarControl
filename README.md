@@ -89,7 +89,7 @@ A self-signed certificate that the browser only accepts after clicking through t
 
 The Star Citizen icons under `src/Application/Deck/View/Icons/` (the landing-gear icons and the operator-mode icons) come from `cig-oss/sc-stardeck-plugin` and are used under the CIG Assets permission for non-commercial Star Citizen use. The notice and the provenance of every file are in `src/Application/Deck/View/Icons/LICENSE.md`, which the server ships next to the icons as `/icons/LICENSE.md`.
 
-The settings button's glyph is the Material Design "settings" icon, licensed under the Apache License 2.0 (`LICENSES/Apache-2.0.txt`).
+The settings button's glyph and the fullscreen button's enter and exit glyphs are Material Design icons (`settings`, `fullscreen`, `fullscreen_exit`), licensed under the Apache License 2.0 (`LICENSES/Apache-2.0.txt`).
 
 The deck typeface is Saira Condensed (Light 300 and Bold 700) from `google/fonts` (`ofl/sairacondensed`, commit `c8e951a1`), used under the SIL Open Font License 1.1. The font files and the licence text are in `src/Application/Deck/View/Fonts/`, and the server ships the licence as `/fonts/OFL.txt`.
 
