@@ -256,6 +256,22 @@ button-face-value {
   line-height: 1.1;
 }
 
+deck-button > button-face[data-state="traveling"] button-face-value:nth-of-type(2) {
+  font-size: var(--value-secondary-size);
+  line-height: 1.1;
+}
+
+deck-button > button-face[data-state="off"] button-face-value,
+deck-button > button-face[data-state="idle"] button-face-value,
+deck-button > button-face[data-state="aligning"] button-face-value,
+deck-button > button-face[data-state="cooldown"] button-face-value {
+  color: var(--button-accent);
+  font-size: var(--label-size);
+  font-weight: var(--font-label-weight);
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
 gear-art {
   --gear-art-marker-size: clamp(0.8rem, 2.2vmin, 1.3rem);
   --gear-art-chevron-gap: clamp(2px, 0.6vmin, 6px);
