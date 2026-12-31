@@ -12,8 +12,10 @@ import {
   fuelEndSizePx,
   fuelValueSizePx,
   labelSizePx,
-  secondarySizePx,
+  qdriveSecondarySizePx,
+  qdriveValueSizePx,
   valueSizePx,
+  type ViewportSize,
 } from './support/deckLook.js';
 import {
   BROWSER_ARGS,
@@ -58,6 +60,7 @@ import {
   ringColourOf,
   slotAt,
   type FuelFitSelectors,
+  type TileFitReport,
   type TypographyReport,
 } from './support/deckViewPage.js';
 import { recordPageErrors } from './support/pageErrors.js';
@@ -98,6 +101,11 @@ const VISIBLE = 'visible';
 const STATE_WORD_LETTER_SPACING_EM = 0.08;
 const LETTER_SPACING_TOLERANCE_PX = 0.02;
 const SIZE_TOLERANCE_PX = 0.05;
+const QDRIVE_VALUE_WIDTH_TOLERANCE_PX = 1;
+const QDRIVE_VALUE_WIDTHS_PX: Readonly<Record<string, readonly [number, number]>> = {
+  '1080x490': [33.188, 57.281],
+  '2700x1224': [82.906, 123.703],
+};
 const QDRIVE_SLOT_INDEX = 0;
 const DECOUPLE_SLOT_INDEX = 1;
 const GEAR_SLOT_INDEX = 2;
@@ -197,6 +205,35 @@ function expectValueStyle(
   expect(report.color, `${label}: colour`).toBe(expectedColour);
 }
 
+function qdriveValueWidthsPx(viewportSize: ViewportSize): readonly [number, number] {
+  const key = `${viewportSize.width}x${viewportSize.height}`;
+  const widths = QDRIVE_VALUE_WIDTHS_PX[key];
+  if (widths === undefined) {
+    throw new Error(`No QDRIVE value width pins for the ${key} viewport.`);
+  }
+  return widths;
+}
+
+function expectQdriveValueWidths(
+  fit: TileFitReport,
+  viewportSize: ViewportSize,
+  label: string,
+): void {
+  const widths = qdriveValueWidthsPx(viewportSize);
+  const [eta, distance] = fit.values;
+  if (eta === undefined || distance === undefined) {
+    throw new Error(`${label}: the two value lines are expected.`);
+  }
+  expect(
+    Math.abs(eta.box.width - widths[0]),
+    `${label}: ETA box width ${eta.box.width}px against the ${widths[0]}px pin`,
+  ).toBeLessThanOrEqual(QDRIVE_VALUE_WIDTH_TOLERANCE_PX);
+  expect(
+    Math.abs(distance.box.width - widths[1]),
+    `${label}: distance box width ${distance.box.width}px against the ${widths[1]}px pin`,
+  ).toBeLessThanOrEqual(QDRIVE_VALUE_WIDTH_TOLERANCE_PX);
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(viewport.name, () => {
     test.use({ viewport: viewport.size });
@@ -220,10 +257,15 @@ for (const viewport of VIEWPORTS) {
 
       const eta = await readTypography(values.nth(0));
       const distance = await readTypography(values.nth(1));
-      expectValueStyle(eta, valueSizePx(viewport.size), VALUE_COLOUR, 'QDRIVE traveling ETA');
+      expectValueStyle(
+        eta,
+        qdriveValueSizePx(viewport.size),
+        VALUE_COLOUR,
+        'QDRIVE traveling ETA',
+      );
       expectValueStyle(
         distance,
-        secondarySizePx(viewport.size),
+        qdriveSecondarySizePx(viewport.size),
         VALUE_COLOUR,
         'QDRIVE traveling distance',
       );
@@ -239,6 +281,7 @@ for (const viewport of VIEWPORTS) {
       ]);
       expectContentFits(fit, 'QDRIVE traveling');
       expectValuesInsideContent(fit, 'QDRIVE traveling');
+      expectQdriveValueWidths(fit, viewport.size, 'QDRIVE traveling');
       for (const value of fit.values) {
         expect(
           isInside(value.box, fit.face, BOX_TOLERANCE_PX),

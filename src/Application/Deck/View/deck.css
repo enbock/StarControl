@@ -48,6 +48,8 @@
   --offline-band-bg: #070b10;
   --offline-band-color: #d5e0ea;
   --offline-band-padding: clamp(0.25rem, 0.7vmin, 0.6rem);
+  --offline-band-line-color: #7ad0ff;
+  --offline-band-line-height: clamp(2px, 0.4vmin, 4px);
   --slot-empty-opacity: 0.4;
   --slot-offline-opacity: 0.55;
   --glass-fill: rgb(14 20 27 / 0.75);
@@ -284,6 +286,11 @@ button-face-value {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   line-height: 1.1;
+}
+
+deck-button > button-face[data-state="traveling"] {
+  --value-size: clamp(1.2rem, 4.32vmin, 3.84rem);
+  --value-secondary-size: clamp(1.02rem, 2.88vmin, 2.4rem);
 }
 
 deck-button > button-face[data-state="traveling"] button-face-value:nth-of-type(2) {
@@ -539,6 +546,16 @@ deck-offline-banner > button-face-value {
   text-align: center;
   border-end-start-radius: inherit;
   border-end-end-radius: inherit;
+}
+
+deck-offline-banner > button-face-value::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: var(--offline-band-line-height);
+  background-color: var(--offline-band-line-color);
+  pointer-events: none;
 }
 
 deck-offline-banner::after {

@@ -71,9 +71,11 @@ import {
   gridWidthPx,
   labelSizePx,
   leftMarginPx,
+  offlineBandLineHeightPx,
   outlineOffsetMagnitudePx,
+  qdriveSecondarySizePx,
+  qdriveValueSizePx,
   ringWidthPx,
-  secondarySizePx,
   settingsSizePx,
   tileHeightPx,
   tileRadiusPx,
@@ -290,6 +292,7 @@ const CAUTION_COLOUR = AMBER_COLOUR;
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 const BAND_BACKGROUND = 'rgb(7, 11, 16)';
 const BAND_WORD_COLOUR = 'rgb(213, 224, 234)';
+const BAND_LINE_COLOUR = 'rgb(122, 208, 255)';
 const NO_DATA_TEXT = '—';
 const OFFLINE_WORD = 'OFFLINE';
 const CONTOUR_PATH = '/assets/contour.svg';
@@ -1834,6 +1837,7 @@ for (const viewport of VIEWPORTS) {
         expect(snapshot.state.game.connection).toBe('offline');
         expect(snapshot.state.slots).toEqual([...SHARED_LAYOUT]);
         await awaitSharedDeckInState(page, OFFLINE_SLOT_STATE);
+        const bandLineHeight = offlineBandLineHeightPx(viewport.size);
 
         for (const tile of SHARED_OFFLINE_TILES) {
           const slot = slotAt(page, tile.slotIndex);
@@ -1848,6 +1852,22 @@ for (const viewport of VIEWPORTS) {
           expectOfflineBandSpansSlot(report, label);
           expect(report.wordBackground, `${label}: band colour`).toBe(BAND_BACKGROUND);
           expect(report.wordColor, `${label}: band word colour`).toBe(BAND_WORD_COLOUR);
+          expect(report.bandLine.content, `${label}: band line content`).not.toBe('none');
+          expect(report.bandLine.backgroundColor, `${label}: band line colour`).toBe(
+            BAND_LINE_COLOUR,
+          );
+          expect(
+            Math.abs(report.bandLine.topPx),
+            `${label}: band line top ${report.bandLine.topPx}px at the band top edge`,
+          ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+          expect(
+            Math.abs(report.bandLine.heightPx - bandLineHeight),
+            `${label}: band line height ${report.bandLine.heightPx}px against the ${bandLineHeight}px line token`,
+          ).toBeLessThanOrEqual(SIZE_TOLERANCE_PX);
+          expect(
+            Math.abs(report.bandLine.widthPx - report.band.width),
+            `${label}: band line width ${report.bandLine.widthPx}px against the band width ${report.band.width}px`,
+          ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
           expect(
             report.caption.y + report.caption.height,
             `${label}: caption bottom ${report.caption.y + report.caption.height} above band top ${report.band.y}`,
@@ -2058,10 +2078,15 @@ for (const viewport of VIEWPORTS) {
         await expect(harnessValues).toHaveText([ETA_TEXT, DISTANCE_TEXT]);
         const eta = await readTypography(harnessValues.nth(0));
         const distance = await readTypography(harnessValues.nth(1));
-        expectValueTypography(eta, valueSizePx(viewport.size), VALUE_COLOUR, 'QDRIVE traveling ETA');
+        expectValueTypography(
+          eta,
+          qdriveValueSizePx(viewport.size),
+          VALUE_COLOUR,
+          'QDRIVE traveling ETA',
+        );
         expectValueTypography(
           distance,
-          secondarySizePx(viewport.size),
+          qdriveSecondarySizePx(viewport.size),
           VALUE_COLOUR,
           'QDRIVE traveling distance',
         );
@@ -2127,12 +2152,16 @@ for (const viewport of VIEWPORTS) {
             const etaValue = requireValue(etaSample, `${where} ETA`);
             const distanceValue = requireValue(distanceSample, `${where} distance`);
             expect(etaValue.fontWeight, `${where}: ETA weight`).toBe(LIGHT_WEIGHT);
-            expectPxClose(etaValue.fontSizePx, valueSizePx(viewport.size), `${where}: ETA size`);
+            expectPxClose(
+              etaValue.fontSizePx,
+              qdriveValueSizePx(viewport.size),
+              `${where}: ETA size`,
+            );
             expect(etaValue.color, `${where}: ETA colour`).toBe(VALUE_COLOUR);
             expect(distanceValue.fontWeight, `${where}: distance weight`).toBe(LIGHT_WEIGHT);
             expectPxClose(
               distanceValue.fontSizePx,
-              secondarySizePx(viewport.size),
+              qdriveSecondarySizePx(viewport.size),
               `${where}: distance size`,
             );
             expect(distanceValue.color, `${where}: distance colour`).toBe(VALUE_COLOUR);

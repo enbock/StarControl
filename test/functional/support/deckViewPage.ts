@@ -1628,6 +1628,14 @@ export interface OfflineBannerReport {
   readonly band: Box;
   readonly caption: Box;
   readonly word: Box;
+  readonly bandLine: {
+    readonly content: string;
+    readonly position: string;
+    readonly topPx: number;
+    readonly heightPx: number;
+    readonly widthPx: number;
+    readonly backgroundColor: string;
+  };
 }
 
 export function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
@@ -1654,6 +1662,7 @@ export function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
       const wordRange = document.createRange();
       wordRange.selectNodeContents(word);
       const wordRect = wordRange.getBoundingClientRect();
+      const bandLine = getComputedStyle(word, '::before');
       return {
         wordColor: wordStyle.color,
         captionColor: getComputedStyle(caption).color,
@@ -1675,6 +1684,14 @@ export function readOfflineBanner(slot: Locator): Promise<OfflineBannerReport> {
         band: toBox(word),
         caption: toBox(caption),
         word: { x: wordRect.x, y: wordRect.y, width: wordRect.width, height: wordRect.height },
+        bandLine: {
+          content: bandLine.content,
+          position: bandLine.position,
+          topPx: Number.parseFloat(bandLine.top),
+          heightPx: Number.parseFloat(bandLine.height),
+          widthPx: Number.parseFloat(bandLine.width),
+          backgroundColor: bandLine.backgroundColor,
+        },
       };
     },
     { banner: OFFLINE_BANNER_TAG, caption: BUTTON_FACE_CAPTION_TAG, value: BUTTON_FACE_VALUE_TAG },

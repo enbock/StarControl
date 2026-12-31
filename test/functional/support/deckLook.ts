@@ -47,6 +47,10 @@ export const OFFLINE_ART_GAP_VMIN = 0.6;
 export const OFFLINE_ART_GAP_MIN_PX = 2;
 export const OFFLINE_ART_GAP_MAX_PX = 6;
 export const TILE_ART_SCALE = 0.85;
+export const QDRIVE_VALUE_GROWTH = 1.2;
+const OFFLINE_BAND_LINE_MIN_PX = 2;
+const OFFLINE_BAND_LINE_VMIN = 0.4;
+const OFFLINE_BAND_LINE_MAX_PX = 4;
 
 const FUEL_ARC_THICKNESS_MIN_PX = 6;
 const FUEL_ARC_THICKNESS_VMIN = 1.5;
@@ -229,6 +233,22 @@ export function fuelEndSizePx(viewportSize: ViewportSize): number {
     FUEL_END_SIZE_MIN_PX,
     FUEL_END_SIZE_VMIN * vminOf(viewportSize),
     FUEL_END_SIZE_MAX_PX,
+  );
+}
+
+export function qdriveValueSizePx(viewportSize: ViewportSize): number {
+  return valueSizePx(viewportSize) * QDRIVE_VALUE_GROWTH;
+}
+
+export function qdriveSecondarySizePx(viewportSize: ViewportSize): number {
+  return secondarySizePx(viewportSize) * QDRIVE_VALUE_GROWTH;
+}
+
+export function offlineBandLineHeightPx(viewportSize: ViewportSize): number {
+  return clampPx(
+    OFFLINE_BAND_LINE_MIN_PX,
+    OFFLINE_BAND_LINE_VMIN * vminOf(viewportSize),
+    OFFLINE_BAND_LINE_MAX_PX,
   );
 }
 

@@ -2,7 +2,7 @@ import { expect, test as base } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { contrastOnGlassBandWord, contrastOnGlassOfflineCaption } from './support/contrast.js';
 import { BOX_TOLERANCE_PX, SLOT_COUNT, VIEWPORTS, isInside } from './support/deckPage.js';
-import { labelSizePx } from './support/deckLook.js';
+import { labelSizePx, offlineBandLineHeightPx } from './support/deckLook.js';
 import {
   ACTION_WARNING_TAG,
   BROWSER_ARGS,
@@ -53,7 +53,10 @@ const STUB_VALUE_SELECTOR = '[data-stub-value]';
 const HIGH_HYDROGEN_FUEL = 0.9;
 const LOW_HYDROGEN_FUEL = 0.5;
 const TEXT_MIN_CONTRAST = 4.5;
+const GRAPHIC_MIN_CONTRAST = 3;
 const BAND_BACKGROUND = 'rgb(7, 11, 16)';
+const BAND_LINE_COLOUR = 'rgb(122, 208, 255)';
+const BAND_LINE_TOLERANCE_PX = 0.05;
 const BAND_FONT_WEIGHT = 700;
 const FONT_SIZE_TOLERANCE_PX = 0.05;
 const MUTATION_QUIET_MS = 700;
@@ -163,6 +166,27 @@ for (const viewport of VIEWPORTS) {
       ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
       expect(report.wordBackground, 'band background colour').toBe(BAND_BACKGROUND);
 
+      const lineHeightPx = offlineBandLineHeightPx(viewport.size);
+      expect(report.bandLine.content, 'band line content').not.toBe('none');
+      expect(report.bandLine.position, 'band line position').toBe('absolute');
+      expect(
+        Math.abs(report.bandLine.topPx),
+        `the band line top ${report.bandLine.topPx}px sits at the band top edge`,
+      ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+      expect(
+        Math.abs(report.bandLine.heightPx - lineHeightPx),
+        `the band line is ${report.bandLine.heightPx}px against the ${lineHeightPx}px line token`,
+      ).toBeLessThanOrEqual(BAND_LINE_TOLERANCE_PX);
+      expect(
+        Math.abs(report.bandLine.widthPx - report.band.width),
+        `the band line width ${report.bandLine.widthPx}px spans the ${report.band.width}px band`,
+      ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+      expect(report.bandLine.backgroundColor, 'band line colour').toBe(BAND_LINE_COLOUR);
+      expect(
+        report.word.y,
+        `the word top ${report.word.y} lies below the line bottom ${report.band.y + lineHeightPx}`,
+      ).toBeGreaterThanOrEqual(report.band.y + lineHeightPx - BOX_TOLERANCE_PX);
+
       const wordText = await readWordText(slot);
       expect(wordText.text).toBe(OFFLINE_BANNER_WORD);
       expect(wordText.whiteSpace).toBe('nowrap');
@@ -196,6 +220,15 @@ for (const viewport of VIEWPORTS) {
         wordRatio,
         `OFFLINE band word ${report.wordColor} contrast ${wordRatio.toFixed(2)}:1 against the band ${report.wordBackground}`,
       ).toBeGreaterThanOrEqual(wordThreshold);
+
+      const lineRatio = contrastOnGlassBandWord(report.bandLine.backgroundColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
+      expect(
+        lineRatio,
+        `band line ${report.bandLine.backgroundColor} contrast ${lineRatio.toFixed(2)}:1 against the band ${report.wordBackground}`,
+      ).toBeGreaterThanOrEqual(GRAPHIC_MIN_CONTRAST);
 
       const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
         tileOpacity: report.surface.tileOpacity,

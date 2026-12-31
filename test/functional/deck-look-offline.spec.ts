@@ -14,6 +14,7 @@ import {
 import {
   bandPaddingPx,
   labelSizePx,
+  offlineBandLineHeightPx,
   ringWidthPx,
   tileRadiusPx,
   type ViewportSize,
@@ -67,12 +68,14 @@ const THIRD_SLOT_INDEX = 2;
 const OFFLINE_WORD = 'OFFLINE';
 const BAND_BACKGROUND = 'rgb(7, 11, 16)';
 const BAND_WORD_COLOUR = 'rgb(213, 224, 234)';
+const BAND_LINE_COLOUR = 'rgb(122, 208, 255)';
 const OFFLINE_CAPTION_COLOUR = 'rgb(223, 231, 239)';
 const RING_COLOUR = 'rgb(44, 57, 71)';
 const EDIT_RING_COLOUR = 'rgb(250, 200, 72)';
 const EDIT_RING_STYLE = 'dashed';
 const BOLD_WEIGHT = 700;
 const TEXT_MIN_CONTRAST = 4.5;
+const GRAPHIC_MIN_CONTRAST = 3;
 const OFFLINE_OPACITY = 0.55;
 const HIGH_HYDROGEN_FUEL = 0.9;
 const LOW_HYDROGEN_FUEL = 0.5;
@@ -106,6 +109,7 @@ for (const viewport of VIEWPORTS) {
 
       const radiusPx = tileRadiusPx(viewport.size);
       const ringWidth = ringWidthPx(viewport.size);
+      const lineHeightPx = offlineBandLineHeightPx(viewport.size);
       for (const [slotIndex, captionText] of [
         [FIRST_SLOT_INDEX, 'STUB'],
         [SECOND_SLOT_INDEX, H2_FUEL_CAPTION],
@@ -125,6 +129,12 @@ for (const viewport of VIEWPORTS) {
           `${label}: band word ${report.wordFontSizePx}px against the label token ${labelSizePx(viewport.size)}px`,
         ).toBeLessThanOrEqual(SIZE_TOLERANCE_PX);
         expectBandHeight(report, viewport.size, label);
+        expectBandLine(report, viewport.size, label);
+        expect(
+          report.word.y,
+          `${label}: word top ${report.word.y} clear of the line bottom ${report.band.y + lineHeightPx}`,
+        ).toBeGreaterThanOrEqual(report.band.y + lineHeightPx - BOX_TOLERANCE_PX);
+        expect(report.bandLine.backgroundColor, `${label}: band line colour`).toBe(BAND_LINE_COLOUR);
 
         const wordText = await readWordText(slot);
         expect(wordText.text, `${label}: band word text`).toBe(OFFLINE_WORD);
@@ -212,6 +222,15 @@ for (const viewport of VIEWPORTS) {
         `band word ${report.wordColor} on ${report.wordBackground} contrast ${wordRatio.toFixed(2)}:1 at ${report.wordFontSizePx}px`,
       ).toBeGreaterThanOrEqual(threshold);
 
+      const lineRatio = contrastOnGlassBandWord(report.bandLine.backgroundColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
+      expect(
+        lineRatio,
+        `band line ${report.bandLine.backgroundColor} on ${report.wordBackground} contrast ${lineRatio.toFixed(2)}:1`,
+      ).toBeGreaterThanOrEqual(GRAPHIC_MIN_CONTRAST);
+
       const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
         tileOpacity: report.surface.tileOpacity,
         bannerOpacity: report.bannerOpacity,
@@ -248,6 +267,14 @@ for (const viewport of VIEWPORTS) {
         wordRatio,
         `edit mode band word ${report.wordColor} at banner opacity ${report.bannerOpacity} contrast ${wordRatio.toFixed(2)}:1 over the glass tile`,
       ).toBeGreaterThanOrEqual(wordMinimumContrast(report.wordFontSizePx, report.wordFontWeight));
+      const lineRatio = contrastOnGlassBandWord(report.bandLine.backgroundColor, report.wordBackground, {
+        tileOpacity: report.surface.tileOpacity,
+        bannerOpacity: report.bannerOpacity,
+      });
+      expect(
+        lineRatio,
+        `edit mode band line ${report.bandLine.backgroundColor} at banner opacity ${report.bannerOpacity} contrast ${lineRatio.toFixed(2)}:1 over the glass tile`,
+      ).toBeGreaterThanOrEqual(GRAPHIC_MIN_CONTRAST);
       const captionRatio = contrastOnGlassOfflineCaption(report.captionColor, {
         tileOpacity: report.surface.tileOpacity,
         bannerOpacity: report.bannerOpacity,
@@ -389,6 +416,28 @@ function expectBandHeight(
     report.band.height,
     `${label}: band height ${report.band.height}px stays at the ${labelPx}px line plus twice the ${paddingPx}px band padding`,
   ).toBeLessThanOrEqual(expectedHeight + SIZE_TOLERANCE_PX);
+}
+
+function expectBandLine(
+  report: OfflineBannerReport,
+  viewportSize: ViewportSize,
+  label: string,
+): void {
+  const lineHeightPx = offlineBandLineHeightPx(viewportSize);
+  expect(report.bandLine.content, `${label}: band line content`).not.toBe('none');
+  expect(report.bandLine.position, `${label}: band line position`).toBe('absolute');
+  expect(
+    Math.abs(report.bandLine.topPx),
+    `${label}: band line top ${report.bandLine.topPx}px at the band top edge`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    Math.abs(report.bandLine.heightPx - lineHeightPx),
+    `${label}: band line height ${report.bandLine.heightPx}px against the ${lineHeightPx}px line token`,
+  ).toBeLessThanOrEqual(SIZE_TOLERANCE_PX);
+  expect(
+    Math.abs(report.bandLine.widthPx - report.band.width),
+    `${label}: band line width ${report.bandLine.widthPx}px against the band width ${report.band.width}px`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
 }
 
 function expectWordCentredInBand(report: OfflineBannerReport, label: string): void {
