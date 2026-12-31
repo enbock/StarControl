@@ -2,7 +2,7 @@
 
 StarControl turns a phone in landscape orientation into a Stream Deck–style control deck for Star Citizen, served as a web page on the local network.
 
-![Deck](image.png)
+![Deck](deck.png)
 
 ## Requirements
 
