@@ -120,7 +120,11 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 - [x] [Task 59 — Story 10 functional coverage: harness spec, acceptance spec and servers](./Tasks/59-Story10Acceptance.task.md) — depends on: Task 57, Task 58 — size: M
 - [x] [Task 60 — Request button icon assets and provenance](./Tasks/60-RequestButtonIconAssets.task.md) — depends on: none — size: S
 - [x] [Task 61 — Request button glyphs in catalog, plugin, CSS, picker and specs](./Tasks/61-RequestButtonGlyphs.task.md) — depends on: Task 60 — size: M
-- [ ] [Task 62 — Unlock-all-ports icon, tile glyph stack and pins](./Tasks/62-UnlockAllPortsIcon.task.md) — depends on: none — size: M
+- [x] [Task 62 — Unlock-all-ports icon, tile glyph stack and pins](./Tasks/62-UnlockAllPortsIcon.task.md) — depends on: none — size: M
+
+### Housekeeping
+
+- [ ] [Task 63 — Project licence (MIT) and CIG assets notice](./Tasks/63-ProjectLicenceAndCigAssetsNotice.task.md) — depends on: none (implement after Task 62, which also edits `README.md`) — size: S — change request #8 2026-12-31 (root `LICENSE` MIT with third-party carve-outs, root `LICENSE-CIG-ASSETS.md`, README `## Licence`, `package.json` `"license": "MIT"`)
 
 ## Suggested Implementation Order
 
@@ -192,3 +196,7 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 4. Change request #5 (`docs/StarControl/MobileDeck/Stories/RequestAndPortButtons/RequestAndPortButtons.architecture.md`, contract v2): Task 60 first - the two upstream glyph SVGs (`hud_message_bubble_atc.svg`, `icon_common_mode_scm_doc.svg`) byte-identical into `src/Application/Deck/View/Icons/`, the two `LICENSE.md` provenance rows and the README `## Assets` sentence; no code, no test, verifiable by the upstream blob SHAs.
 5. Task 61 last: catalog `icon`, `RequestPlugin` `icon`/`offlineArt`/`data-button-type`/`<request-art>`, the request-art rules and the two per-type mask rules in `deck.css`, the catalog/registry unit pins, the two picker rows, the `readTileFit` selector extension and the two Story 10 specs (7-AC title renumbering, new AC 2 glyph tests, offline and fit glyph assertions); it needs Task 60's files in `dist/site/icons/` so the masks and the harness icon route resolve.
 6. Change request #6 (`docs/StarControl/MobileDeck/Stories/RequestAndPortButtons/RequestAndPortButtons.architecture.md`, contract v3): Task 62 - the unlock-all-ports glyph `icon_common_unlock_action.svg` (upstream blob, provenance row, README sentence), the catalog `icon: string` for all three entries (`RequestEntry` removed), the shared `requestArt.ts` helper, the catalog-driven `UnlockAllPortsPlugin` with `data-button-type`, the `<request-art>` + persistent `<button-face-value>` DOM, the two-row content stack and the active glyph-colour rule in `deck.css`, the unlock mask rule, the unit pins, the two picker rows and both Story 10 specs (unlock glyph active/inactive, three grey offline glyphs, fit).
+
+### Housekeeping
+
+1. Task 63 (change request #8): repository-only, no code or test change; runs after Task 62 because both edit `README.md` (Task 62 changes the `## Assets` sentence, Task 63 inserts `## Licence` before it). The root `LICENSE` (MIT + third-party carve-outs), the root `LICENSE-CIG-ASSETS.md` (verbatim CIG Assets notice + trademark note + other notices), the README `## Licence` section and `package.json` `"license": "MIT"` land in one commit; `git diff --check`, `npm test` and `npm run typecheck` stay green and `dist/site` is unchanged.
