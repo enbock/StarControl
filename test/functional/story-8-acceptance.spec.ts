@@ -215,7 +215,7 @@ const PRODUCTION_OPTIONS: readonly PickerOptionExpectation[] = [
   { type: QT_FUEL_TYPE, title: 'QT Fuel', icon: null },
   { type: 'landing-request', title: 'Request Landing', icon: 'hud_message_bubble_atc.svg' },
   { type: 'docking-request', title: 'Request Docking', icon: 'icon_common_mode_scm_doc.svg' },
-  { type: 'unlock-all-ports', title: 'Unlock All Ports', icon: null },
+  { type: 'unlock-all-ports', title: 'Unlock All Ports', icon: 'icon_common_unlock_action.svg' },
 ];
 const SHARED_LAYOUT_TYPES: readonly string[] = [
   QUANTUM_TRAVEL_TYPE,

@@ -139,7 +139,7 @@ interface CommandTile {
   readonly slotIndex: number;
   readonly caption: string;
   readonly type: string;
-  readonly icon: string | null;
+  readonly icon: string;
 }
 
 interface UnlockStateCase {
@@ -178,11 +178,28 @@ const DOCKING_TYPE = 'docking-request';
 const UNLOCK_TYPE = 'unlock-all-ports';
 const LANDING_ICON = 'hud_message_bubble_atc.svg';
 const DOCKING_ICON = 'icon_common_mode_scm_doc.svg';
+const UNLOCK_ICON = 'icon_common_unlock_action.svg';
 const GLYPH_COLOUR = 'rgb(159, 176, 194)';
 const OFFLINE_ART_COLOUR = 'rgb(169, 182, 196)';
 const GLYPH_SIZE_PINS: Readonly<Record<number, number>> = {
   1080: 75.781,
   2700: 201.063,
+};
+const UNLOCK_GLYPH_SIZE_PINS: Readonly<Record<number, number>> = {
+  1080: 56.813,
+  2700: 154.766,
+};
+const UNLOCK_ART_HEIGHT_PINS: Readonly<Record<number, number>> = {
+  1080: 66.844,
+  2700: 182.078,
+};
+const UNLOCK_VALUE_HEIGHT_PINS: Readonly<Record<number, number>> = {
+  1080: 19.391,
+  2700: 48.469,
+};
+const UNLOCK_GLYPH_VALUE_GAP_PINS: Readonly<Record<number, number>> = {
+  1080: 7.953,
+  2700: 19.656,
 };
 const OFFLINE_ART_BOX_PINS: Readonly<Record<number, { width: number; height: number }>> = {
   1080: { width: 84.017, height: 61.399 },
@@ -235,7 +252,7 @@ const UNLOCK_TILE: CommandTile = {
   slotIndex: UNLOCK_SLOT_INDEX,
   caption: UNLOCK_CAPTION,
   type: UNLOCK_TYPE,
-  icon: null,
+  icon: UNLOCK_ICON,
 };
 const COMMAND_TILES: readonly CommandTile[] = [LANDING_TILE, DOCKING_TILE, UNLOCK_TILE];
 const TRIGGER_TILES: readonly CommandTile[] = [LANDING_TILE, DOCKING_TILE];
@@ -305,7 +322,7 @@ for (const viewport of VIEWPORTS) {
       expect(reports, 'the harness picker lists 25 options').toHaveLength(HARNESS_OPTION_COUNT);
       const landingIndex = expectNewOption(reports, LANDING_TYPE, LANDING_TITLE, LANDING_ICON);
       const dockingIndex = expectNewOption(reports, DOCKING_TYPE, DOCKING_TITLE, DOCKING_ICON);
-      const unlockIndex = expectNewOption(reports, UNLOCK_TYPE, UNLOCK_TITLE, null);
+      const unlockIndex = expectNewOption(reports, UNLOCK_TYPE, UNLOCK_TITLE, UNLOCK_ICON);
       expect(dockingIndex, 'the docking request follows the landing request').toBe(landingIndex + 1);
       expect(unlockIndex, 'unlock-all-ports follows the docking request').toBe(landingIndex + 2);
       expect(
@@ -365,9 +382,7 @@ for (const viewport of VIEWPORTS) {
         const report = await readRequestTile(slot);
         expect(report.rootTag, tile.caption).toBe('button');
         expect(report.rootType, tile.caption).toBe('button');
-        expect(report.buttonType, tile.caption).toBe(
-          tile.slotIndex === UNLOCK_SLOT_INDEX ? null : tile.type,
-        );
+        expect(report.buttonType, tile.caption).toBe(tile.type);
         expect(report.captionText, tile.caption).toBe(tile.caption);
         expect(report.disabled, tile.caption).toBe(false);
         expect(report.ariaPressed, tile.caption).toBeNull();
@@ -398,13 +413,23 @@ for (const viewport of VIEWPORTS) {
       expect(unlock.state).toBe(INACTIVE_STATE);
       expect(unlock.accessibleName).toBe(UNLOCK_INACTIVE_NAME);
       expect(unlock.values).toEqual([INACTIVE_WORD]);
+      expect(unlock.artCount, 'the unlock tile shows one request art').toBe(1);
+      expect(unlock.artChildTags, 'the unlock art holds the glyph').toEqual([
+        REQUEST_ART_GLYPH_TAG,
+      ]);
+      expect(unlock.glyphAriaHidden, 'the unlock glyph is decorative').toBe('true');
+      expect(unlock.glyphColour, 'the unlock glyph colour').toBe(GLYPH_COLOUR);
+      expect(
+        maskImagePath(unlock.glyphMaskImage ?? ''),
+        'the unlock glyph mask uses the unlock icon',
+      ).toBe(`/icons/${UNLOCK_ICON}`);
       expect(unlock.disabled).toBe(false);
       expect(unlock.ariaPressed).toBeNull();
       expect(unlock.liveRegions).toEqual([]);
       await leaveEditMode(page);
     });
 
-    test('AC 2: the request tiles show the catalog glyph centred in the content, decorative and in the neutral state colour', async ({
+    test('AC 2: the three tiles show the catalog glyph in the content, decorative and in the state colour', async ({
       page,
     }) => {
       const harness = await openDeckViewHarness(page);
@@ -461,18 +486,30 @@ for (const viewport of VIEWPORTS) {
         );
       }
       const unlockSlot = slotAt(page, UNLOCK_SLOT_INDEX);
+      const unlockRoot = unlockSlot.locator(ROOT_SELECTOR);
+      const unlockLabel = `${viewport.name} ${UNLOCK_CAPTION}`;
+      await expect(unlockRoot, unlockLabel).toHaveAttribute(BUTTON_TYPE_ATTRIBUTE, UNLOCK_TYPE);
+      await expect(unlockRoot, unlockLabel).toHaveAttribute(DATA_STATE_ATTRIBUTE, INACTIVE_STATE);
+      await expect(unlockRoot, unlockLabel).toHaveAttribute(ARIA_LABEL_ATTRIBUTE, UNLOCK_INACTIVE_NAME);
       const unlock = await readRequestTile(unlockSlot);
-      expect(unlock.buttonType, 'the unlock tile has no button type').toBeNull();
-      expect(unlock.artCount, 'the unlock tile shows no request art').toBe(0);
       const unlockFit = await readTileFit(unlockSlot, ROOT_SELECTOR);
-      expect(unlockFit.artTag, 'the unlock tile shows no request art').toBeNull();
+      expect(unlock.values, unlockLabel).toEqual([INACTIVE_WORD]);
+      expectUnlockGlyph(unlockFit, unlock, viewport, unlockLabel, GLYPH_COLOUR);
 
       await harness.send(onlineSnapshot(INITIAL_REVISION + 1, { doorsLocked: true }));
-      const unlockRoot = unlockSlot.locator(ROOT_SELECTOR);
       await expect(unlockRoot, 'the unlock tile is active while locked').toHaveAttribute(
         DATA_STATE_ATTRIBUTE,
         ACTIVE_STATE,
       );
+      await expect(unlockRoot, 'the unlock tile is active while locked').toHaveAttribute(
+        ARIA_LABEL_ATTRIBUTE,
+        UNLOCK_ACTIVE_NAME,
+      );
+      const activeLabel = `${viewport.name} ${UNLOCK_CAPTION} active`;
+      const activeUnlock = await readRequestTile(unlockSlot);
+      const activeUnlockFit = await readTileFit(unlockSlot, ROOT_SELECTOR);
+      expect(activeUnlock.values, activeLabel).toEqual([ACTIVE_WORD]);
+      expectUnlockGlyph(activeUnlockFit, activeUnlock, viewport, activeLabel, ACTIVE_COLOUR);
       for (const tile of TRIGGER_TILES) {
         const slot = slotAt(page, tile.slotIndex);
         const label = `${viewport.name} ${tile.caption} with a locked unlock tile`;
@@ -614,6 +651,14 @@ for (const viewport of VIEWPORTS) {
         expect(tile.state, entry.label).toBe(entry.state);
         expect(tile.accessibleName, entry.label).toBe(entry.name);
         expect(tile.values, entry.label).toEqual([entry.word]);
+        expect(tile.buttonType, entry.label).toBe(UNLOCK_TYPE);
+        expect(tile.artCount, `${entry.label}: one request art`).toBe(1);
+        expect(tile.glyphAriaHidden, `${entry.label}: the glyph is decorative`).toBe('true');
+        expect(
+          maskImagePath(tile.glyphMaskImage ?? ''),
+          `${entry.label}: the glyph mask uses the unlock icon`,
+        ).toBe(`/icons/${UNLOCK_ICON}`);
+        expect(tile.glyphColour, `${entry.label}: the glyph colour`).toBe(entry.colour);
         expect(tile.accent, `${entry.label}: the accent token`).toBe(entry.accent);
         expect(ring.colour, `${entry.label}: the ring colour`).toBe(entry.colour);
         expectClose(
@@ -693,7 +738,7 @@ for (const viewport of VIEWPORTS) {
       expect(inactiveTile.values).toEqual([INACTIVE_WORD]);
     });
 
-    test('AC 6: while offline the request tiles keep their glyph in grey and the unlock tile shows no image and send nothing', async ({
+    test('AC 6: while offline the three tiles keep their glyph in grey and send nothing', async ({
       page,
     }) => {
       const actionEndpoint = recordActionRequests(page);
@@ -820,7 +865,7 @@ for (const viewport of VIEWPORTS) {
           `${label}: the caption`,
         );
         if (tile.slotIndex === UNLOCK_SLOT_INDEX) {
-          expect(fit.artTag, `${label}: the unlock tile shows no art`).toBeNull();
+          expectUnlockGlyph(fit, report, viewport, label, ACTIVE_COLOUR);
           const activeValue = requireValue(fit, ACTIVE_WORD, label);
           expectTextWidth(
             activeValue.box.width,
@@ -917,6 +962,7 @@ for (const viewport of VIEWPORTS) {
         `${inactiveLabel}: the INACTIVE value width`,
       );
       const inactiveReport = await readRequestTile(unlockSlot);
+      expectUnlockGlyph(inactiveFit, inactiveReport, viewport, inactiveLabel, INACTIVE_COLOUR);
       expect(inactiveReport.accent, `${inactiveLabel}: the inactive accent`).toBe(INACTIVE_ACCENT);
       expect(inactiveReport.valueColour, `${inactiveLabel}: the inactive value colour`).toBe(
         INACTIVE_COLOUR,
@@ -1067,7 +1113,7 @@ function expectNewOption(
   reports: readonly PickerOptionReport[],
   type: string,
   title: string,
-  icon: string | null,
+  icon: string,
 ): number {
   const index = reports.findIndex((report) => report.optionType === type);
   if (index < 0) {
@@ -1078,9 +1124,9 @@ function expectNewOption(
     optionType: type,
     htmlType: 'button',
     text: title,
-    iconCount: icon === null ? 0 : 1,
-    iconMaskPath: icon === null ? null : `/icons/${icon}`,
-    iconAriaHidden: icon === null ? null : 'true',
+    iconCount: 1,
+    iconMaskPath: `/icons/${icon}`,
+    iconAriaHidden: 'true',
   });
   return index;
 }
@@ -1219,32 +1265,27 @@ async function expectOfflineTile(
   await expect(banner.locator(BUTTON_FACE_VALUE_TAG), label).toHaveText(OFFLINE_BANNER_WORD);
   await expect(slot, label).toHaveText(label);
   const art = await readOfflineArt(slot);
-  if (tile.icon === null) {
-    expect(art.count, `${label}: no offline art`).toBe(0);
-    await expect(slot.locator(OFFLINE_ART_TAG), label).toHaveCount(0);
-  } else {
-    expect(art.count, `${label}: one offline glyph`).toBe(1);
-    expect(art.kind, `${label}: the glyph offline art`).toBe('glyph');
-    expect(art.ariaHidden, `${label}: the glyph is decorative`).toBe('true');
-    expect(art.role, `${label}: no role on the glyph`).toBeNull();
-    expect(art.pointerEvents, `${label}: the glyph ignores pointer events`).toBe('none');
-    expect(art.backgroundColor, `${label}: the grey glyph colour`).toBe(OFFLINE_ART_COLOUR);
-    expect(
-      maskImagePath(art.maskImage ?? ''),
-      `${label}: the offline glyph mask uses the catalog icon`,
-    ).toBe(`/icons/${tile.icon}`);
-    expect(art.maskPosition, `${label}: the glyph mask position`).toBe('50% 50%');
-    expect(art.maskRepeat, `${label}: the glyph mask repeat`).toBe('no-repeat');
-    expect(art.maskSize, `${label}: the glyph mask size`).toBe('contain');
-    expect(art.text, `${label}: the glyph has no text`).toBe('');
-    expect(art.childTags, `${label}: the glyph has no children`).toEqual([]);
-    expect(art.buttonCount, `${label}: no button inside the glyph`).toBe(0);
-    expect(art.focusableCount, `${label}: no focusable inside the glyph`).toBe(0);
-    const box = requireBox(art.box, `${label}: the offline glyph box`);
-    const pin = offlineArtBoxPin(viewport, label);
-    expectClose(box.width, pin.width, `${label}: the offline glyph width`);
-    expectClose(box.height, pin.height, `${label}: the offline glyph height`);
-  }
+  expect(art.count, `${label}: one offline glyph`).toBe(1);
+  expect(art.kind, `${label}: the glyph offline art`).toBe('glyph');
+  expect(art.ariaHidden, `${label}: the glyph is decorative`).toBe('true');
+  expect(art.role, `${label}: no role on the glyph`).toBeNull();
+  expect(art.pointerEvents, `${label}: the glyph ignores pointer events`).toBe('none');
+  expect(art.backgroundColor, `${label}: the grey glyph colour`).toBe(OFFLINE_ART_COLOUR);
+  expect(
+    maskImagePath(art.maskImage ?? ''),
+    `${label}: the offline glyph mask uses the catalog icon`,
+  ).toBe(`/icons/${tile.icon}`);
+  expect(art.maskPosition, `${label}: the glyph mask position`).toBe('50% 50%');
+  expect(art.maskRepeat, `${label}: the glyph mask repeat`).toBe('no-repeat');
+  expect(art.maskSize, `${label}: the glyph mask size`).toBe('contain');
+  expect(art.text, `${label}: the glyph has no text`).toBe('');
+  expect(art.childTags, `${label}: the glyph has no children`).toEqual([]);
+  expect(art.buttonCount, `${label}: no button inside the glyph`).toBe(0);
+  expect(art.focusableCount, `${label}: no focusable inside the glyph`).toBe(0);
+  const box = requireBox(art.box, `${label}: the offline glyph box`);
+  const pin = offlineArtBoxPin(viewport, label);
+  expectClose(box.width, pin.width, `${label}: the offline glyph width`);
+  expectClose(box.height, pin.height, `${label}: the offline glyph height`);
   await expect(slot.locator(DECK_BUTTON_TAG), label).toHaveCount(0);
   await expect(slot.locator('button'), label).toHaveCount(0);
   await expect(slot.locator(BUTTON_FACE_TAG), label).toHaveCount(0);
@@ -1255,6 +1296,95 @@ function requireBox(box: Box | null, label: string): Box {
     throw new Error(`${label} has no box.`);
   }
   return box;
+}
+
+interface UnlockGlyphPins {
+  readonly glyphSize: number;
+  readonly artHeight: number;
+  readonly valueHeight: number;
+  readonly glyphValueGap: number;
+}
+
+function unlockGlyphPins(viewport: Viewport, label: string): UnlockGlyphPins {
+  const glyphSize = UNLOCK_GLYPH_SIZE_PINS[viewport.size.width];
+  const artHeight = UNLOCK_ART_HEIGHT_PINS[viewport.size.width];
+  const valueHeight = UNLOCK_VALUE_HEIGHT_PINS[viewport.size.width];
+  const glyphValueGap = UNLOCK_GLYPH_VALUE_GAP_PINS[viewport.size.width];
+  if (
+    glyphSize === undefined ||
+    artHeight === undefined ||
+    valueHeight === undefined ||
+    glyphValueGap === undefined
+  ) {
+    throw new Error(`${label}: no probed unlock glyph pins at ${viewport.name}.`);
+  }
+  return { glyphSize, artHeight, valueHeight, glyphValueGap };
+}
+
+function singleValue(fit: TileFitReport, label: string): ValueFit {
+  const value = fit.values[0];
+  if (fit.values.length !== 1 || value === undefined) {
+    throw new Error(`${label}: the unlock tile shows ${fit.values.length} values.`);
+  }
+  return value;
+}
+
+function expectUnlockGlyph(
+  fit: TileFitReport,
+  report: RequestTileReport,
+  viewport: Viewport,
+  label: string,
+  colour: string,
+): void {
+  expect(fit.artTag, `${label}: the unlock request art`).toBe(REQUEST_ART_TAG);
+  const art = requireBox(fit.art, `${label}: the unlock request art`);
+  const glyph = requireBox(fit.glyph, `${label}: the unlock glyph`);
+  const pins = unlockGlyphPins(viewport, label);
+  expectClose(art.x, fit.content.x, `${label}: the art row starts at the content left`);
+  expectClose(art.width, fit.content.width, `${label}: the art row spans the content width`);
+  expectClose(art.y, fit.content.y, `${label}: the art row starts at the content top`);
+  expectClose(art.height, pins.artHeight, `${label}: the art row height`);
+  expectClose(glyph.width, pins.glyphSize, `${label}: the unlock glyph width`);
+  expectClose(glyph.height, pins.glyphSize, `${label}: the unlock glyph height`);
+  expect(
+    Math.abs(glyph.x + glyph.width / 2 - (fit.content.x + fit.content.width / 2)),
+    `${label}: the unlock glyph is centred in the content`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    Math.abs(glyph.y + glyph.height / 2 - (art.y + art.height / 2)),
+    `${label}: the unlock glyph is centred in the art row`,
+  ).toBeLessThanOrEqual(BOX_TOLERANCE_PX);
+  expect(
+    isInside(glyph, fit.content, BOX_TOLERANCE_PX),
+    `${label}: the unlock glyph lies inside the content box`,
+  ).toBe(true);
+  const value = singleValue(fit, label);
+  expectClose(value.box.height, pins.valueHeight, `${label}: the value box height`);
+  expectClose(
+    value.box.y,
+    glyph.y + glyph.height + pins.glyphValueGap,
+    `${label}: the value sits below the unlock glyph with the row gap`,
+  );
+  expectClose(
+    value.box.y + value.box.height,
+    fit.content.y + fit.content.height,
+    `${label}: the value bottom is flush with the content bottom`,
+  );
+  expect(report.artCount, `${label}: one request art`).toBe(1);
+  expect(report.artChildTags, `${label}: the art holds the glyph`).toEqual([REQUEST_ART_GLYPH_TAG]);
+  expect(report.glyphAriaHidden, `${label}: the glyph is decorative`).toBe('true');
+  expect(
+    maskImagePath(report.glyphMaskImage ?? ''),
+    `${label}: the glyph mask uses the unlock icon`,
+  ).toBe(`/icons/${UNLOCK_ICON}`);
+  expect(report.glyphColour, `${label}: the unlock glyph colour`).toBe(colour);
+  expectContrast(
+    report.glyphColour ?? '',
+    report.surface,
+    MIN_GRAPHIC_CONTRAST,
+    true,
+    `${label}: the unlock glyph`,
+  );
 }
 
 function glyphSizePin(viewport: Viewport, label: string): number {

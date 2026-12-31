@@ -52,6 +52,7 @@ For commercial use, contact legal@cloudimperiumgames.com about a separate licens
 | `icon_common_mode_scm_sal.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/5-modes/v_set_salvage_mode__icon_common_mode_scm_sal.svg` | `951e86dd3e0f6210764a83705e56078341e7819c` | unmodified copy |
 | `hud_message_bubble_atc.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/6-flight/v_atc_request__H_HUD_MessageBubble_Icon_ATC.svg` | `f3e9c7c2c8a789f555ef69f3369ac3217abb57e6` | unmodified copy; local file name is the upstream basename lower-cased (the plugin registry accepts only `[a-z0-9_]+.svg`) |
 | `icon_common_mode_scm_doc.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/3-ship/v_toggle_docking_request__icon_common_mode_scm_doc.svg` | `94540c9c858a4f2d01444578d62bef6a83353173` | unmodified copy |
+| `icon_common_unlock_action.svg` | `cig-oss/sc-stardeck-plugin` | `a78d89f3fde474a4255421a9e4e1cbbc2064b661` | `tools/sc-icons/3-ship/v_unlock_all_ports__icon_common_unlock_action.svg` | `8c0b5f286c33e705664d810f504f1ef3aacf10ad` | unmodified copy |
 
 All files keep their upstream CRLF line endings and their XML declaration and Illustrator comment. The `.gitattributes` rule `src/Application/Deck/View/Icons/*.svg -text` at the repository root keeps git from converting the line endings on commit, so the stored blobs stay identical to the upstream blobs.
 

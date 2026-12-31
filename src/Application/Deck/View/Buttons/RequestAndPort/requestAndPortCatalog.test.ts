@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isButtonTypeId } from '../../../../../Core/Deck/ButtonTypeId.js';
-import type { RequestAndPortEntry, RequestEntry } from './requestAndPortCatalog.js';
+import type { RequestAndPortEntry } from './requestAndPortCatalog.js';
 import requestAndPortEntryFor, {
   REQUEST_BUTTON_TYPES,
   REQUEST_ENTRIES,
@@ -10,7 +10,7 @@ import requestAndPortEntryFor, {
 
 const REQUEST_ICON_PATTERN = /^[a-z0-9_]+\.svg$/;
 
-const EXPECTED_REQUEST_ENTRIES: readonly RequestEntry[] = [
+const EXPECTED_REQUEST_ENTRIES: readonly RequestAndPortEntry[] = [
   {
     type: 'landing-request',
     caption: 'LANDING',
@@ -32,21 +32,22 @@ test('lists the two request entries in the order landing then docking', () => {
   assert.equal(REQUEST_ENTRIES.length, 2);
 });
 
-test('pins the unlock-all-ports entry type, caption, title and no icon', () => {
+test('pins the unlock-all-ports entry type, caption, title and unlock icon', () => {
   assert.deepEqual(UNLOCK_ALL_PORTS_ENTRY, {
     type: 'unlock-all-ports',
     caption: 'UNLOCK PORTS',
     title: 'Unlock All Ports',
-    icon: null,
+    icon: 'icon_common_unlock_action.svg',
   });
 });
 
-test('the two request icons are distinct svg file names', () => {
-  const icons = REQUEST_ENTRIES.map((entry) => entry.icon);
+test('the three catalog icons are distinct svg file names', () => {
+  const icons = ALL_ENTRIES.map((entry) => entry.icon);
   for (const icon of icons) {
     assert.equal(REQUEST_ICON_PATTERN.test(icon), true, icon);
   }
-  assert.equal(new Set(icons).size, icons.length, icons.join(', '));
+  assert.equal(icons.length, 3);
+  assert.equal(new Set(icons).size, 3, icons.join(', '));
 });
 
 test('every request and port type id is a kebab-case button type id', () => {

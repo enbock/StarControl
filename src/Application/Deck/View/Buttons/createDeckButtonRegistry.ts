@@ -8,7 +8,10 @@ import { OPERATOR_MODE_ENTRIES } from './OperatorMode/operatorModeCatalog.js';
 import QuantumTravelPlugin from './QuantumTravel/QuantumTravelPlugin.js';
 import RequestPlugin from './RequestAndPort/RequestPlugin.js';
 import UnlockAllPortsPlugin from './RequestAndPort/UnlockAllPortsPlugin.js';
-import { REQUEST_ENTRIES } from './RequestAndPort/requestAndPortCatalog.js';
+import {
+  REQUEST_ENTRIES,
+  UNLOCK_ALL_PORTS_ENTRY,
+} from './RequestAndPort/requestAndPortCatalog.js';
 
 export default function createDeckButtonRegistry(): ButtonPluginRegistry {
   const registry = new ButtonPluginRegistry();
@@ -24,6 +27,6 @@ export default function createDeckButtonRegistry(): ButtonPluginRegistry {
   for (const entry of REQUEST_ENTRIES) {
     registry.register(new RequestPlugin(entry));
   }
-  registry.register(new UnlockAllPortsPlugin());
+  registry.register(new UnlockAllPortsPlugin(UNLOCK_ALL_PORTS_ENTRY));
   return registry;
 }

@@ -131,7 +131,7 @@ test('registers one request plugin per catalog entry with its metadata, catalog 
   }
 });
 
-test('registers the unlock-all-ports plugin with caption UNLOCK PORTS, title Unlock All Ports, no icon, no offline art and the unlock-all-ports command', () => {
+test('registers the unlock-all-ports plugin with caption UNLOCK PORTS, title Unlock All Ports, the unlock icon, glyph offline art and the unlock-all-ports command', () => {
   const plugin = createDeckButtonRegistry().find(UNLOCK_ALL_PORTS_ENTRY.type);
   if (plugin === undefined) {
     throw new Error(`The production registry has no ${UNLOCK_ALL_PORTS_ENTRY.type} plugin.`);
@@ -139,8 +139,9 @@ test('registers the unlock-all-ports plugin with caption UNLOCK PORTS, title Unl
   assert.equal(plugin.type, 'unlock-all-ports');
   assert.equal(plugin.caption, 'UNLOCK PORTS');
   assert.equal(plugin.title, 'Unlock All Ports');
-  assert.equal(plugin.icon, null);
-  assert.equal(plugin.offlineArt, null);
+  assert.equal(plugin.icon, UNLOCK_ALL_PORTS_ENTRY.icon);
+  assert.equal(plugin.icon, 'icon_common_unlock_action.svg');
+  assert.deepEqual(plugin.offlineArt, { kind: 'glyph', icon: UNLOCK_ALL_PORTS_ENTRY.icon });
   assert.equal(plugin.command, 'unlock-all-ports');
 });
 

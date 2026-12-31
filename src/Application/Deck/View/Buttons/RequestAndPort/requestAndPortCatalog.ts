@@ -4,10 +4,6 @@ export interface RequestAndPortEntry {
   readonly type: ButtonTypeId;
   readonly caption: string;
   readonly title: string;
-  readonly icon: string | null;
-}
-
-export interface RequestEntry extends RequestAndPortEntry {
   readonly icon: string;
 }
 
@@ -18,12 +14,12 @@ const REQUEST_ENTRY_SOURCES: readonly RequestEntrySource[] = [
   ['docking-request', 'DOCKING', 'Request Docking', 'icon_common_mode_scm_doc.svg'],
 ];
 
-function createEntry(source: RequestEntrySource): RequestEntry {
+function createEntry(source: RequestEntrySource): RequestAndPortEntry {
   const [type, caption, title, icon] = source;
   return Object.freeze({ type, caption, title, icon });
 }
 
-export const REQUEST_ENTRIES: readonly RequestEntry[] = Object.freeze(
+export const REQUEST_ENTRIES: readonly RequestAndPortEntry[] = Object.freeze(
   REQUEST_ENTRY_SOURCES.map(createEntry),
 );
 
@@ -35,7 +31,7 @@ export const UNLOCK_ALL_PORTS_ENTRY: RequestAndPortEntry = Object.freeze({
   type: 'unlock-all-ports',
   caption: 'UNLOCK PORTS',
   title: 'Unlock All Ports',
-  icon: null,
+  icon: 'icon_common_unlock_action.svg',
 });
 
 export default function requestAndPortEntryFor(type: ButtonTypeId): RequestAndPortEntry {

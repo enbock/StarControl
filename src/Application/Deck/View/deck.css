@@ -240,6 +240,10 @@ deck-button > button[data-state="inactive"] button-face-value {
   color: var(--operator-inactive-color);
 }
 
+deck-button > button[data-state="active"] request-art-glyph {
+  background-color: var(--operator-active-color);
+}
+
 deck-button > button-face[data-state="normal"] {
   --fuel-color: var(--button-accent);
 }
@@ -372,6 +376,19 @@ request-art-glyph {
   mask-size: contain;
 }
 
+deck-button > button[data-button-type="unlock-all-ports"] button-face-content {
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: clamp(2px, 0.6vmin, 6px);
+  align-content: stretch;
+}
+
+deck-button > button[data-button-type="unlock-all-ports"] request-art {
+  position: static;
+  inset: auto;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
 operator-art {
   --operator-art-marker-block: clamp(0.25rem, 0.9vmin, 0.45rem);
   --operator-art-gap: clamp(2px, 0.6vmin, 6px);
@@ -462,6 +479,11 @@ deck-button > button[data-state="active"] operator-art-marker {
 [data-button-type="docking-request"] request-art-glyph,
 [data-button-type="docking-request"] picker-icon {
   mask-image: url("/icons/icon_common_mode_scm_doc.svg");
+}
+
+[data-button-type="unlock-all-ports"] request-art-glyph,
+[data-button-type="unlock-all-ports"] picker-icon {
+  mask-image: url("/icons/icon_common_unlock_action.svg");
 }
 
 fuel-art { container-type: size; position: absolute; inset: 0; display: grid; place-items: center; }

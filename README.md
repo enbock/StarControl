@@ -87,7 +87,7 @@ A self-signed certificate that the browser only accepts after clicking through t
 
 ## Assets
 
-The Star Citizen icons under `src/Application/Deck/View/Icons/` (the landing-gear icons, the operator-mode icons and the landing and docking request icons) come from `cig-oss/sc-stardeck-plugin` and are used under the CIG Assets permission for non-commercial Star Citizen use. The notice and the provenance of every file are in `src/Application/Deck/View/Icons/LICENSE.md`, which the server ships next to the icons as `/icons/LICENSE.md`.
+The Star Citizen icons under `src/Application/Deck/View/Icons/` (the landing-gear icons, the operator-mode icons and the landing, docking and unlock-all-ports request icons) come from `cig-oss/sc-stardeck-plugin` and are used under the CIG Assets permission for non-commercial Star Citizen use. The notice and the provenance of every file are in `src/Application/Deck/View/Icons/LICENSE.md`, which the server ships next to the icons as `/icons/LICENSE.md`.
 
 The settings button's glyph and the fullscreen button's enter and exit glyphs are Material Design icons (`settings`, `fullscreen`, `fullscreen_exit`), licensed under the Apache License 2.0 (`LICENSES/Apache-2.0.txt`).
 
