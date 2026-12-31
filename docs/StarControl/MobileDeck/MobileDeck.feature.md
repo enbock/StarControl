@@ -124,7 +124,7 @@ Change request 2026-12-30 (7 x 3 = 21 slots, glass finish): the Story 1 grid siz
 
 ### Housekeeping
 
-- [ ] [Task 63 — Project licence (MIT) and CIG assets notice](./Tasks/63-ProjectLicenceAndCigAssetsNotice.task.md) — depends on: none (implement after Task 62, which also edits `README.md`) — size: S — change request #8 2026-12-31 (root `LICENSE` MIT with third-party carve-outs, root `LICENSE-CIG-ASSETS.md`, README `## Licence`, `package.json` `"license": "MIT"`)
+- [x] [Task 63 — Project licence (MIT) and CIG assets notice](./Tasks/63-ProjectLicenceAndCigAssetsNotice.task.md) — depends on: none (implement after Task 62, which also edits `README.md`) — size: S — change request #8 2026-12-31 (root `LICENSE` MIT with third-party carve-outs, root `LICENSE-CIG-ASSETS.md`, README `## Licence`, `package.json` `"license": "MIT"`)
 
 ## Suggested Implementation Order
 

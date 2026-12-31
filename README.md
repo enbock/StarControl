@@ -85,6 +85,10 @@ A self-signed certificate that the browser only accepts after clicking through t
 - Chrome's insecure-origin flag: open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, add `http://<pc-ip>:8420` and relaunch Chrome. It is unsuitable as a permanent setup.
 - `localhost` port forwarding: connect the phone by USB and forward port 8420 to the PC, with Chrome's port forwarding in `chrome://inspect` or with `adb forward tcp:8420 tcp:8420`. Then open `http://localhost:8420/` on the phone; Chrome treats `localhost` as secure.
 
+## Licence
+
+StarControl's own source code and documentation are released under the MIT License (`LICENSE`). The third-party materials included in the repository are not covered by it and stay under their own terms: the Star Citizen icons under `src/Application/Deck/View/Icons/` (CIG Assets permission, notice and provenance in `LICENSE-CIG-ASSETS.md`), the vendored telemetry proto files under `proto/` (see `proto/README.md`), the Saira Condensed fonts (`src/Application/Deck/View/Fonts/OFL.txt`) and the Material Design glyphs (`LICENSES/Apache-2.0.txt`).
+
 ## Assets
 
 The Star Citizen icons under `src/Application/Deck/View/Icons/` (the landing-gear icons, the operator-mode icons and the landing, docking and unlock-all-ports request icons) come from `cig-oss/sc-stardeck-plugin` and are used under the CIG Assets permission for non-commercial Star Citizen use. The notice and the provenance of every file are in `src/Application/Deck/View/Icons/LICENSE.md`, which the server ships next to the icons as `/icons/LICENSE.md`.
