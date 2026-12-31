@@ -5,7 +5,7 @@
 As a Star Citizen pilot, I want an offline tile to show the OFFLINE band along its bottom edge like the reference screenshot, so that the state reads the same way as on Stream Deck Mobile.
 
 #### Acceptance Criteria
-- Given a slot holds a button and the server has no connection to the game, when the state is shown, then the tile shows its caption at the top and a dark band spanning the tile width along the bottom edge with the word `OFFLINE` in blue-grey letters, instead of the previous large centred word.
+- Given a slot holds a button and the server has no connection to the game, when the state is shown, then the tile shows its caption at the top and a dark band spanning the tile width along the bottom edge with a thin light-blue line along its top edge and the word `OFFLINE` in blue-grey letters, instead of the previous large centred word.
 - Given the tile is in the offline state, then it is dimmed, holds no plugin DOM and no button, and tapping it does nothing or sends nothing.
 - Given the slot is an empty placeholder, then it shows no OFFLINE band and stays a placeholder.
 - Given a slot holds a button that has an image — an operator mode glyph, the gear glyph or a fuel arc — and the game is offline, when the tile is shown, then the tile still shows that image in grey between the caption and the OFFLINE band: operator mode buttons show their mode glyph, the gear button the gear-up glyph, and the fuel buttons a static grey arc with the dial and no value.
